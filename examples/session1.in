@@ -1,0 +1,6 @@
+% Milestone 1 demo session
+basic(C), in_deck(riley, C).
+partial(p, size(60), exactly(2, budew)).
+prob(p, raw_seven, in_hand(budew), P).
+prob(p, kept_seven, in_hand(budew), P).
+basics(11).

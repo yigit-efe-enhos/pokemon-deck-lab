@@ -1,0 +1,12 @@
+% Non-Basic kept-seven, the 6/59 case, and rejections
+partial(q, size(60), exactly(4, lillies_determination)).
+prob(q, kept_seven, in_hand(lillies_determination), P).
+basics(11).
+prob(riley, kept_seven, in_hand(lillies_determination), P).
+partial(s, size(60), exactly(1, judge), basics(1)).
+prob(s, kept_seven, in_hand(judge), P).
+partial(z, size(60), exactly(1, judge), basics(0)).
+prob(z, kept_seven, in_hand(judge), P).
+partial(bad, exactly(2, budew), basics(1)).
+copy(riley, c).
+add(c, 1, crushing_hammer).

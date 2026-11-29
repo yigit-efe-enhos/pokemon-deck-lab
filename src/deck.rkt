@@ -1,0 +1,84 @@
+#lang racket/base
+;; Immutable decks. Every edit returns a new value, so editing a copy can never
+;; touch the original, and a failed edit leaves its input untouched.
+(require racket/list "errors.rkt" "catalog.rkt")
+(provide (struct-out deck)
+         deck-size deck-count deck-basic-count deck-entries
+         empty-draft deck-add deck-remove deck-finalize deck-copy
+         build-deck deck-limit)
+
+(define deck-limit 60)
+
+;; status: 'draft | 'final.  rows: immutable hasheq card-id -> positive count.
+(struct deck (name status rows) #:transparent)
+
+(define (deck-size d) (for/sum ([(_ n) (in-hash (deck-rows d))]) n))
+(define (deck-count d id) (hash-ref (deck-rows d) id 0))
+(define (deck-basic-count d)
+  (for/sum ([(id n) (in-hash (deck-rows d))])
+    (if (basic-pokemon? (card-or-fail id)) n 0)))
+;; Sorted by card id, so enumeration order is stable.
+(define (deck-entries d)
+  (sort (hash->list (deck-rows d)) symbol<? #:key car))
+
+(define (empty-draft name) (deck name 'draft (hasheq)))
+
+(define (check-editable d what)
+  (when (eq? (deck-status d) 'final)
+    (pdl-fail "~a rejected: deck ~a is final; use copy(~a, NewName) to get an editable draft"
+              what (deck-name d) (deck-name d))))
+
+(define (check-quantity n what)
+  (unless (and (exact-integer? n) (> n 0))
+    (pdl-fail "~a rejected: quantity must be a positive integer, got ~a" what n)))
+
+(define (deck-add d n id)
+  (define what (format "row `add ~a ~a`" n id))
+  (check-editable d what)
+  (check-quantity n what)
+  (define c (lookup-card id))
+  (unless c
+    (pdl-fail "~a rejected: ~a is not in the ~a catalog slice (unknown to our catalog)"
+              what id catalog-date))
+  (define prev (deck-count d id))
+  (define limit (copy-limit c))
+  (when (> (+ prev n) limit)
+    (pdl-fail "~a rejected in deck ~a: ~a would have ~a copies (previous ~a, adding ~a); limit is ~a per card name"
+              what (deck-name d) (card-name c) (+ prev n) prev n limit))
+  (define total (deck-size d))
+  (when (> (+ total n) deck-limit)
+    (pdl-fail "~a rejected in deck ~a: deck would have ~a cards (previous ~a, adding ~a); limit is ~a"
+              what (deck-name d) (+ total n) total n deck-limit))
+  (deck (deck-name d) 'draft (hash-set (deck-rows d) id (+ prev n))))
+
+(define (deck-remove d n id)
+  (define what (format "row `remove ~a ~a`" n id))
+  (check-editable d what)
+  (check-quantity n what)
+  (define prev (deck-count d id))
+  (when (> n prev)
+    (pdl-fail "~a rejected in deck ~a: only ~a copies present (previous ~a, removing ~a)"
+              what (deck-name d) prev prev n))
+  (deck (deck-name d) 'draft
+        (if (= n prev)
+            (hash-remove (deck-rows d) id)
+            (hash-set (deck-rows d) id (- prev n)))))
+
+(define (deck-finalize d)
+  (when (eq? (deck-status d) 'final)
+    (pdl-fail "deck ~a is already final" (deck-name d)))
+  (define total (deck-size d))
+  (unless (= total deck-limit)
+    (pdl-fail "cannot finalize ~a: ~a cards, need exactly ~a" (deck-name d) total deck-limit))
+  (when (zero? (deck-basic-count d))
+    (pdl-fail "cannot finalize ~a: no Basic Pokémon" (deck-name d)))
+  (deck (deck-name d) 'final (deck-rows d)))
+
+;; A copy is always a fresh draft, even from a final deck.
+(define (deck-copy d new-name) (deck new-name 'draft (deck-rows d)))
+
+;; Build from (id . count) rows; finalizes when `final?`.
+(define (build-deck name rows #:final? [final? #t])
+  (define d (for/fold ([d (empty-draft name)]) ([r (in-list rows)])
+              (deck-add d (cdr r) (car r))))
+  (if final? (deck-finalize d) d))
