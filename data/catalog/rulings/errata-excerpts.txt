@@ -1,0 +1,22 @@
+Excerpts supporting the rulings and dates used by tools/build_catalog.py.
+Retrieved 2026-11-29. Text was extracted from the PDFs by a small script, so spacing may differ from the printed page.
+
+[1] Pokémon TCG Errata
+    https://mcdn.pokemon.com/pokemon-prod/raw/upload/v1/live/static-assets/content-assets/cms2/pdf/trading-card-game/tcg_errata.pdf
+    sha256 9b9d721e80ec0d0031eec634b19ff060c73582f66fa5008e5427630b1744cf7a
+    (the audit that cited it, 5cac7ca, dates this version January 22, 2026; the PDF text carries no date)
+
+    Rare Candy:
+    Rare Candy Choose 1 of your Basic Pokémon in play. If you have a Stage 2 card in your hand that evolves from that Pokémon, put that card onto the Basic Pokémon to evolve it, skipping the Stage 1. You can’t use this card during your first turn or on a Basic Pokémon th at was put into play this turn. Changes: You can no longer use this card to evolve a Basic to a Stage 1 Pokémon, it can’t be used on your first turn, and it can’t be used on a Pokémon played this turn. Potion Heal 30 damage from 1 of your Pokémon. C ha
+
+    Pokémon Catcher:
+    Pokémon Catcher Flip a coin. If heads, switch 1 of your oppo n ent’s Benched Pokémon with his or her Active Pokémon. Changes: This card now requires a coin flip. \(This makes Pokémon Catcher functionally identical to Pokémon Reversal.\) Energy Retrieval Put up to 2 basic Energy cards from your discard pile into your hand. Change
+
+[2] Pokémon TCG Tournament Handbook, issue of May 21 2026, section 4.1.2 (Release & Legality Schedule)
+    https://mcdn.pokemon.com/pokemon-prod/raw/upload/v1/live/static-assets/content-assets/cms2/pdf/play-pokemon/rules/play-pokemon-tcg-tournament-handbook-en.pdf
+    sha256 4b21423f8abbe10b508b0c044f06fcba72f78e6460120515ed28c57e0bacf8c7
+    (raw extraction: the font map drops the letter e, e.g. "lgal" = "legal"; the sentence reads)
+    "Newly released cards will become legal on the second Friday following that product or expansion's US market
+    release date. ... promo cards ... will be legal on either the first or third Friday following the expansion's US
+    market release date ... can be confirmed by visiting the Pokémon TCG Promo Card Legality Status page."
+    rdExpanddBW01 and highr✔XY01 and highr✔SM158 and highr✔412Rlas & Lgality SchdulExpansions ar xpctd to b rlasd on a rgular schdul avraging six nw xpansions pr calndar yar Nwly rlasd cards will bcom lgal on th scond Friday following that product or xpansion’s US markt rlas dat Th rlas and subsqunt tournamnt lgal dat for promo cards can b conrmd by visiting th Pokmon TCG Promo Card Lgality Status pag

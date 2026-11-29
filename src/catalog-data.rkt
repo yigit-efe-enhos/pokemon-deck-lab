@@ -11,14 +11,14 @@
 (define cached #f)
 
 (define (rec->card r)
-  (define-values (pid nid name code num mark st stage subcat verdict hp rb frm et atk tags sub fid setid reld basis efrom source)
+  (define-values (pid nid name code num mark st stage subcat verdict hp rb frm et atk tags sub fid setid reld basis efrom source efbasis observed)
     (apply values r))
   (card pid nid name st stage subcat
         (format "~a ~a" code num)
         (format "~a (set ~a; see data/catalog/COVERAGE.md)" source setid)
         'unmodeled hp rb frm
         (for/list ([a (in-list atk)]) (list (car a) (cadr a)))
-        et #f tags code num mark verdict sub fid reld basis efrom source))
+        et #f tags code num mark verdict sub fid reld basis efrom source efbasis observed))
 
 ;; Returns the standard catalog (read once per process).
 (define (standard-catalog)

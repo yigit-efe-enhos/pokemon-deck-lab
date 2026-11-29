@@ -56,10 +56,12 @@
     (define c (card pid))
     (check-equal? (card-legality c) 'legal-reprint (symbol->string pid))
     (check-regexp-match #rx"^verified reprint of " (card-basis c))
-    (check-true (string? (card-eligible-from c)))
-    (check-regexp-match #rx"^pokemon-tcg-data@90f27d0 " (card-source c)))
+    (check-true (string? (card-eligible-from-basis c)))        ; why the date is what it is (or why it is unknown)
+    (check-regexp-match #rx"^pokemon-tcg-data@90f27d0 " (card-source c))
+    (check-equal? (card-observed c) "2026-11-08"))
   (check-regexp-match #rx"MEG 114 \\(mark I\\)" (card-basis (card 'rcl_154)))
-  (check-equal? (card-eligible-from (card 'rcl_154)) "2025-09-26")
+  ;; MEG 114 is a 2025 release: the handbook rule is applied only from 2026, so the date is unknown, not guessed
+  (check-false (card-eligible-from (card 'rcl_154)))
   (check-regexp-match #rx"ASC 216 \\(mark I\\)|BLK 86 \\(mark I\\)" (card-basis (card 'nxd_93)))
   (for ([f '("positive-boss.txt" "positive-prism.txt" "positive-switch.txt")])
     (check-equal? (deck-size (imp-fx f)) 60 f)))
@@ -122,7 +124,9 @@
    (check-equal? (card-legality (card-or-fail 'mee_2)) 'legal-basic-energy)
    (check-regexp-match #rx"Limitless lists it as Standard: legal" (card-basis (card-or-fail 'mee_2)))
    (check-regexp-match #px"^https://limitlesstcg.com/cards/MEE/2 \\(sha256 [0-9a-f]{12}, retrieved 2026-11-29\\)" (card-source (card-or-fail 'mee_2)))
-   (check-false (card-eligible-from (card-or-fail 'mee_2))))               ; the first-eligible date is not available: recorded as unknown
+   (check-false (card-eligible-from (card-or-fail 'mee_2)))                ; the first-eligible date is unknown, and says why
+   (check-regexp-match #rx"cannot establish an earlier first-eligible day" (card-eligible-from-basis (card-or-fail 'mee_2)))
+   (check-equal? (card-observed (card-or-fail 'mee_2)) "2026-11-29"))
   (check-rejected (lambda () (imp-fx "mee-mismatch.txt")) #rx"`59 Basic Fire Energy MEE 4`: MEE 4 is Basic Lightning Energy, not Basic Fire Energy\\. Fix:")
   (check-rejected (lambda () (imp-fx "energy-fake-set.txt")) #rx"`59 Basic Fire Energy MADEUP 999`: unknown set code MADEUP")
   (check-rejected (lambda () (imp-fx "energy-mismatch-known.txt")) #rx"SVE 4 is Basic Lightning Energy, not Basic Fire Energy"))
@@ -239,7 +243,7 @@
      "describe(mine).\n")))
   (has #rx"K = 80997/284381" out)
   (has #rx"P = 5013141250677738267/7011895935754814104" out)
-  (has #rx"every printing is legal" out))
+  (has #rx"all 24 printings pass" out))
 
 ;; ---- ban status stays an explicit, unresolved caveat -------------------------------------------------------------------------
 (test-case "ban status is recorded as unverified and shown to the user"

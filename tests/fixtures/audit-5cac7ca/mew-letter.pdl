@@ -1,0 +1,6 @@
+printings(mew).
+draft(mew_probe).
+add(mew_probe, 1, printing(p30c_r)).
+add(mew_probe, 59, printing(mee_2)).
+finalize(mew_probe).
+describe(mew_probe).

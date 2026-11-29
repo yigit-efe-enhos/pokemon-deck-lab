@@ -15,7 +15,7 @@
          test-only-printing test-only-conditional-energy
          catalog-cards primary-cards lookup-card card-or-fail lookup-name name-printings
          catalog-names catalog-meta card-legal? legality-note designated-printing
-         find-by-code-number known-set-code? legality-class
+         find-by-code-number known-set-code? legality-class evolution-status unresolved-evolutions
          basic-pokemon? basic-energy? copy-limit
          riley-rows)
 
@@ -28,13 +28,14 @@
 ;; Standard-catalog fields: set-code/number (PTCGL style, e.g. "ASC" "16"), mark
 ;; (regulation mark or #f), legality ('legal | 'legal-basic-energy | 'legal-reprint |
 ;; 'unverified | 'not-legal), limits (e.g. ("ACE SPEC")), fid (functional signature),
-;; reldate, and the eligibility record: basis (why), eligible-from (first date eligible, or #f
-;; when unknown) and source.  'unverified means equivalence to an eligible card could not be
+;; reldate (release date of the set; the series start for promos), and the eligibility record: basis
+;; (why), eligible-from (first tournament-eligible date, or #f when unknown), eligible-from-basis (why
+;; that date, or why it is unknown), source, and observed (the day the source was read).  'unverified means equivalence to an eligible card could not be
 ;; established; it is not eligible, but it is not claimed to be known-ineligible either.
 (struct card (id name-id name category stage subcategory printing provenance effect
                  hp rulebox evolves-from attacks energy-type energy-effect tags
                  set-code number mark legality limits fid reldate
-                 basis eligible-from source)
+                 basis eligible-from source eligible-from-basis observed)
   #:transparent)
 
 (define catalog-date "2026-11-28")
@@ -49,7 +50,8 @@
         (values #f #f)))
   (card id id name cat stage sub printing catalog-source 'unmodeled
         hp rb from atk et #f tags code num #f 'legal '() #f #f
-        "Riley slice printing (every slice card is treated as eligible)" #f "MASTER_PROPOSAL.md section 3"))
+        "Riley slice printing (every slice card is treated as eligible)" #f "MASTER_PROPOSAL.md section 3"
+        "not recorded in the slice" "2026-11-28"))
 
 (define base-cards
   (list
@@ -150,7 +152,7 @@
   (card 'test_conditional_energy 'test_conditional_energy "TEST-ONLY Conditional Energy"
         'energy #f 'special-energy "TEST-ONLY"
         "TEST-ONLY card, not a real card" 'unmodeled #f #f #f '() #f 'conditional '()
-        #f #f #f 'legal '() #f #f "TEST-ONLY" #f "TEST-ONLY"))
+        #f #f #f 'legal '() #f #f "TEST-ONLY" #f "TEST-ONLY" #f #f))
 
 (define (catalog-cards) (cat-cards (current-catalog)))
 (define (catalog-meta) (cat-meta (current-catalog)))
@@ -183,6 +185,20 @@
     [(legal-reprint) (format "legal (eligible reprint: ~a)" b)]
     [(unverified) (format "UNVERIFIED, not shown eligible: ~a" b)]
     [else (format "NOT Standard-legal: ~a" (if (string=? b "") "not eligible" b))]))
+
+;; What the catalog knows about the card's evolution predecessor:
+;;   'none (not an evolution) | 'pokemon | 'trainer (a Fossil-style line) | 'unresolved
+;; 'unresolved means the source names a predecessor that is not in the catalog, or an evolution
+;; has none recorded. Queries that depend on it must say so instead of treating it as absent.
+(define (evolution-status c)
+  (define key (card-evolves-from c))
+  (cond
+    [(and (not key) (eq? (card-category c) 'pokemon) (memq (card-stage c) '(stage1 stage2))) 'unresolved]
+    [(not key) 'none]
+    [else (define p (lookup-name key))
+          (cond [(not p) 'unresolved] [(eq? (card-category p) 'pokemon) 'pokemon] [else 'trainer])]))
+(define (unresolved-evolutions)
+  (filter (lambda (c) (eq? 'unresolved (evolution-status c))) (catalog-cards)))
 
 (define (basic-pokemon? c)
   (and (eq? (card-category c) 'pokemon) (eq? (card-stage c) 'basic)))

@@ -55,9 +55,16 @@
        [(type) (unless (and (= 1 (length a)) (symbol? (car a))) (bad-filter t))
                (let ([ty (car a)]) (lambda (c) (eq? (card-energy-type c) ty)))]
        [(hp_at_most) (unless (and (= 1 (length a)) (exact-integer? (car a))) (bad-filter t))
-                     (let ([n (car a)]) (lambda (c) (and (card-hp c) (<= (card-hp c) n))))]
+                     (let ([n (car a)])
+                       (lambda (c)
+                         (when (and (eq? (card-category c) 'pokemon) (not (card-hp c)))
+                           (pdl-fail "coverage error: ~a ~a has no HP recorded in the catalog, so hp_at_most(~a) cannot be decided" (card-name c) (or (card-printing c) (card-id c)) n))
+                         (and (card-hp c) (<= (card-hp c) n))))]
        [(pre) (unless (and (= 1 (length a)) (symbol? (car a)) (lookup-name (car a))) (bad-filter t))
-              (let ([prev (card-evolves-from (lookup-name (car a)))])
+              (let* ([x (lookup-name (car a))] [prev (card-evolves-from x)])
+                (when (eq? (evolution-status x) 'unresolved)
+                  (pdl-fail "coverage error: the evolution predecessor of ~a is unresolved in the catalog (~a), so pre(~a) cannot be computed; refusing to report 0 (see data/catalog/COVERAGE.md)"
+                            (card-name x) (if prev (format "the source names `~a`, which is not a card here" prev) "no predecessor is recorded") (car a)))
                 (lambda (c) (and prev (eq? (card-name-id c) prev))))]
        [else (bad-filter t)])]
     [else (bad-filter t)]))

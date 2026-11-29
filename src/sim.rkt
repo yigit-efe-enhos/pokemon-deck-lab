@@ -132,8 +132,13 @@
 ;; stage, that did not enter play or evolve this turn; never on a player's first turn.
 (define (do-evolve g f)
   (unless (= (gs-turn g) 1)
-    (define c (hand-find g (lambda (k) (and (matches? f k) (card-evolves-from (card-of k))))))
+    (define c (hand-find g (lambda (k) (and (matches? f k) (memq (card-stage (card-of k)) '(stage1 stage2))))))
     (when c
+      ;; an unknown or non-Pokémon predecessor is an error, not "never evolves"
+      (case (evolution-status (card-of c))
+        [(unresolved) (pdl-fail "coverage error: the evolution predecessor of ~a is unresolved in the catalog; the simulator will not treat it as absent" (card-name (card-of c)))]
+        [(trainer) (pdl-fail "~a evolves from a Trainer (a Fossil-style line); playing a Fossil as a Pokémon is not modeled" (card-name (card-of c)))]
+        [else (void)])
       (define prev (card-evolves-from (card-of c)))
       (define s (for/first ([s (in-list (gs-slots g))]
                             #:when (and (eq? (ci-name (slot-top s)) prev)

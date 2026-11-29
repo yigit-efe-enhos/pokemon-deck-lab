@@ -1,0 +1,5 @@
+catalog_info.
+printings(kyogre).
+import(kyogre_probe, 'fixtures/kyogre.txt').
+finalize(kyogre_probe).
+describe(kyogre_probe).

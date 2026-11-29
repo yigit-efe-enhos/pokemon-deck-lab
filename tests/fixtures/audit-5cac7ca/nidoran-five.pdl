@@ -1,0 +1,7 @@
+draft(five_nidoran).
+add(five_nidoran, 4, printing(dlr_55)).
+add(five_nidoran, 1, printing(p30c_87)).
+add(five_nidoran, 55, printing(mee_2)).
+finalize(five_nidoran).
+legal(five_nidoran).
+in_deck(five_nidoran, C, N).

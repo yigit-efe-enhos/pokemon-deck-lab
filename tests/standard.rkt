@@ -27,16 +27,16 @@
    (check-equal? (g 'commit) "90f27d0e14cefe48ccb2b8922a7a356b2fcf0072")
    (check-equal? (g 'source) "https://github.com/PokemonTCG/pokemon-tcg-data")
    (check-equal? (length (catalog-cards)) 20961)       ; 20776 dataset printings + 185 supplement printings
-   (check-equal? (length (primary-cards)) 4460)
+   (check-equal? (length (primary-cards)) 4462)      ; Nidoran♀ spellings merge; case variants merge; Special Energy and supplement names split out
    (define by (for/fold ([h (hasheq)]) ([c (catalog-cards)]) (hash-update h (card-legality c) add1 0)))
-   (check-equal? (hash-ref by 'legal) 3379)
-   (check-equal? (hash-ref by 'legal-reprint) 113)
+   (check-equal? (hash-ref by 'legal) 3375)
+   (check-equal? (hash-ref by 'legal-reprint) 129)
    (check-equal? (hash-ref by 'legal-basic-energy) 194)
-   (check-equal? (hash-ref by 'unverified) 134)
-   (check-equal? (hash-ref by 'not-legal) 17141)
+   (check-equal? (hash-ref by 'unverified) 115)
+   (check-equal? (hash-ref by 'not-legal) 17148)
    (define report (file->string (build-path root "data" "catalog" "COVERAGE.md")))
-   (has #rx"eligible: regulation mark H or later \\| 3379" report)
-   (has #rx"eligible: verified reprints \\| 113" report)
+   (has #rx"eligible: regulation mark H or later \\| 3375" report)
+   (has #rx"eligible: verified reprints \\| 129" report)
    (has #rx"Ban status is unresolved" report)))
 
 (test-case "canonical names, printings and legality are separate things"
@@ -171,7 +171,9 @@
 (test-case "describe: composition, legality, Basics and their odds"
   (define out (session-output "import(mine, 'data/riley.txt').\nfinalize(mine).\ndescribe(mine).\n"))
   (has #rx"Deck mine \\(final\\): 60 cards = 19 Pokémon, 32 Trainers, 9 Energy" out)
-  (has #rx"every printing is legal" out)
+  (has #rx"Eligibility on 2026-11-28 \\(regulation-mark / Basic-Energy / verified-reprint rules\\): all 24 printings pass" out)
+  (has #rx"Not checked: banned list \\(unverified\\); first tournament-eligible date unknown for 16 of 24 printings" out)
+  (check-false (regexp-match? #rx"every printing is legal" out))
   (has #rx"Basic Pokémon \\(11\\): Budew x2, Dreepy x4, Dunsparce x1, Fezandipiti ex x1, Meowth ex x1, Munkidori x2" out)
   (has #rx"Budew +22.146893% +28.481861%" out)
   (has #rx"P\\(opening seven has a Basic\\) = 77.757886%" out))

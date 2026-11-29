@@ -69,6 +69,211 @@
    "url": "https://limitlesstcg.com/cards/PAL/191"
   },
   {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Chili Snapper Bind"
+    },
+    {
+     "cost": [
+      "grass",
+      "grass"
+     ],
+     "damage": "140",
+     "name": "Two-Headed Crushing"
+    }
+   ],
+   "has_ability": false,
+   "hp": 260,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Scovillain ex",
+   "name_id": "scovillain_ex",
+   "number": "22",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "TEF",
+   "sha256": "170c041ddfd59fa5cc5891889f8585524371a09c449c2e438b0b1845cc0ba239",
+   "text": "Scovillain ex - Grass - 260 HP Pokémon - Stage 1 - Evolves from Capsakid C Chili Snapper Bind Your opponent's Active Pokémon is now Burned. During your opponent's next turn, that Pokémon can't retreat. Weakness: Fire Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Capsakid",
+   "url": "https://limitlesstcg.com/cards/TEF/22"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Ancient Booster Energy Capsule",
+   "name_id": "ancient_booster_energy_capsule",
+   "number": "140",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "TEF",
+   "sha256": "160673000895914442cd6ed5f6733aebfb9e9abdaf5fd0e968ff44fbbbff3c9b",
+   "text": "Ancient Booster Energy Capsule Trainer - Tool The Ancient Pokémon this card is attached to gets +60 HP, recovers from all Special Conditions, and can't be affected by any Special Conditions.",
+   "typeline": "Trainer - Tool",
+   "url": "https://limitlesstcg.com/cards/TEF/140"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Future Booster Energy Capsule",
+   "name_id": "future_booster_energy_capsule",
+   "number": "149",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "TEF",
+   "sha256": "73716c90af64b9812436f2f4f1158c05de463e4997b28c22fe709347649f6dc8",
+   "text": "Future Booster Energy Capsule Trainer - Tool The Future Pokémon this card is attached to has no Retreat Cost, and the attacks it uses do 20 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance) .",
+   "typeline": "Trainer - Tool",
+   "url": "https://limitlesstcg.com/cards/TEF/149"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Raifort",
+   "name_id": "raifort",
+   "number": "161",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "TWM",
+   "sha256": "1ec4f93b816e311613856d99e0d918f047f1e60f05876849014359685261ac50",
+   "text": "Raifort Trainer - Supporter Look at the top 5 cards of your deck and discard any number of them. Put the other cards back in any order.",
+   "typeline": "Trainer - Supporter",
+   "url": "https://limitlesstcg.com/cards/TWM/161"
+  },
+  {
+   "attacks": [],
+   "has_ability": true,
+   "hp": 60,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Antique Cover Fossil",
+   "name_id": "antique_cover_fossil",
+   "number": "80",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "BLK",
+   "sha256": "a58a7cc11f7b655cba55310afdedbdcba3d2404aaabd9a606e66f584055a72d1",
+   "text": "Antique Cover Fossil - 60 HP Trainer - Item Play this card as if it were a 60-HP Basic [ C ] Pokémon. This card can't be affected by any Special Conditions and can't retreat. At any time during your turn, you may discard this card from play. Ability: Protective Cover Prevent all effects of attacks used by your opponent's Pokémon done to this Pokémon. (Damage is not an effect.)",
+   "typeline": "Trainer - Item",
+   "url": "https://limitlesstcg.com/cards/BLK/80"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "metal"
+     ],
+     "damage": "90",
+     "name": "Wild Lances"
+    }
+   ],
+   "has_ability": false,
+   "hp": 130,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Escavalier",
+   "name_id": "escavalier",
+   "number": "60",
+   "ptype": "metal",
+   "retrieved": "2026-11-29",
+   "set": "BLK",
+   "sha256": "91cc1fdfc9d4494f9e0cd0bc010fde979fd4e8b8bc614e3067c4a2f3b2e6edc3",
+   "text": "Escavalier - Metal - 130 HP Pokémon - Stage 1 - Evolves from Karrablast M Wild Lances 90 This Pokémon also does 30 damage to itself. Weakness: Fire Resistance: Grass Retreat: 3",
+   "typeline": "Pokémon - Stage 1 - Evolves from Karrablast",
+   "url": "https://limitlesstcg.com/cards/BLK/60"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting",
+      "colorless"
+     ],
+     "damage": "30+",
+     "name": "Acrobatics"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Archen",
+   "name_id": "archen",
+   "number": "50",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "WHT",
+   "sha256": "824d080d760745ebeead1e66042d6dc30713eecd2d9f91fe76120e2fcd157d1d",
+   "text": "Archen - Fighting - 80 HP Pokémon - Stage 1 - Evolves from FC Acrobatics 30+ Flip 2 coins. This attack does 30 more damage for each heads. Weakness: Grass Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from",
+   "url": "https://limitlesstcg.com/cards/WHT/50"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting",
+      "colorless"
+     ],
+     "damage": "30+",
+     "name": "Acrobatics"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Archen",
+   "name_id": "archen",
+   "number": "131",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "WHT",
+   "sha256": "a17418eb440e17856db20a1f301d7ea06222885eb95faa3212b73997eaf0b519",
+   "text": "Archen - Fighting - 80 HP Pokémon - Stage 1 - Evolves from FC Acrobatics 30+ Flip 2 coins. This attack does 30 more damage for each heads. Weakness: Grass Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from",
+   "url": "https://limitlesstcg.com/cards/WHT/131"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness",
+      "darkness",
+      "colorless"
+     ],
+     "damage": "90",
+     "name": "Slashing Claw"
+    }
+   ],
+   "has_ability": true,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Zoroark",
+   "name_id": "zoroark",
+   "number": "96",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "30C",
+   "sha256": "ea2fd143ccc859964c2f3e395bad132684bb693c3c2b78033b914ea1ffc4f88e",
+   "text": "Zoroark - Darkness - 120 HP Pokémon - Stage 1 - Evolves from Zorua Ability: Nighttime Byway As long as this Pokémon is on your Bench, your Active Pokémon's Retreat Cost is 2 less. Weakness: Grass Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Zorua",
+   "url": "https://limitlesstcg.com/cards/30C/96"
+  },
+  {
    "attacks": [],
    "has_ability": false,
    "hp": null,

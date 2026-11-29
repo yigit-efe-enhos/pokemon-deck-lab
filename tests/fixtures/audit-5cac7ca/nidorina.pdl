@@ -1,0 +1,8 @@
+import(nido, 'fixtures/nidorina.txt').
+finalize(nido).
+count(nido, pre(nidorina), C).
+prob(nido, raw_seven, in_hand(basic), P).
+prob(nido, raw_seven, in_hand(pre(nidorina)), P).
+scenario(nido_2, seat(second), through(own_turn(2)), effects(evolve)).
+pilot(evolve_nido, setup(active(prefer(basic), otherwise(first_basic)), bench(none)), turn(1, finish), turn(2, try(evolve(nidorina)))).
+simulate(nido, nido_2, in_play(nidorina), evolve_nido, 20000, 2026).

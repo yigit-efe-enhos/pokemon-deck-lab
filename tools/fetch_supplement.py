@@ -20,7 +20,10 @@ BASE = "https://limitlesstcg.com"
 # Limitless set lists with the dataset (see COVERAGE.md "Sets the source lacks").
 WANTED = [("MEE", range(1, 17)), ("MEP", range(1, 118)), ("SVP", range(166, 225))]
 # printings whose source record carries the wrong regulation mark: fetched as evidence
-EVIDENCE = [("SSP", 252), ("TWM", 226), ("PAL", 190), ("PAL", 191)]
+EVIDENCE = [("SSP", 252), ("TWM", 226), ("PAL", 190), ("PAL", 191),
+            ("TEF", 22), ("TEF", 140), ("TEF", 149), ("TWM", 161),         # printed G, dataset says H
+            ("BLK", 80), ("BLK", 60),
+            ("WHT", 50), ("WHT", 131), ("30C", 96)]                          # evolution line: dataset typo / missing                                         # Antique Cover Fossil vs Escavalier
 # a Fairy Energy printing, to document that Basic Fairy Energy is not Standard-legal
 LEGALITY_EVIDENCE = [("XY", 140)]
 

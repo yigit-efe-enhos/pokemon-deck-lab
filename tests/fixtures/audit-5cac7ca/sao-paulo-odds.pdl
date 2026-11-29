@@ -1,0 +1,4 @@
+finalize(sao_paulo).
+count(sao_paulo, basic, N).
+prob(sao_paulo, raw_seven, in_hand(ns_zorua), P).
+prob(sao_paulo, kept_seven, in_hand(ns_zorua), P).

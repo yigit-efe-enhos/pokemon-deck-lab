@@ -11,8 +11,10 @@
   (define nfd (string-normalize-nfd s))
   (list->string
    (for/list ([ch (in-string nfd)]
-              #:when (and (char<=? #\0 (char-downcase ch) #\z)
-                          (or (char-alphabetic? ch) (char-numeric? ch))))
+              ;; the gender signs are part of a name (Nidoran♀ is not Nidoran♂); other symbols are not
+              #:when (or (memv ch '(#\u2640 #\u2642))
+                         (and (char<=? #\0 (char-downcase ch) #\z)
+                              (or (char-alphabetic? ch) (char-numeric? ch)))))
      (char-downcase ch))))
 
 ;; normalized display name -> name-id, for the CURRENT catalog; cached per catalog value
@@ -34,7 +36,7 @@
     (define letter (cdr (or (assoc ty energy-letters) (cons ty ty))))
     (for ([alias (list (format "~a energy" ty) (format "basic ~a energy" ty)
                        (format "basic ~a energy" letter) (format "~a energy" letter))])
-      (put! (normalize-name alias) (card-name-id c))))
+      (put! (normalize-name alias) (card-name-id c) #t)))   ; in a decklist "Darkness Energy" means the Basic
   h)
 
 (define (name-lookup s)
@@ -73,6 +75,9 @@
 
 (define code-rx #px"^[A-Z0-9][A-Z0-9-]{1,7}$")
 (define num-rx #px"^[A-Za-z]{0,5}[0-9]+[A-Za-z]?$")
+;; a letter-only collector number (Mew 30C R) is accepted only after a known set code, so a word
+;; ending a card name is never mistaken for one
+(define letter-num-rx #px"^[A-Za-z]{1,5}$")
 (define header-rx #px"^(?i:pok[eé]mon|trainers?|energy|total cards)\\b[^0-9]*[:(]?\\s*[0-9]*\\)?\\s*$")
 
 (define (cand-text name-id)
@@ -106,7 +111,9 @@
            (define has-pair?
              (and (>= (length toks) 3)
                   (regexp-match? code-rx (list-ref toks (- (length toks) 2)))
-                  (regexp-match? num-rx (list-ref toks (- (length toks) 1)))))
+                  (or (regexp-match? num-rx (list-ref toks (- (length toks) 1)))
+                      (and (regexp-match? letter-num-rx (list-ref toks (- (length toks) 1)))
+                           (known-set-code? (list-ref toks (- (length toks) 2)))))))
            (define name-part (if has-pair? (string-join (take toks (- (length toks) 2)) " ") (string-join toks " ")))
            (define code (and has-pair? (list-ref toks (- (length toks) 2))))
            (define num (and has-pair? (list-ref toks (- (length toks) 1))))
@@ -116,7 +123,13 @@
              (cond
                [(and has-pair? (pair? (find-by-code-number code num)))
                 (define keys (find-by-code-number code num))
-                (define hits (if name-id (filter (lambda (k) (eq? (card-name-id (card-or-fail k)) name-id)) keys) '()))
+                ;; the printing named by SET NUMBER decides; the row's name must be that card's name (same canonical
+                ;; name, or the same name once spacing/punctuation is ignored: "Dialga-EX" vs "Dialga ex" normalize alike)
+                (define hits (filter (lambda (k)
+                                       (define cc (card-or-fail k))
+                                       (or (and name-id (eq? (card-name-id cc) name-id))
+                                           (equal? (normalize-name (card-name cc)) (normalize-name name-part))))
+                                     keys))
                 (cond
                   [(= 1 (length hits)) (car hits)]
                   [(> (length hits) 1) (fail "~a ~a matches several printings (~a). Fix: report this row's set/number" code num (string-join (map symbol->string hits) ", "))]

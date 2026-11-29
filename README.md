@@ -5,14 +5,14 @@ play after my first turn, and how much of that is the fourth Lillie's
 Determination?" Written in Racket (tested with v9.3 CS). No network, no keys.
 
     make          # build
-    make test     # 144 tests (about two minutes)
+    make test     # 162 tests (about two minutes)
     make demo     # the whole tour, ~15 s
     ./bin/pdl repl                        # type queries yourself
     ./bin/pdl run examples/accepted.pdl   # the five accepted examples
 
 ## Your own Standard deck
 
-The default catalog is a dated English Standard snapshot (20,961 printings, 4,460 card
+The default catalog is a dated English Standard snapshot (20,961 printings, 4,462 card
 names, eligibility as of 2026-11-28; provenance and gaps in `data/catalog/COVERAGE.md`).
 It is read from committed files: no network at build or query time. Sources: a pinned
 PokemonTCG/pokemon-tcg-data commit plus a verified supplement (Limitless card pages) for
@@ -47,6 +47,13 @@ enters a draft, an explicitly named printing is never replaced by another, and a
 reports every failing row at once. A bare name with several printings is an error that lists
 the candidates; add `SET number`. Unknown set codes, unknown numbers and promos the sources
 lack each get a specific error.
+
+Names keep gender signs (`nidoran_female` vs `nidoran_male`), collector numbers may be letters
+(`Mew 30C R`), and two printings can never claim the same set and number except in the two sibling sets
+that share a code. A source field the catalog cannot resolve (an evolution predecessor that is not a card,
+for instance) is an error, never a silent zero: `pre(archen)` says so instead of returning 0.
+`describe`/`check` state exactly what was checked: eligibility by mark/Basic-Energy/reprint rules, with the
+ban list and first tournament-eligible dates reported as unchecked or unknown.
 
 **Ban status is unverified.** No banned list is encoded; the sources carry none, and the live
 Play! Pokémon list for 2026-11-28 was not independently checked (`describe` repeats this).

@@ -44,8 +44,14 @@
   (define-values (po tr en) (cat-counts d))
   (printf "Deck ~a (~a): ~a cards = ~a Pokémon, ~a Trainers, ~a Energy\n" (deck-name d) (deck-status d) (deck-size d) po tr en)
   (define bad (deck-illegal-printings d))
+  (define snap (let ([m (assq 'date (catalog-meta))]) (if m (cdr m) catalog-date)))
+  (define entries (deck-printing-entries d))
+  (define unknown-dates (for/sum ([e entries]) (if (card-eligible-from (card-or-fail (car e))) 0 1)))
   (if (null? bad)
-      (printf "  Standard legality (~a): every printing is legal\n" (let ([m (assq 'date (catalog-meta))]) (if m (cdr m) catalog-date)))
+      (begin
+        (printf "  Eligibility on ~a (regulation-mark / Basic-Energy / verified-reprint rules): all ~a printings pass\n" snap (length entries))
+        (when (assq 'ban-list (catalog-meta))
+          (printf "  Not checked: banned list (unverified); first tournament-eligible date unknown for ~a of ~a printings\n" unknown-dates (length entries))))
       (begin
         (printf "  NOT Standard-legal: ~a printing(s)\n" (length bad))
         (for ([c (in-list bad)]) (printf "    ~a ~a: ~a\n" (card-name c) (or (card-printing c) (card-id c)) (legality-note c)))))
