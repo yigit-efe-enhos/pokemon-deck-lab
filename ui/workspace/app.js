@@ -1,0 +1,490 @@
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var deckEl = $("deck"), nameEl = $("deck-name"), countEl = $("count"), revEl = $("rev"), issuesEl = $("issues");
+  var gutter = $("gutter"), bands = $("bands"), transcript = $("transcript"), scrollEl = $("scroll");
+  var q = $("q"), form = $("prompt-form"), runBtn = $("run"), exampleBtn = $("example"), reduceBox = $("reduce");
+  var main = $("main");
+  var animate = window.Motion && window.Motion.animate;
+  var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var RILEY = null;
+
+  /* ---------- state ---------- */
+  var S = { entries: [], revs: [], animated: {}, nextId: 1 };
+  var issues = [], checkToken = 0, checkTimer = null, checked = null, lastRunKey = null;
+  var histIdx = -1, histDraft = "";
+
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  reduceBox.checked = get("dl.reduce") === "1";
+  reduceBox.addEventListener("change", function () { put("dl.reduce", reduceBox.checked ? "1" : "0"); });
+  function reduced() { return reduceBox.checked || mq.matches || !animate; }
+  function saveState() {
+    put("dl.state", JSON.stringify({ entries: S.entries.slice(-60), revs: S.revs, animated: S.animated, nextId: S.nextId }));
+  }
+  function saveDeck() { put("dl.deck", JSON.stringify({ name: nameEl.value, text: deckEl.value })); }
+
+  /* ---------- deck rows ---------- */
+  var ROW = /^\s*(\d+)\s+(\S.*?)\s*$/;
+  function parseRows(text) {
+    var out = [];
+    text.split("\n").forEach(function (line, i) {
+      var m = ROW.exec(line);
+      if (m && !/^\s*#/.test(line)) out.push({ line: i + 1, qty: +m[1], label: m[2], key: m[2].toLowerCase().replace(/\s+/g, " ") });
+    });
+    return out;
+  }
+  function deckKey(text) {
+    var m = {};
+    parseRows(text).forEach(function (r) { m[r.key] = (m[r.key] || 0) + r.qty; });
+    return Object.keys(m).sort().map(function (k) { return m[k] + " " + k; }).join("|");
+  }
+  function total(text) { return parseRows(text).reduce(function (a, r) { return a + r.qty; }, 0); }
+  function cardName(label) { return label.replace(/\s+[A-Z][A-Z0-9-]{1,4}\s+\S+$/, ""); }
+  function diffRevs(from, to) {
+    function tally(text) { var m = {}; parseRows(text).forEach(function (r) { var k = cardName(r.label); m[k] = (m[k] || 0) + r.qty; }); return m; }
+    var a = tally(from), b = tally(to), out = [];
+    Object.keys(b).forEach(function (k) { var d = b[k] - (a[k] || 0); if (d) out.push((d > 0 ? "+" : "−") + Math.abs(d) + " " + k); });
+    Object.keys(a).forEach(function (k) { if (!(k in b)) out.push("−" + a[k] + " " + k); });
+    return out;
+  }
+  function revFor(text) {
+    var key = deckKey(text);
+    for (var i = 0; i < S.revs.length; i++) if (S.revs[i].key === key) return S.revs[i];
+    var r = { n: S.revs.length + 1, key: key, text: text, name: nameEl.value, count: total(text) };
+    S.revs.push(r);
+    return r;
+  }
+
+  /* ---------- editor chrome ---------- */
+  var lineCount = 0;
+  function paintLines() {
+    var n = deckEl.value.split("\n").length;
+    if (n !== lineCount) {
+      var g = "", b = "";
+      for (var i = 1; i <= n; i++) { g += "<div data-l='" + i + "'>" + i + "</div>"; b += "<div data-l='" + i + "'></div>"; }
+      gutter.innerHTML = g; bands.innerHTML = b; lineCount = n;
+    }
+    gutter.querySelectorAll(".bad").forEach(function (e) { e.classList.remove("bad"); });
+    bands.querySelectorAll(".bad").forEach(function (e) { e.classList.remove("bad"); });
+    issues.forEach(function (it) {
+      if (!it.line) return;
+      var gl = gutter.children[it.line - 1], bl = bands.children[it.line - 1];
+      if (gl) { gl.classList.add("bad"); gl.title = it.message; }
+      if (bl) bl.classList.add("bad");
+    });
+    syncScroll(); paintCaretRow();
+  }
+  function syncScroll() {
+    var t = "translateY(" + (-deckEl.scrollTop) + "px)";
+    gutter.style.transform = t; bands.style.transform = t;
+  }
+  var curRow = -1;
+  function paintCaretRow() {
+    if (curRow >= 0 && bands.children[curRow]) bands.children[curRow].classList.remove("cur");
+    var row = deckEl.value.slice(0, deckEl.selectionStart).split("\n").length - 1;
+    if (document.activeElement === deckEl && bands.children[row]) bands.children[row].classList.add("cur");
+    curRow = row;
+  }
+  function paintCount() {
+    var n = total(deckEl.value);
+    countEl.textContent = n + (n === 60 ? " cards" : " of 60 cards");
+    countEl.classList.toggle("bad", n !== 60);
+    $("tab-count").textContent = "(" + n + ")";
+    $("con-deck").textContent = nameEl.value || "deck";
+    var key = deckKey(deckEl.value);
+    var cur = S.revs.filter(function (r) { return r.key === key; })[0];
+    var last = lastRunKey && S.revs.filter(function (r) { return r.key === lastRunKey; })[0];
+    revEl.textContent = cur ? "list r" + cur.n : (S.revs.length ? "edited since r" + (last ? last.n : S.revs.length) : "");
+    paintChips();
+  }
+  function paintIssues(st) {
+    issuesEl.textContent = "";
+    if (!st) { var c = document.createElement("div"); c.className = "ok"; c.textContent = "Checking the list with the engine…"; issuesEl.appendChild(c); return; }
+    if (st.ok) { var d = document.createElement("div"); d.className = "ok"; d.textContent = "All rows read. The engine accepts this list."; issuesEl.appendChild(d); return; }
+    if (st.issues && st.issues.length) {
+      st.issues.forEach(function (it) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "iss";
+        var rn = document.createElement("span"); rn.className = "rn"; rn.textContent = it.line ? "Row " + it.line : "List";
+        b.appendChild(rn);
+        b.appendChild(document.createTextNode(it.message + ". "));
+        if (it.fix) { var f = document.createElement("span"); f.className = "fix"; f.textContent = "Fix: " + it.fix + "."; b.appendChild(f); }
+        if (it.row) { var r = document.createElement("div"); r.className = "row"; r.textContent = it.row; b.appendChild(r); }
+        b.addEventListener("click", function () { if (it.line) jumpTo(it.line); });
+        issuesEl.appendChild(b);
+      });
+    } else {
+      var m = document.createElement("div"); m.className = "none";
+      var n = total(deckEl.value);
+      m.textContent = n !== 60 ? "This list has " + n + " cards; a deck needs exactly 60. You can keep editing; queries will wait." : st.message;
+      issuesEl.appendChild(m);
+    }
+  }
+  function jumpTo(line) {
+    var lines = deckEl.value.split("\n"), pos = 0;
+    for (var i = 0; i < line - 1; i++) pos += lines[i].length + 1;
+    deckEl.focus(); deckEl.setSelectionRange(pos, pos + (lines[line - 1] || "").length);
+    deckEl.scrollTop = Math.max(0, (line - 4) * 20); syncScroll(); paintCaretRow();
+  }
+  function scheduleCheck() {
+    clearTimeout(checkTimer);
+    paintIssues(null);
+    checkTimer = setTimeout(doCheck, 450);
+  }
+  function post(path, body) {
+    return fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
+  function doCheck() {
+    var tok = ++checkToken;
+    return post("/api/check", { name: nameEl.value, text: deckEl.value }).then(function (st) {
+      if (tok !== checkToken) return;
+      checked = st; issues = st.issues || []; paintLines(); paintIssues(st);
+    }).catch(function () {
+      if (tok !== checkToken) return;
+      issuesEl.textContent = "The local engine server is not answering. Reopen it with ui/workspace/open.sh.";
+    });
+  }
+  function validName() {
+    var ok = /^[a-z][a-z0-9_]*$/.test(nameEl.value);
+    nameEl.setAttribute("aria-invalid", ok ? "false" : "true");
+    nameEl.title = ok ? "" : "Use lowercase letters, digits and underscores, starting with a letter";
+    return ok;
+  }
+  deckEl.addEventListener("input", function () { paintLines(); paintCount(); saveDeck(); scheduleCheck(); });
+  deckEl.addEventListener("scroll", syncScroll);
+  ["keyup", "click", "focus", "blur"].forEach(function (ev) { deckEl.addEventListener(ev, paintCaretRow); });
+  nameEl.addEventListener("input", function () { validName(); paintCount(); saveDeck(); scheduleCheck(); });
+  $("reset").addEventListener("click", function () {
+    if (!RILEY) return;
+    nameEl.value = RILEY.name; deckEl.value = RILEY.text; validName(); paintLines(); paintCount(); saveDeck(); scheduleCheck();
+  });
+
+  /* ---------- splitter ---------- */
+  var split = $("split");
+  function setW(w) { w = Math.max(320, Math.min(760, w)); document.documentElement.style.setProperty("--ed-w", w + "px"); split.setAttribute("aria-valuenow", w); put("dl.w", w); relayoutAll(); }
+  split.addEventListener("pointerdown", function (e) {
+    split.setPointerCapture(e.pointerId); split.classList.add("drag");
+    function mv(ev) { setW(ev.clientX); }
+    function up() { split.classList.remove("drag"); split.removeEventListener("pointermove", mv); split.removeEventListener("pointerup", up); }
+    split.addEventListener("pointermove", mv); split.addEventListener("pointerup", up);
+  });
+  split.addEventListener("keydown", function (e) {
+    var w = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--ed-w"), 10) || 460;
+    if (e.key === "ArrowLeft") { e.preventDefault(); setW(w - 24); } else if (e.key === "ArrowRight") { e.preventDefault(); setW(w + 24); }
+  });
+  if (get("dl.w")) document.documentElement.style.setProperty("--ed-w", get("dl.w") + "px");
+
+  /* ---------- tabs (phone) ---------- */
+  function tab(which) {
+    main.dataset.tab = which;
+    $("tab-list").setAttribute("aria-pressed", which === "list");
+    $("tab-console").setAttribute("aria-pressed", which === "console");
+    if (which === "console") relayoutAll();
+  }
+  $("tab-list").addEventListener("click", function () { tab("list"); });
+  $("tab-console").addEventListener("click", function () { tab("console"); });
+
+  /* ---------- transcript rendering ---------- */
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function partsInto(parent, parts, withTab) {
+    parts.forEach(function (p) {
+      if (p.p) { var s = el("span", "pair", p.t); s.dataset.p = p.p; s.tabIndex = withTab ? 0 : -1; parent.appendChild(s); }
+      else parent.appendChild(document.createTextNode(p.t));
+    });
+  }
+  function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+  function renderWhy(entry) {
+    var res = entry.res, w = res.why, box = el("div", "why");
+    box.id = "why-" + entry.id; box.hidden = true;
+    function p(html) { var d = el("p"); d.innerHTML = html; box.appendChild(d); return d; }
+    if (w.kind === "hand") {
+      p("Your list has <b>" + w.copies + " " + esc(w.card) + "</b> and <b>" + w.basics + " Basics</b> in <b>" + w.size + " cards</b>.");
+      if (w.sampler === "kept_seven") {
+        if (w.targetIsBasic) p("Every hand with " + esc(w.card) + " is keepable, because " + esc(w.card) + " is a Basic.");
+        else p("A hand with " + esc(w.card) + " is kept only if it also holds a Basic, so hands with " + esc(w.card) + " and no Basic are taken out of the count.");
+        p("The denominator is all seven-card hands with at least one Basic: you keep a seven only when it has one.");
+      } else {
+        p("Raw seven is the first seven cards drawn, before any mulligan, so the denominator is every seven-card hand.");
+      }
+      if (w.checked) {
+        var pre = el("pre", "expr");
+        pre.textContent = "P = (" + w.numeratorExpr + ") / (" + w.denominatorExpr.replace(/^\(|\)$/g, "") + ")".replace("()", "") ;
+        pre.textContent = "P = (" + w.numeratorExpr + ") / (" + w.denominatorExpr + ")\n  = " + fmtInt(w.numerator) + " / " + fmtInt(w.denominator) + "\n  = " + w.reduced + "\n  ≈ " + res.percent;
+        box.appendChild(pre);
+        var n = el("p", "note"); n.innerHTML = "The engine returned <b>" + w.reduced + "</b>; this expression gives the same fraction <span class='ok'>✓</span>";
+        box.appendChild(n);
+      } else {
+        var n2 = el("p", "note"); n2.textContent = "The engine returned " + res.fraction + ". The simple expression for this query did not reproduce it, so it is not shown.";
+        box.appendChild(n2);
+      }
+    } else if (w.kind === "open") {
+      var ul = el("ul");
+      w.assumptions.forEach(function (a) { ul.appendChild(el("li", null, a)); });
+      p("<b>Assumptions the engine used</b>"); box.appendChild(ul);
+      var rt = el("table", "routes"), max = w.total || 100;
+      var names = routeNames(w.card);
+      w.routes.forEach(function (r) {
+        var tr = el("tr");
+        tr.appendChild(el("td", null, names[r.label] || r.label));
+        var tdb = el("td", "b"), bar = el("div", "bar"); bar.style.width = (r.pct / max * 100) + "%"; tdb.appendChild(bar); tr.appendChild(tdb);
+        tr.appendChild(el("td", "n", r.pct.toFixed(2) + "%")); rt.appendChild(tr);
+      });
+      var tt = el("tr", "tot"); tt.appendChild(el("td", null, w.card + " in play")); tt.appendChild(el("td")); tt.appendChild(el("td", "n", res.percent)); rt.appendChild(tt);
+      if (w.failure != null) { var ft = el("tr", "fail"); ft.appendChild(el("td", null, "Not in play")); ft.appendChild(el("td")); ft.appendChild(el("td", "n", w.failure.toFixed(2) + "%")); rt.appendChild(ft); }
+      p("<b>Where the success comes from</b>, each route counted once, in the order the pilot tries them:"); box.appendChild(rt);
+      if (w.excluded && w.excluded.length) {
+        p("<b>Drawn and counted, but their effects are never played:</b>");
+        var u2 = el("ul"); w.excluded.forEach(function (x) { u2.appendChild(el("li", null, x)); }); box.appendChild(u2);
+      }
+      var d = el("details"); d.appendChild(el("summary", null, "Pilot steps")); d.appendChild(el("pre", null, (w.pilotTitle || "") + "\n" + (w.pilot || []).join("\n"))); box.appendChild(d);
+      if (w.engine) box.appendChild(el("p", "note", w.engine));
+    }
+    return box;
+  }
+  function routeNames(card) {
+    return {
+      "setup/active": card + " is the Active Pokémon at setup",
+      "pre_lillie/bench": "Benched from hand",
+      "pre_lillie/poffin": "Found with Buddy-Buddy Poffin",
+      "post_lillie/bench": "Benched after Lillie’s Determination",
+      "post_lillie/poffin": "Poffin after Lillie’s Determination"
+    };
+  }
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+
+  function norm(qs) { return qs.replace(/\s+/g, ""); }
+  function render(entry, newest) {
+    var li = el("li", "entry"); li.dataset.id = entry.id;
+    var head = el("div", "q"); head.appendChild(el("span", "pre", "?-"));
+    var code = el("span", "code");
+    var res = entry.res;
+    if (res && res.parts) partsInto(code, res.parts, newest); else code.textContent = entry.query;
+    head.appendChild(code);
+    var rev = S.revs.filter(function (r) { return r.n === entry.rev; })[0];
+    var chip = el("button", "chip", "r" + entry.rev); chip.type = "button"; chip.dataset.rev = entry.rev;
+    chip.title = "The list this ran against (" + (rev ? rev.count + " cards" : "") + "). Click to put it back in the editor.";
+    head.appendChild(chip);
+    li.appendChild(head);
+
+    if (entry.status === "ok" && res.english) {
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("class", "links"); svg.setAttribute("aria-hidden", "true");
+      li.appendChild(svg);
+      var en = el("p", "en"); partsInto(en, res.english, newest); li.appendChild(en);
+      var ans = el("div", "ans");
+      var out = el("output"); out.innerHTML = "<i>P =</i>" + esc(res.percent); ans.appendChild(out);
+      ans.appendChild(el("span", "frac", res.fraction.length > 18 ? "exact value in Why?" : res.fraction));
+      var wb = el("button", "why-btn", "Why?"); wb.type = "button"; wb.setAttribute("aria-expanded", "false"); wb.setAttribute("aria-controls", "why-" + entry.id);
+      ans.appendChild(wb); li.appendChild(ans);
+      var dl = deltaNote(entry); if (dl) li.appendChild(dl);
+      var rn = revNote(entry); if (rn) li.appendChild(rn);
+      li.appendChild(renderWhy(entry));
+    } else if (entry.status === "ok") {
+      var ro = el("pre", "rawout"); ro.textContent = (res.raw || []).join("\n"); li.appendChild(ro);
+      var rn2 = revNote(entry); if (rn2) li.appendChild(rn2);
+    } else if (entry.status === "error") {
+      var er = el("div", "err"); er.appendChild(document.createTextNode(entry.error));
+      if (entry.issues && entry.issues.length) {
+        var ul = el("ul");
+        entry.issues.forEach(function (it) {
+          var l = el("li"), b = el("button", null, (it.line ? "Row " + it.line : "List") + ": " + it.message + (it.fix ? ". Fix: " + it.fix : "")); b.type = "button";
+          b.addEventListener("click", function () { tab("list"); if (it.line) jumpTo(it.line); });
+          l.appendChild(b); ul.appendChild(l);
+        });
+        er.appendChild(ul);
+      }
+      li.appendChild(er);
+    } else {
+      li.appendChild(el("div", "pending", "Running on the engine…"));
+    }
+    return li;
+  }
+  function deltaNote(entry) {
+    var key = norm(entry.query), prev = null;
+    for (var i = S.entries.length - 1; i >= 0; i--) {
+      var e = S.entries[i];
+      if (e.id < entry.id && e.status === "ok" && e.res && e.res.value != null && norm(e.query) === key && e.rev !== entry.rev) { prev = e; break; }
+    }
+    if (!prev || entry.res.value == null) return null;
+    var d = parseFloat(entry.res.percent) - parseFloat(prev.res.percent);
+    var n = el("p", "delta");
+    var sign = d > 0.004 ? "+" : d < -0.004 ? "−" : "";
+    n.innerHTML = "On r" + prev.rev + " this was <b>" + esc(prev.res.percent) + "</b>: <b>" + sign + Math.abs(d).toFixed(2) + " points</b> on r" + entry.rev + ".";
+    return n;
+  }
+  function revNote(entry) {
+    var rev = S.revs.filter(function (r) { return r.n === entry.rev; })[0];
+    if (!rev) return null;
+    var prev = S.revs.filter(function (r) { return r.n === entry.rev - 1; })[0];
+    var d = prev ? diffRevs(prev.text, rev.text) : [];
+    var n = el("p", "revnote");
+    n.textContent = "List r" + entry.rev + ", " + rev.count + " cards" + (d.length ? ". Changed from r" + prev.n + ": " + d.join(", ") : "");
+    return n;
+  }
+
+  /* ---------- links (arrows) ---------- */
+  function layoutLinks(li, animateIn) {
+    var svg = li.querySelector(".links"); if (!svg) return;
+    svg.textContent = "";
+    if (getComputedStyle(li).display === "none") return;
+    var base = li.getBoundingClientRect(), paths = [];
+    ["s", "e", "p"].forEach(function (k) {
+      var a = li.querySelector(".q .pair[data-p='" + k + "']"), b = li.querySelector(".en .pair[data-p='" + k + "']");
+      if (!a || !b) return;
+      var ra = a.getClientRects(), rb = b.getClientRects();
+      var A = ra[ra.length - 1], B = rb[0];
+      var x1 = (A.left + A.right) / 2 - base.left, y1 = A.bottom - base.top + 2;
+      var x2 = Math.min(Math.max((B.left + B.right) / 2, B.left + 8), B.right - 8) - base.left, y2 = B.top - base.top - 3;
+      var my = y1 + (y2 - y1) * .55;
+      var d = "M" + x1 + " " + y1 + " C" + x1 + " " + my + " " + x2 + " " + (y2 - (y2 - y1) * .3) + " " + x2 + " " + y2 +
+              " M" + (x2 - 4) + " " + (y2 - 5) + " L" + x2 + " " + y2 + " L" + (x2 + 4) + " " + (y2 - 5);
+      var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d); path.dataset.p = k; svg.appendChild(path); paths.push(path);
+    });
+    if (animateIn && !reduced()) {
+      paths.forEach(function (path, i) {
+        path.style.opacity = 0;
+        animate(path, { opacity: [0, 1] }, { duration: .01, delay: .16 + i * .09 });
+        var len = path.getTotalLength();
+        path.style.strokeDasharray = len; path.style.strokeDashoffset = len;
+        animate(path, { strokeDashoffset: [len, 0] }, { duration: .26, delay: .16 + i * .09, ease: [.2, .7, .2, 1] }).finished.then(function () { path.style.strokeDasharray = ""; path.style.strokeDashoffset = ""; path.style.opacity = ""; });
+      });
+    }
+  }
+  function relayoutAll() { transcript.querySelectorAll(".entry").forEach(function (li) { layoutLinks(li, false); }); }
+  window.addEventListener("resize", relayoutAll);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayoutAll);
+
+  /* ---------- transcript events ---------- */
+  transcript.addEventListener("mouseover", hl); transcript.addEventListener("focusin", hl);
+  transcript.addEventListener("mouseout", unhl); transcript.addEventListener("focusout", unhl);
+  function hl(e) { var p = e.target.closest && e.target.closest(".pair"); if (!p) return; p.closest(".entry").dataset.hl = p.dataset.p; }
+  function unhl(e) { var p = e.target.closest && e.target.closest(".pair"); if (!p) return; delete p.closest(".entry").dataset.hl; }
+  transcript.addEventListener("click", function (e) {
+    var wb = e.target.closest(".why-btn");
+    if (wb) {
+      var box = $(wb.getAttribute("aria-controls")), open = wb.getAttribute("aria-expanded") !== "true";
+      wb.setAttribute("aria-expanded", open); box.hidden = !open;
+      if (open && !reduced()) animate(box, { opacity: [0, 1] }, { duration: .12 });
+      return;
+    }
+    var chip = e.target.closest(".chip");
+    if (chip) {
+      var r = S.revs.filter(function (x) { return String(x.n) === chip.dataset.rev; })[0];
+      if (r) { deckEl.value = r.text; nameEl.value = r.name || nameEl.value; validName(); paintLines(); paintCount(); saveDeck(); scheduleCheck(); }
+    }
+  });
+  function paintChips() {
+    var key = deckKey(deckEl.value);
+    transcript.querySelectorAll(".chip").forEach(function (c) {
+      var r = S.revs.filter(function (x) { return String(x.n) === c.dataset.rev; })[0];
+      c.setAttribute("aria-current", r && r.key === key ? "true" : "false");
+    });
+    var newest = transcript.lastElementChild;
+    transcript.querySelectorAll(".pair").forEach(function (p) { p.tabIndex = (newest && newest.contains(p)) ? 0 : -1; });
+  }
+
+  /* ---------- running ---------- */
+  var running = false;
+  function history() { return S.entries.map(function (e) { return e.query; }); }
+  function run(text) {
+    text = (text || "").trim();
+    if (!text) {
+      var h = history(); if (!h.length) { q.focus(); return; }
+      text = h[h.length - 1];
+    }
+    if (running) return;
+    running = true; runBtn.disabled = true;
+    var rev = revFor(deckEl.value); lastRunKey = rev.key;
+    var entry = { id: S.nextId++, query: text, rev: rev.n, status: "pending" };
+    S.entries.push(entry);
+    var li = render(entry, true); transcript.appendChild(li); paintChips();
+    q.value = ""; autosize(); histIdx = -1;
+    scrollEl.scrollTop = scrollEl.scrollHeight;
+    post("/api/run", { name: nameEl.value, text: deckEl.value, query: text }).then(function (res) {
+      if (res.ok) { entry.status = "ok"; entry.res = res; }
+      else { entry.status = "error"; entry.error = res.error; entry.issues = res.deck && res.deck.issues; if (res.deck) { issues = res.deck.issues || []; paintLines(); paintIssues(res.deck); } }
+    }).catch(function () {
+      entry.status = "error"; entry.error = "The local engine server did not answer. Reopen it with ui/workspace/open.sh.";
+    }).then(function () {
+      var key = norm(text), first = !S.animated[key] && entry.status === "ok" && entry.res.english;
+      if (first) S.animated[key] = true;
+      var li2 = render(entry, true); transcript.replaceChild(li2, li);
+      paintChips(); paintCount();
+      if (entry.res && entry.res.english) {
+        layoutLinks(li2, !!first);
+        if (first && !reduced()) {
+          var en = li2.querySelector(".en"), ans = li2.querySelector(".ans");
+          animate(en, { opacity: [0, 1] }, { duration: .14 });
+          animate(ans, { opacity: [0, 1] }, { duration: .14, delay: .1 });
+        }
+      }
+      saveState(); running = false; runBtn.disabled = false;
+      $("tab-n").textContent = "(" + S.entries.length + ")";
+      scrollEl.scrollTop = scrollEl.scrollHeight;
+      if (document.activeElement === document.body || document.activeElement === runBtn) q.focus();
+    });
+  }
+  form.addEventListener("submit", function (e) { e.preventDefault(); run(q.value); });
+  q.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); run(q.value); return; }
+    var h = history();
+    if (e.key === "ArrowUp" && q.selectionStart === 0 && (!q.value.includes("\n") || q.selectionEnd === 0) && h.length) {
+      e.preventDefault(); if (histIdx === -1) histDraft = q.value; histIdx = Math.min(h.length - 1, histIdx + 1); q.value = h[h.length - 1 - histIdx]; autosize();
+    } else if (e.key === "ArrowDown" && histIdx >= 0 && q.selectionStart === q.value.length) {
+      e.preventDefault(); histIdx--; q.value = histIdx === -1 ? histDraft : h[h.length - 1 - histIdx]; autosize();
+    }
+  });
+  function autosize() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight + 2, 128) + "px"; }
+  q.addEventListener("input", autosize);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(q.value); }
+    else if (e.altKey && e.code === "KeyE") { e.preventDefault(); tab("list"); deckEl.focus(); }
+    else if (e.altKey && e.code === "KeyQ") { e.preventDefault(); tab("console"); q.focus(); }
+  });
+  $("clear").addEventListener("click", function () {
+    S.entries = []; transcript.textContent = ""; saveState(); $("tab-n").textContent = "";
+  });
+
+  /* ---------- the single example ---------- */
+  var EX = [
+    function (n) { return "prob(" + n + ", kept_seven, in_hand(budew), P)."; },
+    function (n) { return "prob(" + n + ", raw_seven, in_hand(budew), P)."; },
+    function (n) { return "prob(" + n + ", on_the_draw, in_play(budew), reach_basic(budew), P)."; }
+  ];
+  var exI = 0;
+  function paintExample() { exampleBtn.textContent = "Insert example: " + EX[exI](nameEl.value || "riley"); }
+  exampleBtn.addEventListener("click", function () {
+    q.value = EX[exI](nameEl.value || "riley"); exI = (exI + 1) % EX.length; paintExample(); autosize(); q.focus();
+  });
+  nameEl.addEventListener("input", paintExample);
+
+  /* ---------- start ---------- */
+  function restore() {
+    try {
+      var st = JSON.parse(get("dl.state") || "null");
+      if (st) { S = st; if (!S.animated) S.animated = {}; }
+    } catch (e) {}
+    S.entries.forEach(function (en, i) {
+      var li = render(en, i === S.entries.length - 1); transcript.appendChild(li);
+    });
+    if (S.entries.length) $("tab-n").textContent = "(" + S.entries.length + ")";
+  }
+  function start(deck) {
+    nameEl.value = deck.name; deckEl.value = deck.text;
+    validName(); paintLines(); paintCount(); paintExample(); restore(); paintChips();
+    requestAnimationFrame(function () { relayoutAll(); });
+    doCheck();
+    var phone = window.matchMedia("(max-width: 820px)").matches;
+    tab("list");
+    if (!phone) q.focus();
+    scrollEl.scrollTop = scrollEl.scrollHeight;
+  }
+  fetch("/api/riley").then(function (r) { return r.json(); }).then(function (r) {
+    RILEY = r;
+    var saved = null; try { saved = JSON.parse(get("dl.deck") || "null"); } catch (e) {}
+    start(saved && saved.text ? saved : r);
+  });
+  fetch("/api/engine").then(function (r) { return r.json(); }).then(function (r) { if (r.commit) $("engine").textContent = "Racket engine " + r.commit + " · Standard 2026-11-28"; });
+  window.__lab = { run: run, state: function () { return S; } };
+})();
