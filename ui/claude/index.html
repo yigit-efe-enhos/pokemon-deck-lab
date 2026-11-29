@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500&family=Martian+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <span>Deck <b>riley</b>, 60 cards</span>
+  <span>Standard catalog, 2026-11-28</span>
+  <label class="motion"><input type="checkbox" id="reduce"> Reduce motion</label>
+</header>
+
+<main>
+  <section class="cell" aria-label="Current query">
+    <div class="prompt" aria-hidden="true">?-</div>
+    <div class="stage" id="stage">
+      <svg class="wires" id="wires" aria-hidden="true">
+        <path id="wire-sample" class="wire sample" pathLength="1"/>
+        <path id="wire-event" class="wire event" pathLength="1"/>
+      </svg>
+
+      <p class="query" id="query" aria-label="prob(riley, kept_seven, in_hand(budew), P)">
+        <span>prob(riley, </span><button type="button" class="tok sample" id="tok-sample" data-pair="sample"
+          aria-haspopup="listbox" aria-expanded="false" aria-controls="menu">kept_seven</button><span>, </span><button
+          type="button" class="tok event" id="tok-event" data-pair="event">in_hand(budew)</button><span>, P).</span>
+      </p>
+
+      <ul class="menu" id="menu" role="listbox" aria-label="How the seven cards are drawn" hidden>
+        <li role="option" data-value="kept_seven" id="opt-kept_seven"><code>kept_seven</code><span>the seven I keep after mulligans</span></li>
+        <li role="option" data-value="raw_seven" id="opt-raw_seven"><code>raw_seven</code><span>the first seven I draw</span></li>
+      </ul>
+
+      <p class="gloss" id="gloss">How often do <span class="ph sample" id="ph-sample" data-pair="sample" tabindex="0">the seven cards I keep after mulligans</span> <span class="ph event" id="ph-event" data-pair="event" tabindex="0">contain Budew</span>?</p>
+      <span class="echo" id="echo" aria-hidden="true"></span>
+    </div>
+
+    <div class="answer" id="answer-row">
+      <output id="answer" aria-live="polite"><span class="var">P&nbsp;=&nbsp;</span><span id="val" class="val">28.48%</span></output>
+      <span class="approx" id="approx" hidden></span>
+      <span class="state" id="state" hidden>edited, not rerun</span>
+      <div class="acts">
+        <button type="button" id="exact" aria-pressed="false">Exact fraction <kbd>E</kbd></button>
+        <button type="button" id="run" class="primary">Run <kbd>R</kbd></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="history" aria-label="History">
+    <ol id="history"></ol>
+  </section>
+</main>
+
+<p class="keys">Focus kept_seven and press Up or Down to switch it. R or Ctrl+Enter reruns. Hover or focus any highlighted phrase to see its source.</p>
+<script src="vendor/motion.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
