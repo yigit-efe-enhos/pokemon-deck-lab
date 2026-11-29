@@ -262,9 +262,11 @@
     if (res && res.parts) partsInto(code, res.parts, newest); else code.textContent = entry.query;
     head.appendChild(code);
     var rev = S.revs.filter(function (r) { return r.n === entry.rev; })[0];
-    var chip = el("button", "chip", "r" + entry.rev); chip.type = "button"; chip.dataset.rev = entry.rev;
-    chip.title = "The list this ran against (" + (rev ? rev.count + " cards" : "") + "). Click to put it back in the editor.";
-    head.appendChild(chip);
+    if (entry.status !== "error") {
+      var chip = el("button", "chip", "r" + entry.rev); chip.type = "button"; chip.dataset.rev = entry.rev;
+      chip.title = "The list this ran against (" + (rev ? rev.count + " cards" : "") + "). Click to put it back in the editor.";
+      head.appendChild(chip);
+    }
     li.appendChild(head);
 
     if (entry.status === "ok" && res.english) {
@@ -273,7 +275,6 @@
       var en = el("p", "en"); partsInto(en, res.english, newest); li.appendChild(en);
       var ans = el("div", "ans");
       var out = el("output"); out.innerHTML = "<i>P =</i>" + esc(res.percent); ans.appendChild(out);
-      ans.appendChild(el("span", "frac", res.fraction.length > 18 ? "exact value in Why?" : res.fraction));
       var wb = el("button", "why-btn", "Why?"); wb.type = "button"; wb.setAttribute("aria-expanded", "false"); wb.setAttribute("aria-controls", "why-" + entry.id);
       ans.appendChild(wb); li.appendChild(ans);
       var dl = deltaNote(entry); if (dl) li.appendChild(dl);
@@ -318,7 +319,7 @@
     var prev = S.revs.filter(function (r) { return r.n === entry.rev - 1; })[0];
     var d = prev ? diffRevs(prev.text, rev.text) : [];
     var n = el("p", "revnote");
-    n.textContent = "List r" + entry.rev + ", " + rev.count + " cards" + (d.length ? ". Changed from r" + prev.n + ": " + d.join(", ") : "");
+    n.textContent = (entry.res && entry.res.fraction && entry.res.fraction.length <= 24 ? entry.res.fraction + ". " : "") + "List r" + entry.rev + ", " + rev.count + " cards" + (d.length ? ". Changed from r" + prev.n + ": " + d.join(", ") : "");
     return n;
   }
 
@@ -334,9 +335,10 @@
       var ra = a.getClientRects(), rb = b.getClientRects();
       var A = ra[ra.length - 1], B = rb[0];
       var x1 = (A.left + A.right) / 2 - base.left, y1 = A.bottom - base.top + 2;
-      var x2 = Math.min(Math.max((B.left + B.right) / 2, B.left + 8), B.right - 8) - base.left, y2 = B.top - base.top - 3;
+      var x2 = Math.min(B.left + 12, B.right - 4) - base.left, y2 = B.top - base.top - 3;
       var my = y1 + (y2 - y1) * .55;
-      var d = "M" + x1 + " " + y1 + " C" + x1 + " " + my + " " + x2 + " " + (y2 - (y2 - y1) * .3) + " " + x2 + " " + y2 +
+      var body = Math.abs(x2 - x1) < 28 ? "M" + x1 + " " + y1 + " L" + x2 + " " + y2 : "M" + x1 + " " + y1 + " C" + x1 + " " + my + " " + x2 + " " + (y2 - (y2 - y1) * .3) + " " + x2 + " " + y2;
+      var d = body +
               " M" + (x2 - 4) + " " + (y2 - 5) + " L" + x2 + " " + y2 + " L" + (x2 + 4) + " " + (y2 - 5);
       var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("d", d); path.dataset.p = k; svg.appendChild(path); paths.push(path);
@@ -397,7 +399,7 @@
     }
     if (running) return;
     running = true; runBtn.disabled = true;
-    var rev = revFor(deckEl.value); lastRunKey = rev.key;
+    var nBefore = S.revs.length, rev = revFor(deckEl.value), createdRev = S.revs.length > nBefore; lastRunKey = rev.key;
     var entry = { id: S.nextId++, query: text, rev: rev.n, status: "pending" };
     S.entries.push(entry);
     var li = render(entry, true); transcript.appendChild(li); paintChips();
@@ -405,7 +407,7 @@
     scrollEl.scrollTop = scrollEl.scrollHeight;
     post("/api/run", { name: nameEl.value, text: deckEl.value, query: text }).then(function (res) {
       if (res.ok) { entry.status = "ok"; entry.res = res; }
-      else { entry.status = "error"; entry.error = res.error; entry.issues = res.deck && res.deck.issues; if (res.deck) { issues = res.deck.issues || []; paintLines(); paintIssues(res.deck); } }
+      else { entry.status = "error"; if (createdRev && S.revs[S.revs.length - 1] === rev) { S.revs.pop(); lastRunKey = S.revs.length ? S.revs[S.revs.length - 1].key : null; } entry.error = res.error; entry.issues = res.deck && res.deck.issues; if (res.deck) { issues = res.deck.issues || []; paintLines(); paintIssues(res.deck); } }
     }).catch(function () {
       entry.status = "error"; entry.error = "The local engine server did not answer. Reopen it with ui/workspace/open.sh.";
     }).then(function () {
@@ -422,8 +424,8 @@
         }
       }
       saveState(); running = false; runBtn.disabled = false;
+      li2.scrollIntoView({ block: "start" });
       $("tab-n").textContent = "(" + S.entries.length + ")";
-      scrollEl.scrollTop = scrollEl.scrollHeight;
       if (document.activeElement === document.body || document.activeElement === runBtn) q.focus();
     });
   }
