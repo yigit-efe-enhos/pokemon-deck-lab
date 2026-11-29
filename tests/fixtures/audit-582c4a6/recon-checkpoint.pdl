@@ -1,0 +1,13 @@
+draft(recon_check).
+add(recon_check, 4, dreepy).
+add(recon_check, 4, drakloak).
+add(recon_check, 4, crushing_hammer).
+add(recon_check, 4, darkness_energy).
+add(recon_check, 44, psychic_energy).
+finalize(recon_check).
+scenario(recon_steps, seat(second), through(own_turn(2)), effects(bench_from_hand, evolve, recon)).
+pilot(recon_check_pilot, setup(active(prefer(dreepy), otherwise(first_basic)), bench(none)),
+  turn(1, try(bench_from_hand(dreepy))),
+  turn(2, try(evolve(drakloak)), try(evolve(drakloak)), try(recon(prefer(crushing_hammer, darkness_energy))))).
+simulate(recon_check, recon_steps, and(in_hand(crushing_hammer), not(in_hand(darkness_energy))), recon_check_pilot, 1, 14219).
+simulate(recon_check, recon_steps, and(in_hand(crushing_hammer), in_hand(darkness_energy)), recon_check_pilot, 1, 14219).

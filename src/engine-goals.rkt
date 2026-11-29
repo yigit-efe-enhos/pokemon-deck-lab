@@ -202,12 +202,13 @@
        (rate-line label "at end of turn" (simres-counts r) r k)
        (rate-line label "ever reached by turn" (simres-ever-counts r) r k))
      (define (diff-line kind what k)
-       (define-values (d hw) (paired-interval (car rs) (cadr rs) k #:kind kind))
-       (printf "    A - B  ~a ~a: ~a points  (~a)\n" what (add1 k)
-               (/ (round (* 100000.0 d)) 1000.0)
-               (if hw
-                   (format "+/- ~a, 95% on the paired difference" (/ (round (* 100000.0 hw)) 1000.0))
-                   "uncertainty unavailable: a paired interval needs at least 2 trials")))
+       (define-values (d hw method lo hi) (paired-interval (car rs) (cadr rs) k #:kind kind))
+       (define (pp x) (/ (round (* 100000.0 x)) 1000.0))
+       (printf "    A - B  ~a ~a: ~a points  (~a)\n" what (add1 k) (pp d)
+               (case method
+                 [(wald) (format "+/- ~a, 95% on the paired difference" (pp hw))]
+                 [(adjusted) (format "95% interval [~a, ~a] points; small-sample adjusted (Agresti-Min): too few discordant pairs for the normal interval" (pp lo) (pp hi))]
+                 [else "uncertainty unavailable: a paired interval needs at least 2 trials"])))
      (printf "Two measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some moment up to then (after setup, each draw, each action).\n")
      (cond
        [(not cmp?)

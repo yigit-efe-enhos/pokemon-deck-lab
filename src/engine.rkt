@@ -31,6 +31,8 @@
 (define poffin-elig '(and basic (hp_at_most 70)))
 
 (define (name-filter? f) (and (symbol? f) (lookup-name f) #t))
+;; "eligible AND named by the selector": what an action can actually pick
+(define (sel-and base f) (cmp 'and (list base f)))
 (define poffin-eligible-filter (cmp 'and (list 'basic (cmp 'hp_at_most '(70)))))
 (define pad-eligible-filter (cmp 'and (list 'pokemon (cmp 'not '(rulebox)))))
 
@@ -61,64 +63,83 @@
       (case (car n)
         [(try) (define a (cadr n))
                (case (car a)
-                 [(bench_from_hand) (atom-idx (cadr a))]
-                 [(poffin) (for-each atom-idx (cadr a))
-                           (unless (andmap name-filter? (cadr a)) (atom-idx poffin-eligible-filter))
+                 [(bench_from_hand) (atom-idx (sel-and 'basic (cadr a)))]
+                 ;; The action's own eligibility (Poffin: Basic with HP <= 70; Pad: no Rule Box)
+                 ;; is an atom whatever the selector says, so it is judged per printing.
+                 [(poffin) (for ([f (in-list (cadr a))]) (atom-idx (sel-and poffin-eligible-filter f)))
                            (atom-idx 'buddy_buddy_poffin)]
-                 [(pad) (for-each atom-idx (cadr a))
-                        (unless (andmap name-filter? (cadr a)) (atom-idx pad-eligible-filter))
+                 [(pad) (for ([f (in-list (cadr a))]) (atom-idx (sel-and pad-eligible-filter f)))
                         (atom-idx 'poke_pad)]
                  [(lillie) (atom-idx 'lillies_determination)]
                  [else (pdl-fail "the exact engine does not implement `~a` (it needs evolution timing and deck order); use simulate(...), which gives a labeled estimate" (car a))])]
         [(if) (for-each atom-idx (cond-atoms (cadr n))) (collect-nodes (caddr n))]
         [else (void)])))
   (atom-idx 'basic)
-  (for-each atom-idx (car (compiled-pilot-setup cp)))
+  (for ([f (in-list (car (compiled-pilot-setup cp)))]) (atom-idx (sel-and 'basic f)))
   (collect-nodes nodes)
   (for-each atom-idx (cond-atoms ev))
-  ;; Tie-break rule (documented): when a selector's filter can match several card
-  ;; names, the alphabetically first canonical name wins. For that to be exact, every
-  ;; name such a selector could choose among must be its own class, so add a name atom
-  ;; for each. Plain-name selectors need nothing; `first_basic` selects among `basic`.
+;; ---- the merge rule ------------------------------------------------------------------
+  ;; Selections (Active at setup, the Bench, Poffin and Pad searches) pick the first
+  ;; matching card in one fixed priority order: canonical name, then printing id.
+  ;; Two printings may share a class only if
+  ;;   (1) they agree on every atom (every filter the pilot, the enabled actions, the
+  ;;       event and the actions' own eligibility mention), so nothing observable or
+  ;;       choosable tells them apart; and
+  ;;   (2) no *selectable* printing of a different signature lies between them in that
+  ;;       priority order, so the whole class sits at one position in every selector's
+  ;;       order. A class's priority is its first selectable member; it never borrows the
+  ;;       priority of a member that is absent from the hand or deck.
+  ;; (Printings no selector can match are never chosen, so they may join any run of
+  ;; their signature.) Within such a class which card is taken cannot matter.
   (define (selector-filters ns)
     (append-map
      (lambda (n)
        (case (car n)
          [(try) (define a (cadr n))
                 (case (car a)
-                  [(bench_from_hand) (list (cadr a))]
-                  [(poffin pad) (cadr a)]
+                  [(bench_from_hand) (list (sel-and 'basic (cadr a)))]
+                  [(poffin) (map (lambda (f) (sel-and poffin-eligible-filter f)) (cadr a))]
+                  [(pad) (map (lambda (f) (sel-and pad-eligible-filter f)) (cadr a))]
                   [else '()])]
          [(if) (selector-filters (caddr n))]
          [else '()]))
      ns))
-  (define (refine-names! fs)
-    (for ([f (in-list fs)] #:unless (name-filter? f))
-      (define p (filter->pred f))
-      (for ([e (in-list (deck-printing-entries deck))])
-        (define c (card-or-fail (car e)))
-        (when (p c) (atom-idx (card-name-id c))))))
-  (refine-names! (selector-filters nodes))        ; needed while playing
-  (define n-play (length atoms))
-  ;; Only the choice of Active at setup also needs them; afterwards those names are
-  ;; merged again (coarse classes), which keeps the play-phase state space small.
-  (refine-names! (append (car (compiled-pilot-setup cp))
-                         (if (eq? (cadr (compiled-pilot-setup cp)) 'first_basic) '(basic) '())))
+  (define play-selectors (selector-filters nodes))
+  (define setup-selectors
+    (append (map (lambda (f) (sel-and 'basic f)) (car (compiled-pilot-setup cp)))
+            (if (eq? (cadr (compiled-pilot-setup cp)) 'first_basic) '(basic) '())))
   (define preds (map filter->pred atoms))
-  (define (class-key e)   ; alphabetical by the class's least canonical name, then printing id
-    (define pids (sort (cddr e) symbol<?))
-    (define names (sort (map (lambda (p) (card-name-id (card-or-fail p))) pids) symbol<?))
-    (string-append (symbol->string (car names)) " " (symbol->string (car pids))))
-  ;; group printings by the truth of the first n atoms; entries: (sig size . printing-ids)
-  (define (group n)
-    (define h (make-hash))
-    (for ([e (in-list (deck-printing-entries deck))])
+  (define (priority-key pid)
+    (string-append (symbol->string (card-name-id (card-or-fail pid))) " " (symbol->string pid)))
+  ;; group printings into classes under the rule above; `selectors` are the filters whose
+  ;; selections this level of classes must order exactly. entries: (sig size . printing-ids)
+  (define (group selectors)
+    (define sel-preds (map filter->pred selectors))
+    (define ordered (sort (deck-printing-entries deck) string<? #:key (lambda (e) (priority-key (car e)))))
+    (define runs '())                      ; list of mutable (vector sig size pids first-selectable-index)
+    (define current (make-hash))           ; sig -> its latest run
+    (define last-selectable-sig #f)
+    (for ([e (in-list ordered)] [i (in-naturals)])
       (define c (card-or-fail (car e)))
-      (define sig (for/list ([p (in-list preds)] [i (in-range n)]) (and (p c) #t)))
-      (hash-update! h sig (lambda (v) (cons (+ (car v) (cdr e)) (cons (car e) (cdr v)))) (cons 0 '())))
-    (sort (hash->list h) string<? #:key class-key))
-  (define fine-list (group (length atoms)))
-  (define cls-list (group n-play))
+      (define sig (for/list ([p (in-list preds)]) (and (p c) #t)))
+      (define selectable? (ormap (lambda (p) (p c)) sel-preds))
+      (define run0 (hash-ref current sig #f))
+      (define run
+        (if (and run0 selectable? (vector-ref run0 3) last-selectable-sig (not (equal? last-selectable-sig sig)))
+            #f                              ; a selectable printing of another signature came between
+            run0))
+      (define r (or run (let ([nr (vector sig 0 '() #f)])
+                          (set! runs (cons nr runs)) (hash-set! current sig nr) nr)))
+      (vector-set! r 1 (+ (vector-ref r 1) (cdr e)))
+      (vector-set! r 2 (cons (car e) (vector-ref r 2)))
+      (when (and selectable? (not (vector-ref r 3))) (vector-set! r 3 i))
+      (when selectable? (set! last-selectable-sig sig)))
+    (define (pos r) (or (vector-ref r 3) 1000000))
+    (for/list ([r (in-list (sort (reverse runs) < #:key (lambda (r) (+ (* 1000 (pos r)) 0))))])
+      (list* (vector-ref r 0) (vector-ref r 1) (sort (vector-ref r 2) symbol<?))))
+  (define n-play (length atoms))
+  (define fine-list (group (append setup-selectors play-selectors)))
+  (define cls-list (group play-selectors))
   ;; cls-list entries: (sig size . names)
   (define K (length cls-list))
   (define sizes (for/vector ([e cls-list]) (cadr e)))
@@ -136,10 +157,11 @@
   (define (fclasses-matching f)
     (define ai (atom-idx f))
     (for/list ([c (in-range fK)] #:when (fmemb c ai)) c))
-  (define coarse-index
-    (for/hash ([e cls-list] [i (in-naturals)]) (values (car e) i)))
-  (define (coarse-of fc)    ; fine class index -> coarse class index
-    (hash-ref coarse-index (take (vector->list (vector-ref fsigs fc)) n-play)))
+  (define coarse-index                   ; printing id -> coarse class index
+    (for*/hasheq ([(e i) (in-indexed cls-list)] [pid (in-list (cddr e))]) (values pid i)))
+  (define fine-first-pid (for/vector ([e fine-list]) (caddr e)))
+  (define (coarse-of fc)    ; fine class index -> coarse class index (every fine class lies in one coarse class)
+    (hash-ref coarse-index (vector-ref fine-first-pid fc)))
   (define basic-idx (atom-idx 'basic))
   (define (classes-of name) (classes-matching name))
   (define (first-in-hand st cs) (for/first ([c (in-list cs)] #:when (> (H st c) 0)) c))
@@ -233,7 +255,7 @@
   (define (first-with-hand st cs) (for/first ([c (in-list cs)] #:when (> (H st c) 0)) c))
   (define (apply-bench f dist)
     ;; only Basic Pokémon go to the Bench from hand (a Stage 1 must evolve onto one)
-    (define cs (filter (lambda (c) (memb c basic-idx)) (classes-matching f)))
+    (define cs (classes-matching (sel-and 'basic f)))
     (define out (make-hash))
     (for ([(st w) (in-hash dist)])
       (define c (and (> (bench-space st) 0) (first-with-hand st cs)))
@@ -242,12 +264,10 @@
   ;; A class is eligible when every card name in it is. When a prefer filter is
   ;; not a plain card name the eligibility predicate was added as an atom, so
   ;; classes are uniform; for plain names the class is that single name.
-  (define (class-eligible? c pred)
-    (for/and ([pid (in-list (list-ref class-names c))]) (pred (card-or-fail pid))))
+  ;; eligibility is an atom, so every class is uniformly eligible or not
   (define (candidates prefs elig-filter)
-    (define pred (filter->pred elig-filter))
     (remove-duplicates
-     (append-map (lambda (f) (filter (lambda (c) (class-eligible? c pred)) (classes-matching f))) prefs)))
+     (append-map (lambda (f) (classes-matching (sel-and elig-filter f))) prefs)))
   (define (apply-poffin prefs limit dist)
     (define pcs (classes-of 'buddy_buddy_poffin))
     (define cand (candidates prefs poffin-eligible-filter))
@@ -368,7 +388,7 @@
     (pdl-fail "keep condition has probability 0: the deck has no Basic Pokémon, so every opening seven is a mulligan"))
   (define prefer-classes
     (remove-duplicates
-     (append-map (lambda (f) (filter (lambda (c) (fmemb c basic-idx)) (fclasses-matching f)))
+     (append-map (lambda (f) (fclasses-matching (sel-and 'basic f)))
                  (car (compiled-pilot-setup cp)))))
   (define otherwise (cadr (compiled-pilot-setup cp)))
   (define first-basic-classes (for/list ([c (in-range fK)] #:when (fmemb c basic-idx)) c))

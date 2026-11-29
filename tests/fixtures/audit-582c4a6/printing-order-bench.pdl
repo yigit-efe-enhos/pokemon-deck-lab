@@ -1,0 +1,11 @@
+draft(printed_bench_tie).
+add(printed_bench_tie, 1, cri_31).
+add(printed_bench_tie, 1, cri_32).
+add(printed_bench_tie, 1, cri_34).
+add(printed_bench_tie, 1, twm_128).
+add(printed_bench_tie, 56, sve_2).
+finalize(printed_bench_tie).
+pilot(bench_after_anchor, setup(active(prefer(dreepy), otherwise(first_basic)), bench(none)),
+  turn(1, when(in_play(dreepy), try(bench_from_hand(basic))))).
+prob(printed_bench_tie, on_the_draw, and(in_play(dreepy), in_play(and(deoxys, hp_at_most(110)))), bench_after_anchor, Simple).
+prob(printed_bench_tie, on_the_draw, and(in_play(dreepy), or(in_play(and(deoxys, hp_at_most(110))), in_play(and(deoxys, hp_at_most(100))))), bench_after_anchor, Equivalent).

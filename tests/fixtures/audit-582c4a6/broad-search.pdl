@@ -1,0 +1,10 @@
+import(audit_broad, '.audit/adversarial-merge/broad-deck.txt').
+finalize(audit_broad).
+scenario(audit_search, seat(first), through(own_turn(1)), effects(poffin, pad)).
+pilot(audit_generic_poffin, setup(active(prefer(budew), otherwise(first_basic)), bench(none)), turn(1, try(poffin(prefer(basic), limit(1))))).
+pilot(audit_generic_pad, setup(active(prefer(budew), otherwise(first_basic)), bench(none)), turn(1, try(pad(prefer(basic))))).
+report(audit_broad, audit_search, in_play(dreepy), audit_generic_poffin).
+prob(audit_broad, audit_search, or(in_play(dreepy), and(in_play(dreepy), in_play(budew))), audit_generic_poffin, P).
+prob(audit_broad, audit_search, in_hand(dreepy), audit_generic_pad, P).
+prob(audit_broad, audit_search, or(in_hand(dreepy), and(in_hand(dreepy), in_hand(budew))), audit_generic_pad, P).
+prob(audit_broad, audit_search, in_play(dreepy), audit_generic_pad, P).

@@ -1,0 +1,10 @@
+draft(printed_tie).
+add(printed_tie, 1, cri_31).
+add(printed_tie, 1, cri_32).
+add(printed_tie, 1, cri_34).
+add(printed_tie, 57, sve_2).
+finalize(printed_tie).
+pilot(prefer_basic, setup(active(prefer(basic), otherwise(first_basic)), bench(none)),
+  turn(1, finish)).
+prob(printed_tie, on_the_draw, in_play(hp_at_most(110)), prefer_basic, Simple).
+prob(printed_tie, on_the_draw, or(in_play(hp_at_most(110)), in_play(hp_at_most(100))), prefer_basic, Equivalent).

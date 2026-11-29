@@ -1,0 +1,12 @@
+draft(two_basics).
+add(two_basics, 1, budew).
+add(two_basics, 1, dreepy).
+add(two_basics, 58, fire_energy).
+finalize(two_basics).
+scenario(first_turn, seat(second), opponent(quiet), bonus_draws(0), through(own_turn(1)), effects(bench_from_hand)).
+pilot(bench_dreepy, setup(active(prefer(budew), otherwise(first_basic)), bench(none)),
+      turn(1, try(bench_from_hand(dreepy)))).
+pilot(no_bench, setup(active(prefer(budew), otherwise(first_basic)), bench(none)),
+      turn(1, finish)).
+simulate_compare(two_basics, first_turn, in_play(dreepy), bench_dreepy, no_bench, 1, 2026).
+simulate_compare(two_basics, first_turn, in_play(dreepy), bench_dreepy, no_bench, 2, 2026).

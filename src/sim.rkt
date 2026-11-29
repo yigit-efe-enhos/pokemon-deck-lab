@@ -147,7 +147,7 @@
 ;; Recon Directive: once per turn for each Drakloak in play. Look at the top two
 ;; cards, take one into hand by the declared priority (first matching filter;
 ;; ties and no-match go to the top card), put the other on the bottom.
-(define (do-recon g prefs)
+(define (do-recon g prefs [checkpoint void])
   (for ([s (in-list (gs-slots g))])
     (when (and (eq? (ci-name (slot-top s)) 'drakloak) (not (slot-recon s))
                (pair? (gs-deck g)))
@@ -157,22 +157,23 @@
       (define chosen (if (and (pair? (cdr two)) (< (prio (cadr two)) (prio (car two)))) (cadr two) (car two)))
       (define other (for/first ([k (in-list two)] #:unless (eq? k chosen)) k))
       (set-gs-deck! g (append (list-tail (gs-deck g) (length two)) (if other (list other) '())))
-      (set-gs-hand! g (cons chosen (gs-hand g))))))
+      (set-gs-hand! g (cons chosen (gs-hand g)))
+      (checkpoint))))                     ; each Drakloak's ability is its own observable step
 
-(define (do-action g act seat)
+(define (do-action g act seat [checkpoint void])
   (case (car act)
     [(bench_from_hand) (do-bench g (cadr act))]
     [(poffin) (do-poffin g (cadr act) (caddr act))]
     [(pad) (do-pad g (cadr act))]
     [(lillie) (do-lillie g seat)]
     [(evolve) (do-evolve g (cadr act))]
-    [(recon) (do-recon g (cadr act))]))
+    [(recon) (do-recon g (cadr act) checkpoint)]))
 
 (define (exec! ns g seat [checkpoint void])
   (for ([n (in-list ns)])
     (case (car n)
       [(phase) (void)]
-      [(try) (do-action g (cadr n) seat) (checkpoint)]
+      [(try) (do-action g (cadr n) seat checkpoint) (checkpoint)]
       [(if) (when (cond-eval (cadr n) g) (exec! (caddr n) g seat checkpoint))])))
 
 ;; ---- one trial -------------------------------------------------------------------------
@@ -267,9 +268,17 @@
   (define half (/ (* z (sqrt (+ (/ (* p (- 1 p)) n) (/ (* z z) (* 4 n n))))) denom))
   (values (exact->inexact p) (- center half) (+ center half)))
 
-;; paired difference A - B over the same trials: (values mean half-width-or-#f).
+;; Paired difference A - B over the same trials. Returns
+;;   (values mean half-width method lo hi)   with method 'wald | 'adjusted | 'unavailable.
+;; Each trial's difference is -1, 0 or 1, so the data are a 2x2 table of paired outcomes with b
+;; trials only A succeeded and c trials only B did (the discordant pairs). The usual normal
+;; (Wald) interval needs enough discordant pairs: with few it can be 0 +/- 0 even though the
+;; true difference is not 0. So:
+;;   * Wald (the verified large-sample calculation, unchanged) when n >= 30 and b + c >= 10;
+;;   * otherwise the Agresti-Min adjusted interval (add 1/2 to each of the four cells), which
+;;     never collapses to zero width and is labeled as adjusted;
+;;   * fewer than 2 trials: unavailable.
 ;; kind: 'end (event at the end of turn k) or 'ever (held at some point by turn k).
-;; The 95% half-width needs a variance estimate, so it is #f (unavailable) for one trial.
 (define (paired-interval ra rb turn-index [z 1.96] #:kind [kind 'end])
   (define n (simres-n ra))
   (define va (if (eq? kind 'ever) (simres-ever-trials ra) (simres-trials ra)))
@@ -277,8 +286,20 @@
   (define ds (for/list ([a (in-vector va)] [b (in-vector vb)])
                (- (if (vector-ref a turn-index) 1 0) (if (vector-ref b turn-index) 1 0))))
   (define mean (/ (apply + ds) n))
+  (define b (count (lambda (d) (= d 1)) ds))
+  (define c (count (lambda (d) (= d -1)) ds))
   (cond
-    [(< n 2) (values (exact->inexact mean) #f)]
-    [else
+    [(< n 2) (values (exact->inexact mean) #f 'unavailable #f #f)]
+    [(and (>= n 30) (>= (+ b c) 10))
      (define var (/ (for/sum ([d ds]) (let ([x (- d mean)]) (* x x))) (sub1 n)))
-     (values (exact->inexact mean) (* z (sqrt (/ (exact->inexact var) n))))]))
+     (define hw (* z (sqrt (/ (exact->inexact var) n))))
+     (values (exact->inexact mean) hw 'wald (- (exact->inexact mean) hw) (+ (exact->inexact mean) hw))]
+    [else
+     ;; Agresti-Min: cells of the 2x2 table each get +1/2, n' = n + 2
+     (define n* (+ n 2))
+     (define b* (+ b 1/2)) (define c* (+ c 1/2))
+     (define d* (/ (- b* c*) n*))
+     (define var (/ (- (+ b* c*) (/ (* (- b* c*) (- b* c*)) n*)) (* n* n*)))
+     (define hw (* z (sqrt (exact->inexact var))))
+     (values (exact->inexact mean) hw 'adjusted
+             (max -1.0 (- (exact->inexact d*) hw)) (min 1.0 (+ (exact->inexact d*) hw)))]))

@@ -1,0 +1,8 @@
+import(audit_mixed, '.audit/adversarial-merge/mixed-hp-deck.txt').
+finalize(audit_mixed).
+scenario(audit_hp_search, seat(first), through(own_turn(1)), effects(poffin)).
+pilot(audit_toto_plain, setup(active(prefer(fezandipiti_ex), otherwise(first_basic)), bench(none)), turn(1, try(poffin(prefer(totodile), limit(1))))).
+pilot(audit_toto_basic, setup(active(prefer(fezandipiti_ex), otherwise(first_basic)), bench(none)), turn(1, try(poffin(prefer(and(totodile, basic)), limit(1))))).
+report(audit_mixed, audit_hp_search, in_play(totodile), audit_toto_plain).
+report(audit_mixed, audit_hp_search, or(in_play(totodile), and(in_play(totodile), in_play(and(totodile, hp_at_most(70))))), audit_toto_plain).
+report(audit_mixed, audit_hp_search, in_play(totodile), audit_toto_basic).

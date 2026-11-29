@@ -1,0 +1,12 @@
+draft(merge_bench).
+add(merge_bench, 1, printing(asc_16)).
+add(merge_bench, 1, printing(twm_128)).
+add(merge_bench, 1, printing(asc_142)).
+add(merge_bench, 1, printing(twm_95)).
+add(merge_bench, 56, printing(sve_5)).
+finalize(merge_bench).
+scenario(after_setup, seat(first), through(own_turn(1)), effects(bench_from_hand)).
+pilot(merge_choice, setup(active(prefer(not(hp_at_most(70))), otherwise(first_basic)), bench(none)),
+  turn(1, try(bench_from_hand(and(basic, hp_at_most(70)))))).
+report(merge_bench, after_setup, in_play(dreepy), merge_choice).
+report(merge_bench, after_setup, or(in_play(dreepy), and(in_play(dreepy), in_play(munkidori))), merge_choice).

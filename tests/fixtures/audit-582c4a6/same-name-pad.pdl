@@ -1,0 +1,6 @@
+import(audit_pad_order, '.audit/adversarial-merge/same-name-pad-deck.txt').
+finalize(audit_pad_order).
+scenario(audit_pad_order_s, seat(first), through(own_turn(1)), effects(pad)).
+pilot(audit_pad_order_p, setup(active(prefer(fezandipiti_ex), otherwise(first_basic)), bench(none)), turn(1, try(pad(prefer(basic))))).
+prob(audit_pad_order, audit_pad_order_s, and(in_play(fezandipiti_ex), in_hand(and(pikachu, not(hp_at_most(70))))), audit_pad_order_p, P).
+prob(audit_pad_order, audit_pad_order_s, and(in_play(fezandipiti_ex), or(in_hand(and(pikachu, not(hp_at_most(70)))), and(in_hand(and(pikachu, not(hp_at_most(70)))), in_hand(and(pikachu, hp_at_most(60)))))), audit_pad_order_p, P).

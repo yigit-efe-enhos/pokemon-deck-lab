@@ -1,0 +1,14 @@
+draft(setup_merge).
+add(setup_merge, 1, asc_16).
+add(setup_merge, 1, twm_128).
+add(setup_merge, 1, twm_95).
+add(setup_merge, 1, sfa_38).
+add(setup_merge, 4, meg_119).
+add(setup_merge, 52, sve_2).
+finalize(setup_merge).
+pilot(low_start,
+  setup(active(prefer(and(basic, hp_at_most(70))), otherwise(first_basic)), bench(none)),
+  turn(1,
+    when(in_play(and(basic, hp_at_most(70))),
+      unless(in_hand(and(basic, not(hp_at_most(70)))), try(lillie))))).
+report(setup_merge, on_the_draw, and(in_play(and(basic, hp_at_most(70))), in_hand(and(basic, not(hp_at_most(70))))), low_start).
