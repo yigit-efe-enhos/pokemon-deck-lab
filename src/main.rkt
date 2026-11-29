@@ -3,8 +3,9 @@
 ;;   pdl repl  [--catalog standard|slice] [--import FILE[=NAME]]...
 ;;   pdl run FILE [--catalog standard|slice]
 ;;   pdl check FILE [--name NAME] [--catalog standard|slice]   (import, finalize, summarize; exit 1 on failure)
+;;   pdl explain [--catalog standard|slice]   (one JSON request on stdin -> annotated description + result; used by the web UI)
 (require racket/list racket/string racket/port
-         "repl.rkt" "catalog.rkt" "catalog-data.rkt" "errors.rkt")
+         "repl.rkt" "catalog.rkt" "catalog-data.rkt" "errors.rkt" "explain.rkt")
 
 (define (usage)
   (eprintf "usage:\n  pdl repl  [--catalog standard|slice] [--import FILE[=NAME]]...\n  pdl run FILE [--catalog standard|slice]\n  pdl check FILE [--name NAME] [--catalog standard|slice]\n")
@@ -55,6 +56,7 @@
            (for ([n (session-import! sess name path)]) (displayln n))
            (printf "imported ~a as deck `~a` (a draft: type finalize(~a). then describe(~a).)\n" path name name name))
          (run-repl #:session sess)]
+        [("explain") (explain-main)]
         [("run")
          (unless (= 1 (length pos)) (usage))
          (run-script (car pos))]

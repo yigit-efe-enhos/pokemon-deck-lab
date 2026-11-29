@@ -20,7 +20,7 @@
   reduceBox.addEventListener("change", function () { put("dl.reduce", reduceBox.checked ? "1" : "0"); });
   function reduced() { return reduceBox.checked || mq.matches || !animate; }
   function saveState() {
-    put("dl.state", JSON.stringify({ entries: S.entries.slice(-60), revs: S.revs, animated: S.animated, nextId: S.nextId }));
+    put("dl.state.v2", JSON.stringify({ entries: S.entries.slice(-60), revs: S.revs, animated: S.animated, nextId: S.nextId }));
   }
   function saveDeck() { put("dl.deck", JSON.stringify({ name: nameEl.value, text: deckEl.value })); }
 
@@ -254,8 +254,123 @@
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
 
   function norm(qs) { return qs.replace(/\s+/g, ""); }
+  /* ---------- explained entries (stage.js over the engine's description) ---------- */
+  var stages = {};
+  function revOf(entry) { return S.revs.filter(function (r) { return r.n === entry.rev; })[0]; }
+  function chipFor(entry) {
+    var rev = revOf(entry);
+    var chip = el("button", "chip", "r" + entry.rev); chip.type = "button"; chip.dataset.rev = entry.rev;
+    chip.title = "The list this ran against (" + (rev ? rev.count + " cards" : "") + "). Click to put it back in the editor.";
+    return chip;
+  }
+  function renderExplained(entry, li) {
+    var host = el("div", "xq-host");
+    if (stages[entry.id]) stages[entry.id].destroy();
+    var stage = QueryStage.create(host, entry.res, {
+      aside: chipFor(entry), reduced: reduced,
+      onEdit: function (id, slot, option) { editEntry(entry, li, id, slot, option); },
+      onSentenceReady: function () { li.classList.remove("hidden-out"); }
+    });
+    stages[entry.id] = stage;
+    li.appendChild(host);
+    var out = el("div", "xq-out"); out.setAttribute("aria-live", "polite");
+    li.appendChild(out);
+    paintResult(entry, out);
+  }
+  function probCells(res) {
+    var r = res && res.result; if (!r || r.rows.length !== 1) return [];
+    return r.rows[0].filter(function (c) { return c.kind === "probability"; });
+  }
+  function paintResult(entry, out) {
+    var res = entry.res, r = res.result;
+    out.textContent = "";
+    if (entry.editError) { out.appendChild(el("div", "diag", "Edit not applied: " + entry.editError)); }
+    if (r.status === "values" && r.rows.length === 1) {
+      var line = el("div", "line"), shown = false;
+      r.rows[0].forEach(function (c) {
+        if (c.kind === "probability" || (c.kind === "number" && c.exact.indexOf("/") >= 0)) {
+          var x = el("span", "exact"); x.innerHTML = esc(c.var) + " = <b>" + esc(c.exact) + "</b> exactly (" + esc(c.display.replace(/ \(.*\)$/, "")) + " rounded for display)";
+          line.appendChild(x); shown = true;
+        }
+      });
+      if (shown) out.appendChild(line);
+    } else if (r.status === "values") {
+      var tb = el("table"), hr = el("tr");
+      r.vars.forEach(function (v) { hr.appendChild(el("th", null, v)); });
+      tb.appendChild(hr);
+      r.rows.forEach(function (row) {
+        var tr = el("tr");
+        row.forEach(function (c) {
+          var td = el("td", null, c.display);
+          if (c.kind === "probability") td.appendChild(el("small", null, c.exact));
+          tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+      out.appendChild(el("div", null, r.rows.length + " answers, one row each (the engine’s order):"));
+      out.appendChild(tb);
+    } else if (r.status === "false") {
+      out.appendChild(el("div", "verdict", "false: no answer makes every part of this query true."));
+    } else if (r.status === "true" && !r.output) {
+      out.appendChild(el("div", "verdict", "true."));
+    } else if (r.status === "error") {
+      out.appendChild(el("div", "diag", "Undefined: " + r.message));
+    }
+    if (r.output && r.output.trim()) {
+      if (r.estimate) out.appendChild(el("span", "est", "Estimate from a seeded simulation, not an exact value"));
+      out.appendChild(el("pre", null, r.output.replace(/\s+$/, "")));
+    }
+    var dl = deltaNote(entry); if (dl) { dl.className = "delta-x"; out.appendChild(dl); }
+    var rv = revOf(entry);
+    var meta = el("div", "line");
+    meta.appendChild(el("span", null, "List r" + entry.rev + (rv ? ", " + rv.count + " cards" : "") + (res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s on the engine" : "")));
+    if (/^\s*(\?-\s*)?prob\(/.test(res.query) && r.status === "values" && r.rows.length === 1) {
+      var wb = el("button", "why-btn xq-why", "Why?"); wb.type = "button"; wb.setAttribute("aria-expanded", "false");
+      wb.addEventListener("click", function () { toggleWhy(entry, out, wb); });
+      meta.appendChild(wb);
+    }
+    out.appendChild(meta);
+  }
+  function toggleWhy(entry, out, wb) {
+    var box = out.querySelector(".why");
+    if (box) { var open = box.hidden; box.hidden = !open; wb.setAttribute("aria-expanded", open); return; }
+    var rv = revOf(entry);
+    wb.disabled = true;
+    post("/api/run", { name: rv ? rv.name : nameEl.value, text: rv ? rv.text : deckEl.value, query: entry.query }).then(function (r2) {
+      wb.disabled = false;
+      if (!r2.ok || !r2.why) { out.appendChild(el("p", "note", "No step-by-step explanation is available for this query form.")); return; }
+      var b = renderWhy({ id: "x" + entry.id, res: r2 }); b.hidden = false; out.appendChild(b);
+      wb.setAttribute("aria-expanded", "true");
+    });
+  }
+  // Rapid edits are resent together against the last confirmed query; only the newest reply is shown.
+  function editEntry(entry, li, id, slot, option) {
+    var stage = stages[entry.id]; if (!stage) return;
+    entry.seq = (entry.seq || 0) + 1;
+    var seq = entry.seq;
+    entry.pending = (entry.pending || []).concat([{ term: id, slot: slot, text: option.text }]);
+    var local = QueryStage.applyEditLocally(stage.desc(), id, slot, option);
+    stage.update(local);
+    entry.query = local.query;
+    var out = li.querySelector(".xq-out"); out.classList.add("pending");
+    var rv = revOf(entry);
+    post("/api/explain", { name: rv ? rv.name : nameEl.value, text: rv ? rv.text : deckEl.value, query: entry.res.query, edits: entry.pending })
+      .then(function (res) { return res; }, function () { return { ok: false, message: "the local engine server did not answer" }; })
+      .then(function (res) {
+        if (seq !== entry.seq) return;            // a newer edit is on its way; it carries this one too
+        entry.pending = [];
+        if (res.ok) { entry.res = res; entry.editError = null; stage.update(res, { result: true }); }
+        else { entry.editError = res.message || "refused"; stage.update(entry.res, { result: true }); }
+        entry.query = entry.res.query;
+        out.classList.remove("pending");
+        paintResult(entry, out);
+        saveState();
+      });
+  }
+
   function render(entry, newest) {
     var li = el("li", "entry"); li.dataset.id = entry.id;
+    if (entry.status === "ok" && entry.res && entry.res.terms) { renderExplained(entry, li); return li; }
     var head = el("div", "q"); head.appendChild(el("span", "pre", "?-"));
     var code = el("span", "code");
     var res = entry.res;
@@ -304,13 +419,14 @@
     var key = norm(entry.query), prev = null;
     for (var i = S.entries.length - 1; i >= 0; i--) {
       var e = S.entries[i];
-      if (e.id < entry.id && e.status === "ok" && e.res && e.res.value != null && norm(e.query) === key && e.rev !== entry.rev) { prev = e; break; }
+      if (e.id < entry.id && e.status === "ok" && e.res && e.res.terms && norm(e.query) === key && e.rev !== entry.rev) { prev = e; break; }
     }
-    if (!prev || entry.res.value == null) return null;
-    var d = parseFloat(entry.res.percent) - parseFloat(prev.res.percent);
+    var a = probCells(entry.res)[0], b = prev && probCells(prev.res)[0];
+    if (!a || !b) return null;
+    var d = parseFloat(a.display) - parseFloat(b.display);
     var n = el("p", "delta");
     var sign = d > 0.004 ? "+" : d < -0.004 ? "−" : "";
-    n.innerHTML = "On r" + prev.rev + " this was <b>" + esc(prev.res.percent) + "</b>: <b>" + sign + Math.abs(d).toFixed(2) + " points</b> on r" + entry.rev + ".";
+    n.innerHTML = "On r" + prev.rev + " this was <b>" + esc(b.display) + "</b>: <b>" + sign + Math.abs(d).toFixed(2) + " points</b> on r" + entry.rev + ".";
     return n;
   }
   function revNote(entry) {
@@ -405,24 +521,23 @@
     var li = render(entry, true); transcript.appendChild(li); paintChips();
     q.value = ""; autosize(); histIdx = -1;
     scrollEl.scrollTop = scrollEl.scrollHeight;
-    post("/api/run", { name: nameEl.value, text: deckEl.value, query: text }).then(function (res) {
-      if (res.ok) { entry.status = "ok"; entry.res = res; }
-      else { entry.status = "error"; if (createdRev && S.revs[S.revs.length - 1] === rev) { S.revs.pop(); lastRunKey = S.revs.length ? S.revs[S.revs.length - 1].key : null; } entry.error = res.error; entry.issues = res.deck && res.deck.issues; if (res.deck) { issues = res.deck.issues || []; paintLines(); paintIssues(res.deck); } }
+    post("/api/explain", { name: nameEl.value, text: deckEl.value, query: text }).then(function (res) {
+      if (res.ok) { entry.status = "ok"; entry.res = res; entry.query = res.query; }
+      else {
+        entry.status = "error";
+        if (res.stage === "deck" && createdRev && S.revs[S.revs.length - 1] === rev) { S.revs.pop(); lastRunKey = S.revs.length ? S.revs[S.revs.length - 1].key : null; }
+        entry.error = (res.stage === "syntax" ? "The engine could not read this query: " : "") + res.message;
+        entry.issues = res.deckState && res.deckState.issues;
+        if (res.deckState) { issues = res.deckState.issues || []; paintLines(); paintIssues(res.deckState); }
+      }
     }).catch(function () {
       entry.status = "error"; entry.error = "The local engine server did not answer. Reopen it with ui/workspace/open.sh.";
     }).then(function () {
-      var key = norm(text), first = !S.animated[key] && entry.status === "ok" && entry.res.english;
+      var key = norm(text), first = !S.animated[key] && entry.status === "ok";
       if (first) S.animated[key] = true;
       var li2 = render(entry, true); transcript.replaceChild(li2, li);
       paintChips(); paintCount();
-      if (entry.res && entry.res.english) {
-        layoutLinks(li2, !!first);
-        if (first && !reduced()) {
-          var en = li2.querySelector(".en"), ans = li2.querySelector(".ans");
-          animate(en, { opacity: [0, 1] }, { duration: .14 });
-          animate(ans, { opacity: [0, 1] }, { duration: .14, delay: .1 });
-        }
-      }
+      if (first && stages[entry.id]) { li2.classList.add("hidden-out"); stages[entry.id].playIntro(); }
       saveState(); running = false; runBtn.disabled = false;
       li2.scrollIntoView({ block: "start" });
       $("tab-n").textContent = "(" + S.entries.length + ")";
@@ -447,7 +562,7 @@
     else if (e.altKey && e.code === "KeyQ") { e.preventDefault(); tab("console"); q.focus(); }
   });
   $("clear").addEventListener("click", function () {
-    S.entries = []; transcript.textContent = ""; paintEmpty(); saveState(); $("tab-n").textContent = "";
+    S.entries = []; Object.keys(stages).forEach(function (k) { stages[k].destroy(); }); stages = {}; transcript.textContent = ""; paintEmpty(); saveState(); $("tab-n").textContent = "";
   });
 
   /* ---------- the single example ---------- */
@@ -466,7 +581,7 @@
   /* ---------- start ---------- */
   function restore() {
     try {
-      var st = JSON.parse(get("dl.state") || "null");
+      var st = JSON.parse(get("dl.state.v2") || "null");
       if (st) { S = st; if (!S.animated) S.animated = {}; }
     } catch (e) {}
     S.entries.forEach(function (en, i) {
@@ -490,5 +605,5 @@
     start(saved && saved.text ? saved : r);
   });
   fetch("/api/engine").then(function (r) { return r.json(); }).then(function (r) { if (r.commit) $("engine").textContent = "Exact engine " + r.commit + " · Standard 2026-11-28"; });
-  window.__lab = { run: run, state: function () { return S; } };
+  window.__lab = { run: run, state: function () { return S; }, stages: function () { return stages; } };
 })();

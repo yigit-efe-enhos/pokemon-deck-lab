@@ -267,6 +267,37 @@ def api_run(body):
     result["raw"] = [deck_tok.sub(name, l) for l in qseg["out"]]
     return result
 
+def api_explain(body):
+    """Annotated description + evaluation from the Racket explainer (`bin/pdl explain`).
+    The query, the optional edits and the editor's list go to the engine unchanged; the engine
+    validates every edit against the legal alternatives it generated for that query."""
+    name, text, q = body.get("name", "deck"), body.get("text", ""), (body.get("query") or "").strip()
+    if not q:
+        return {"ok": False, "stage": "syntax", "message": "Type a query first."}
+    if not re.match(rf"^{ATOM}$", name):
+        return {"ok": False, "stage": "deck", "message": "The list name must start with a lowercase letter and use only lowercase letters, digits and underscores."}
+    req = {"query": q, "deck": {"name": name, "text": text}}
+    if isinstance(body.get("edits"), list):
+        req["edits"] = body["edits"]
+    t0 = time.time()
+    p = subprocess.run([PDL, "explain"], input=json.dumps(req), capture_output=True, text=True, timeout=120, cwd=ROOT)
+    try:
+        res = json.loads(p.stdout)
+    except ValueError:
+        return {"ok": False, "stage": "engine", "message": (p.stderr or p.stdout or "no reply").strip().splitlines()[-1]}
+    res["ms"] = int((time.time() - t0) * 1000)
+    if not res.get("ok") and res.get("stage") == "deck" and isinstance(res.get("deck"), dict):
+        d = res["deck"]
+        lines = ("error: " + d.get("message", "")).splitlines()
+        if d.get("stage") == "rows":
+            segs = [{"stmt": "import.", "out": lines}, {"stmt": f"finalize({name}).", "out": []}]
+        else:
+            segs = [{"stmt": "import.", "out": []}, {"stmt": f"finalize({name}).", "out": lines}]
+        res["deckState"] = deck_state(segs)
+        st = res["deckState"]
+        res["message"] = "The list is not ready, so nothing was run. " + (st["message"] or "").capitalize() + "."
+    return res
+
 class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=HERE, **kw)
@@ -300,6 +331,8 @@ class H(SimpleHTTPRequestHandler):
                 return self._json(200, api_check(body))
             if self.path == "/api/run":
                 return self._json(200, api_run(body))
+            if self.path == "/api/explain":
+                return self._json(200, api_explain(body))
             return self._json(404, {"error": "not found"})
         except subprocess.TimeoutExpired:
             return self._json(200, {"ok": False, "kind": "engine", "error": "The engine took longer than two minutes and was stopped."})

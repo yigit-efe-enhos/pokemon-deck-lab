@@ -7,7 +7,7 @@
          "parse.rkt" "expr.rkt" "importer.rkt" "report.rkt" "engine-goals.rkt" "discover.rkt" "engine.rkt"
          "pilot.rkt" "tools-goals.rkt" "catalog-data.rkt")
 (provide (struct-out pval) make-session run-repl run-script run-query-string session-env session-eng
-         session-import! session-summary)
+         session-metrics session-policies session-import! session-summary solve-goals)
 
 (define-runtime-path project-root "..")
 
@@ -444,14 +444,18 @@
   (for-each walk-t goals)
   seen)
 
-(define (run-query-string sess line)
-  (define goals (parse-query line))
+;; Solve a parsed conjunction. -> (values shown-variable-names solutions); each solution is
+;; a hash from variable name to its value (symbol, exact number, pval, ...).
+(define (solve-goals sess goals)
   (define all-vars (query-vars goals))
   (define sols
     (for/fold ([ss (list (hash))]) ([g (in-list goals)])
       (append-map (lambda (s) (solve sess g s)) ss)))
   ;; show only variables that some goal actually bound (e.g. not a quantifier's X)
-  (define vars (filter (lambda (v) (and (pair? sols) (hash-has-key? (car sols) v))) all-vars))
+  (values (filter (lambda (v) (and (pair? sols) (hash-has-key? (car sols) v))) all-vars) sols))
+
+(define (run-query-string sess line)
+  (define-values (vars sols) (solve-goals sess (parse-query line)))
   (cond
     [(null? sols) (displayln "false.")]
     [(null? vars) (displayln "true.")]

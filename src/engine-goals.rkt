@@ -3,10 +3,14 @@
 (require racket/list racket/string
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "expr.rkt" "prob.rkt"
          "pilot.rkt" "engine.rkt" "sim.rkt")
-(provide make-engine-state engine-goal? solve-engine-goal est-run-exact est-scenario! est-compile est-scenario+pilot)
+(provide make-engine-state engine-goal? solve-engine-goal est-run-exact est-scenario! est-compile est-scenario+pilot
+         est-scenario-list est-pilot-list)
 
 (struct est (scenarios pilots procs))
 (define (make-engine-state) (est (make-hasheq) (make-hasheq) (make-hasheq)))
+;; Defined scenarios and pilot definitions, for listing legal alternatives (sorted by name).
+(define (est-scenario-list st) (sort (hash-values (est-scenarios st)) symbol<? #:key scenario-name))
+(define (est-pilot-list st) (sort (hash-values (est-pilots st)) symbol<? #:key pilot-def-name))
 
 (define (engine-goal? f n)
   (or (eq? f 'procedure) (eq? f 'pilot) (eq? f 'scenario)

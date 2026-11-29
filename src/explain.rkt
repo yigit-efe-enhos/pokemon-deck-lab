@@ -1,0 +1,691 @@
+#lang racket/base
+;; Annotated pretty-printer for the query UI.
+;;
+;; Input: a query string (parsed by parse.rkt with source spans) and a session. Output: a
+;; description that the web renderer animates without knowing any query form:
+;;
+;;   terms     every meaningful occurrence, in source order: a stable id (its path in the
+;;             parse tree, so two occurrences of the same card are distinct), its source span,
+;;             a role (colour), its English phrase, and its typed edits (legal alternatives
+;;             with the phrase each would produce).
+;;   sentence  the same phrases in natural English order: a list of {t: text} glue and
+;;             {ref: id} references, each term referenced exactly once.
+;;   result    the structured evaluation: variable bindings (exact values and display text),
+;;             true/false, printed engine output (reports, estimates), or the engine's error.
+;;
+;; Output variables are bound to evaluated values: with exactly one solution the variable's
+;; phrase is its value (28.48%); with several, the phrase is the variable and the rows list
+;; every solution; after an engine error the phrase is "undefined".
+(require racket/list racket/string racket/port json
+         "errors.rkt" "parse.rkt" "catalog.rkt" "deck.rkt" "expr.rkt" "importer.rkt"
+         "repl.rkt" "engine-goals.rkt" "engine.rkt" "pilot.rkt")
+(provide explain-request explain-main describe-query)
+
+;; ---------------------------------------------------------------------------------------
+;; text helpers
+(define (typo s) (regexp-replace* #rx"'" s "’"))
+(define (humanize x) (string-join (string-split (format "~a" x) "_") " "))
+(define (capitalize s) (if (string=? s "") s (string-append (string-upcase (substring s 0 1)) (substring s 1))))
+(define (card-label id)
+  (define c (and (symbol? id) (lookup-name id)))
+  (if c (typo (card-name c)) (humanize id)))
+(define (copies n) (if (= n 1) "1 copy" (format "~a copies" n)))
+
+;; exact rational -> fixed decimals, half up, for display only
+(define (fixed q digits)
+  (define scale (expt 10 digits))
+  (define neg? (negative? q))
+  (define scaled (floor (+ (* (abs q) scale) 1/2)))
+  (define-values (ip fp) (quotient/remainder scaled scale))
+  (define fs (number->string fp))
+  (string-append (if (and neg? (positive? scaled)) "−" "") (number->string ip)
+                 (if (zero? digits) "" (string-append "." (make-string (- digits (string-length fs)) #\0) fs))))
+(define (pct-text q) (string-append (fixed (* 100 q) 2) "%"))
+(define (num-text q)
+  (cond [(exact-integer? q) (number->string q)]
+        [(and (exact? q) (rational? q)) (format "~a (≈ ~a)" q (fixed q 4))]
+        [else (format "~a" q)]))
+;; a literal fraction inside a probability context reads as a percentage
+(define (literal-text q prob?)
+  (cond [(and prob? (exact? q) (rational? q) (<= 0 q 1) (not (exact-integer? q)))
+         (if (integer? (* 100 q)) (format "~a%" (* 100 q)) (pct-text q))]
+        [(and (exact? q) (rational? q) (not (exact-integer? q))) (number->string q)]
+        [else (number->string q)]))
+
+(define (value-display v)
+  (cond [(pval? v) (pct-text (pval-q v))]
+        [(symbol? v) (card-label v)]
+        [(boolean? v) (if v "true" "false")]
+        [(number? v) (num-text v)]
+        [else (format "~a" v)]))
+(define (value-exact v)
+  (cond [(pval? v) (number->string (pval-q v))]
+        [(symbol? v) (symbol->string v)]
+        [(boolean? v) (if v "true" "false")]
+        [(number? v) (number->string v)]
+        [else (format "~a" v)]))
+(define (value-kind v)
+  (cond [(pval? v) "probability"] [(symbol? v) "atom"] [(boolean? v) "bool"] [(number? v) "number"] [else "value"]))
+
+;; ---------------------------------------------------------------------------------------
+;; description context
+(struct cx (src sess sol failed? [terms #:mutable] [prob-vars #:auto #:mutable]))
+(define text-mode (make-parameter #f))   ; #t: build plain text, register no terms
+
+(define (sub path i) (format "~a.~a" path i))
+(define (head-id path) (string-append path ".f"))
+
+;; parts: strings and (hasheq 'ref id); nested lists are flattened by `P`
+(define (P . xs)
+  (let loop ([xs xs])
+    (cond [(null? xs) '()]
+          [(list? (car xs)) (append (loop (car xs)) (loop (cdr xs)))]
+          [(not (car xs)) (loop (cdr xs))]
+          [else (cons (car xs) (loop (cdr xs)))])))
+(define (parts->text ps)
+  (apply string-append (for/list ([p ps]) (if (string? p) p (hash-ref p 'phrase)))))
+
+;; Register a term; returns its parts. In text mode returns just the phrase.
+(define (term! c id start end role phrase #:edits [edits '()] #:value [value #f])
+  (cond
+    [(text-mode) (list phrase)]
+    [else
+     (set-cx-terms! c (cons (hasheq 'id id 'start start 'end end
+                                    'text (substring (cx-src c) start end)
+                                    'role role 'phrase phrase 'edits edits
+                                    'value (or value (json-null)))
+                            (cx-terms c)))
+     (list (hasheq 'ref id 'phrase phrase))]))
+(define (node-term! c n id role phrase #:edits [edits '()] #:value [value #f])
+  (term! c id (node-start n) (node-end n) role phrase #:edits edits #:value value))
+(define (head-term! c n path role phrase)
+  (term! c (head-id path) (node-head-start n) (node-head-end n) role phrase))
+
+;; an edit slot over node n; options: list of (list text label note)
+(define (edit c n label options)
+  (define cur (substring (cx-src c) (node-start n) (node-end n)))
+  (define opts
+    (for/list ([o options])
+      (hasheq 'text (car o) 'label (cadr o) 'note (caddr o) 'current (equal? (car o) cur))))
+  (define opts2 (if (ormap (lambda (o) (hash-ref o 'current)) opts)
+                    opts
+                    (cons (hasheq 'text cur 'label cur 'note "current" 'current #t) opts)))
+  (if (not (for/or ([o opts2]) (not (hash-ref o 'current)))) #f
+      (hasheq 'label label 'start (node-start n) 'end (node-end n) 'options opts2)))
+(define (edits . es) (filter values es))
+
+;; ---------------------------------------------------------------------------------------
+;; session data for legal alternatives
+(define (env c) (session-env (cx-sess c)))
+(define (bound c t) ; resolve a variable through the solution (if any)
+  (if (and (var? t) (cx-sol c)) (hash-ref (cx-sol c) (var-name t) t) t))
+(define (deck-of c t)
+  (define d (and (symbol? (bound c t)) (hash-ref (env c) (bound c t) #f)))
+  (and (deck? d) d))
+(define (final-deck-names c)
+  (sort (for/list ([(k v) (in-hash (env c))] #:when (and (deck? v) (eq? (deck-status v) 'final))) k) symbol<?))
+(define (deck-card-options c deck-t pred)
+  (define d (deck-of c deck-t))
+  (if d
+      (let* ([es (for/list ([e (deck-name-entries d)] #:when (let ([x (lookup-name (car e))]) (and x (pred x)))) e)]
+             [rank (lambda (e) (case (card-category (lookup-name (car e))) [(pokemon) 0] [(trainer) 1] [else 2]))]
+             [es (sort es (lambda (a b) (or (< (rank a) (rank b))
+                                            (and (= (rank a) (rank b)) (string<? (card-label (car a)) (card-label (car b)))))))])
+        (for/list ([e es]) (list (symbol->string (car e)) (card-label (car e)) (copies (cdr e)))))
+      '()))
+(define (any-card c) #t)
+(define (pokemon? c) (eq? (card-category c) 'pokemon))
+
+(define filter-keywords
+  '((basic "a Basic Pokémon" "Basic Pokémon")
+    (pokemon "a Pokémon" "Pokémon")
+    (stage1 "a Stage 1 Pokémon" "Stage 1 Pokémon")
+    (stage2 "a Stage 2 Pokémon" "Stage 2 Pokémon")
+    (trainer "a Trainer" "Trainers")
+    (supporter "a Supporter" "Supporters")
+    (item "an Item" "Items")
+    (stadium "a Stadium" "Stadiums")
+    (energy "an Energy card" "Energy cards")
+    (basic_energy "a Basic Energy card" "Basic Energy cards")
+    (special_energy "a Special Energy card" "Special Energy cards")
+    (rulebox "a Rule Box card" "Rule Box cards")))
+
+;; edits for a filter occurrence f inside a term
+(define (filter-edit c f deck-t label pred)
+  (define t (node-term f))
+  (cond
+    [(and (symbol? t) (assq t filter-keywords))
+     (edit c f "Kind of card"
+           (for/list ([k filter-keywords]) (list (symbol->string (car k)) (capitalize (caddr k)) "")))]
+    [(and (symbol? t) (lookup-name t))
+     (edit c f label (deck-card-options c deck-t pred))]
+    [else #f]))
+
+;; ---------------------------------------------------------------------------------------
+;; noun phrases
+;; mode: 'sg (with article), 'count1 (one, no article), 'pl
+(define (filter-np c t mode)
+  (define t* (bound c t))
+  (cond
+    [(var? t*) (if (eq? mode 'pl) (format "cards ~a" (var-name t*)) (var-name t*))]
+    [(and (symbol? t*) (assq t* filter-keywords))
+     => (lambda (k) (case mode [(pl) (caddr k)] [(count1) (regexp-replace #rx"^an? " (cadr k) "")] [else (cadr k)]))]
+    [(and (symbol? t*) (lookup-name t*))
+     (case mode [(pl) (format "copies of ~a" (card-label t*))] [(count1) (format "copy of ~a" (card-label t*))] [else (card-label t*)])]
+    [(symbol? t*) (humanize t*)]
+    [(cmp? t*)
+     (define a (cmp-args t*))
+     (case (cmp-f t*)
+       [(type) (if (eq? mode 'pl) (format "~a-type cards" (capitalize (humanize (car a))))
+                   (format "~a~a-type card" (if (eq? mode 'sg) "a " "") (capitalize (humanize (car a)))))]
+       [(hp_at_most) (if (eq? mode 'pl) (format "cards with at most ~a HP" (car a))
+                         (format "~acard with at most ~a HP" (if (eq? mode 'sg) "a " "") (car a)))]
+       [(pre) (format "~athe card ~a evolves from" (if (eq? mode 'pl) "copies of " "") (card-label (car a)))]
+       [(and) (if (eq? mode 'pl)
+                  (format "cards that are ~a" (join-words (map (lambda (x) (filter-np c x 'pl)) a) "and"))
+                  (format "~acard that is ~a" (if (eq? mode 'sg) "a " "") (join-words (map (lambda (x) (filter-np c x 'sg)) a) "and")))]
+       [(or) (join-words (map (lambda (x) (filter-np c x mode)) a) "or")]
+       [(not) (if (eq? mode 'pl) (format "cards that are not ~a" (filter-np c (car a) 'pl))
+                  (format "~acard that is not ~a" (if (eq? mode 'sg) "a " "") (filter-np c (car a) 'sg)))]
+       [else (term->string t*)])]
+    [else (term->string t*)]))
+(define (join-words ws conj)
+  (cond [(null? ws) ""] [(null? (cdr ws)) (car ws)]
+        [else (string-append (string-join (drop-right ws 1) ", ") " " conj " " (last ws))]))
+
+(define (deck-np name) (if (eq? name 'riley) "Riley’s deck" (format "the deck ~a" name)))
+
+(define (observation-np t)
+  (cond [(eq? t 'kept_seven) (values "kept opening hand" #f)]
+        [(eq? t 'raw_seven) (values "first seven cards" #t)]
+        [(and (cmp? t) (eq? (cmp-f t) 'draw) (= 1 (length (cmp-args t))) (exact-integer? (car (cmp-args t))))
+         (define k (car (cmp-args t)))
+         (values (if (= k 1) "first card" (format "first ~a cards" k)) (not (= k 1)))]
+        [(var? t) (values (format "hand ~a" (var-name t)) #f)]
+        [else (values (term->string t) #f)]))
+
+(define (scenario-of c name)
+  (for/first ([s (est-scenario-list (session-eng (cx-sess c)))] #:when (eq? (scenario-name s) name)) s))
+(define (scenario-np c name)
+  (case name
+    [(on_the_draw) "going second"] [(on_the_play) "going first"]
+    [(on_the_draw_pad) "going second with Poké Pad"] [(on_the_play_pad) "going first with Poké Pad"]
+    [else
+     (define s (and (symbol? name) (scenario-of c name)))
+     (cond [s (format "going ~a through my turn ~a" (if (eq? (scenario-seat s) 'first) "first" "second") (scenario-horizon s))]
+           [else (humanize name)])]))
+
+(define (pilot-np c t)
+  (define t* (bound c t))
+  (define-values (name args) (if (cmp? t*) (values (cmp-f t*) (cmp-args t*)) (values t* '())))
+  (format "the ~a pilot~a" (humanize name)
+          (if (and (= 1 (length args)) (symbol? (car args))) (format " aiming for ~a" (card-label (car args))) "")))
+
+;; ---------------------------------------------------------------------------------------
+;; terms for common argument kinds
+(define (var-term c n id)
+  (define t (node-term n))
+  (define name (var-name t))
+  (define v (and (cx-sol c) (hash-ref (cx-sol c) name #f)))
+  (cond
+    [(equal? name "_") (node-term! c n id "var" "anything")]
+    [v (node-term! c n id "result" (value-display v)
+                   #:value (hasheq 'exact (value-exact v) 'kind (value-kind v)))]
+    [(cx-failed? c) (node-term! c n id "result" "undefined")]
+    [else (node-term! c n id "result" name)]))
+
+(define (deck-term c n id)
+  (define t (node-term n))
+  (cond
+    [(var? t) (var-term c n id)]
+    [else
+     ;; alternatives only for a position that already names a final deck of this session
+     (define names (final-deck-names c))
+     (node-term! c n id "deck" (if (symbol? t) (deck-np t) (term->string t))
+                 #:edits (edits (and (memq t names) (edit c n "Deck"
+                                      (for/list ([nm names])
+                                        (list (symbol->string nm) (deck-np nm)
+                                              (format "~a cards" (deck-size (hash-ref (env c) nm)))))))))]))
+
+(define (observation-term c n id)
+  (define t (node-term n))
+  (cond
+    [(var? t) (var-term c n id)]
+    [else
+     (define-values (np pl?) (observation-np t))
+     (node-term! c n id "obs" np
+                 #:edits (edits (edit c n "Which cards"
+                                      '(("kept_seven" "Kept opening hand" "seven that holds a Basic")
+                                        ("raw_seven" "First seven cards" "before any mulligan")
+                                        ("draw(8)" "First 8 cards" "")
+                                        ("draw(10)" "First 10 cards" "")))))]))
+
+(define (number-term c n id prob?)
+  (define t (node-term n))
+  (node-term! c n id "num" (literal-text t prob?)))
+
+(define (scenario-term c n id horizon-1?)
+  (define t (node-term n))
+  (cond
+    [(var? t) (var-term c n id)]
+    [else
+     (node-term! c n id "obs" (scenario-np c t)
+                 #:edits (edits (edit c n "Seat and enabled cards"
+                                      (for/list ([s (est-scenario-list (session-eng (cx-sess c)))]
+                                                 #:when (or (not horizon-1?) (= 1 (scenario-horizon s))))
+                                        (list (symbol->string (scenario-name s)) (capitalize (scenario-np c (scenario-name s)))
+                                              (string-join (map symbol->string (scenario-effects s)) ", "))))))]))
+
+;; pilot instance; alternatives must compile and use only actions the scenario enables
+(define (pilot-term c n id deck-t scen-t)
+  (define t (node-term n))
+  (cond
+    [(var? t) (var-term c n id)]
+    [else
+     (define st (session-eng (cx-sess c)))
+     (define sc (and (symbol? scen-t) (scenario-of c scen-t)))
+     (define args (if (cmp? t) (cmp-args t) '()))
+     (define (usable? inst)
+       (with-handlers ([exn:pdl? (lambda (e) #f)])
+         (define cp (est-compile st inst))
+         (or (not sc) (andmap (lambda (a) (memq a (scenario-effects sc))) (compiled-pilot-actions cp)))))
+     (define name-edit
+       (and (or (cmp? t) (symbol? t))
+            (let ([hn (node (if (cmp? t) (cmp-f t) t) (node-head-start n) (node-head-end n) (node-head-start n) (node-head-end n) '())])
+              (edit c hn "Pilot"
+                    (for/list ([pd (est-pilot-list st)]
+                               #:when (= (length (pilot-def-params pd)) (length args))
+                               #:when (usable? (if (null? args) (pilot-def-name pd) (cmp (pilot-def-name pd) args))))
+                      (list (symbol->string (pilot-def-name pd)) (capitalize (humanize (pilot-def-name pd))) ""))))))
+     (define target-edit
+       (and (cmp? t) (= 1 (length args)) (symbol? (car args)) (lookup-name (car args))
+            (edit c (car (node-kids n)) "Pilot aims for"
+                  (deck-card-options c deck-t basic-pokemon?))))
+     (node-term! c n id "pilot" (pilot-np c t) #:edits (edits name-edit target-edit))]))
+
+;; ---------------------------------------------------------------------------------------
+;; events
+(define (join-conn kids conn)
+  (cond [(null? (cdr kids)) (car kids)]
+        [(null? (cddr kids)) (P (car kids) " " conn " " (cadr kids))]
+        [else (P (add-between (drop-right kids 1) ", ") " " conn " " (last kids))]))
+
+;; hand events (prob/4, metric expressions). pl?: plural subject; base?: under "does not"
+(define (hand-event c n path deck-t pl? base?)
+  (define t (node-term n))
+  (define verb (if (or pl? base?) "contain" "contains"))
+  (define a (and (cmp? t) (cmp-args t)))
+  (define (count-leaf word)
+    (define kn (car (node-kids n))) (define fn (cadr (node-kids n)))
+    (define k (bound c (node-term kn)))
+    (node-term! c n path "event"
+                (format "~a ~a ~a ~a" verb word (if (var? k) (var-name k) k)
+                        (filter-np c (node-term fn) (if (equal? k 1) 'count1 'pl)))
+                #:edits (edits (and (exact-integer? (node-term kn))
+                                    (edit c kn "How many" (for/list ([i (in-range 0 5)]) (list (number->string i) (number->string i) ""))))
+                               (filter-edit c fn deck-t "Card" any-card))))
+  (cond
+    [(var? t) (var-term c n path)]
+    [(and (cmp? t) (memq (cmp-f t) '(and or)) (>= (length a) 2))
+     (define conn (head-term! c n path "logic" (symbol->string (cmp-f t))))
+     (join-conn (for/list ([k (node-kids n)] [i (in-naturals)]) (hand-event c k (sub path i) deck-t pl? base?)) conn)]
+    [(and (cmp? t) (eq? (cmp-f t) 'not) (= 1 (length a)))
+     (define ct (car a))
+     (define both (and (cmp? ct) (memq (cmp-f ct) '(and or)) (if (eq? (cmp-f ct) 'and) " both" " either")))
+     (P (head-term! c n path "logic" (string-append (if pl? "do not" "does not") (or both "")))
+        " " (hand-event c (car (node-kids n)) (sub path 0) deck-t pl? #t))]
+    [(and (cmp? t) (eq? (cmp-f t) 'in_hand) (= 1 (length a)))
+     (define fn (car (node-kids n)))
+     (node-term! c n path "event" (format "~a ~a" verb (filter-np c (node-term fn) 'sg))
+                 #:edits (edits (filter-edit c fn deck-t "Card in hand" any-card)))]
+    [(and (cmp? t) (eq? (cmp-f t) 'at_least) (= 2 (length a))) (count-leaf "at least")]
+    [(and (cmp? t) (eq? (cmp-f t) 'at_most) (= 2 (length a))) (count-leaf "at most")]
+    [(and (cmp? t) (eq? (cmp-f t) 'exactly) (= 2 (length a))) (count-leaf "exactly")]
+    [(eq? t 'true) (node-term! c n path "event" (if pl? "are any cards at all" "is any hand at all"))]
+    [(eq? t 'false) (node-term! c n path "event" "is impossible")]
+    [else (node-term! c n path "event" (format "~a ~a" verb (term->string t)))]))
+
+;; board conditions (opening-turn engine, simulation): in_play / in_hand over the board
+(define (board-event c n path deck-t)
+  (define t (node-term n))
+  (define a (and (cmp? t) (cmp-args t)))
+  (cond
+    [(var? t) (var-term c n path)]
+    [(and (cmp? t) (memq (cmp-f t) '(and or)) (>= (length a) 2))
+     (define conn (head-term! c n path "logic" (symbol->string (cmp-f t))))
+     (join-conn (for/list ([k (node-kids n)] [i (in-naturals)]) (board-event c k (sub path i) deck-t)) conn)]
+    [(and (cmp? t) (eq? (cmp-f t) 'not) (= 1 (length a)))
+     (P (head-term! c n path "logic" "it is not the case that") " " (board-event c (car (node-kids n)) (sub path 0) deck-t))]
+    [(and (cmp? t) (memq (cmp-f t) '(in_play in_hand)) (= 1 (length a)))
+     (define fn (car (node-kids n)))
+     (define play? (eq? (cmp-f t) 'in_play))
+     (node-term! c n path "event"
+                 (format "~a is ~a" (capitalize (filter-np c (node-term fn) 'sg)) (if play? "in play" "in my hand"))
+                 #:edits (edits (filter-edit c fn deck-t (if play? "Pokémon in play" "Card in hand") (if play? pokemon? any-card))))]
+    [else (node-term! c n path "event" (term->string t))]))
+
+;; ---------------------------------------------------------------------------------------
+;; expressions (metrics, eval, policy conditions): one phrase, composed recursively
+(define op-words
+  '((> . "is above") (>= . "is at least") (< . "is below") (=< . "is at most") (=:= . "equals")
+    (+ . "plus") (- . "minus") (* . "times") (/ . "divided by")))
+(define (expr-text c t [prob? #f])
+  (define t* (bound c t))
+  (cond
+    [(pval? t*) (pct-text (pval-q t*))]
+    [(number? t*) (literal-text t* prob?)]
+    [(var? t*) (var-name t*)]
+    [(eq? t* 'true) "true"] [(eq? t* 'false) "false"]
+    [(symbol? t*) (card-label t*)]
+    [(cmp? t*)
+     (define a (cmp-args t*))
+     (define f (cmp-f t*))
+     (case f
+       [(prob) (if (= 2 (length a))
+                   (let-values ([(np pl?) (observation-np (car a))])
+                     (format "the probability that my ~a ~a" np
+                             (parts->text (parameterize ([text-mode #t])
+                                            (hand-event c (node (cadr a) 0 0 0 0 (fake-kids (cadr a))) "x" #f pl? #f)))))
+                   (term->string t*))]
+       [(count) (format "the number of ~a" (filter-np c (car a) 'pl))]
+       [(distinct) (format "the number of different ~a" (filter-np c (car a) 'pl))]
+       [(value) (format "the metric ~a" (term->string (car a)))]
+       [(compatible_energy) (format "the Energy that can pay for ~a’s ~a" (card-label (car a)) (humanize (cadr a)))]
+       [(attack_cost) (format "the Energy cost of ~a’s ~a" (card-label (car a)) (humanize (cadr a)))]
+       [(> >= < =< =:= + - * /)
+        (define p? (or (prob-expr? (car a)) (prob-expr? (cadr a))))
+        (format "~a ~a ~a" (expr-text c (car a) p?) (cdr (assq f op-words)) (expr-text c (cadr a) p?))]
+       [(and or) (join-words (map (lambda (x) (expr-text c x)) a) (symbol->string f))]
+       [(not) (format "not (~a)" (expr-text c (car a)))]
+       [(all some) (format "~a ~a ~a, ~a" (if (eq? f 'all) "for every" "for some")
+                           (filter-np c (cadr a) 'count1) (term->string (car a)) (expr-text c (caddr a)))]
+       [else (term->string t*)])]
+    [else (format "~a" t*)]))
+(define (prob-expr? t)
+  (or (pval? t) (and (cmp? t) (memq (cmp-f t) '(prob value)))))
+;; text-mode helper: a node tree without spans, for phrases built from plain terms
+(define (fake-kids t)
+  (if (cmp? t) (for/list ([x (cmp-args t)]) (node x 0 0 0 0 (fake-kids x))) '()))
+
+;; ---------------------------------------------------------------------------------------
+;; goals -> clause parts
+(define (arg-node n i) (list-ref (node-kids n) i))
+
+(define (goal-parts c n path)
+  (define t (node-term n))
+  (define (A i) (arg-node n i))
+  (define (I i) (sub path i))
+  (define (head phrase [role "pred"]) (head-term! c n path role phrase))
+  (define (deck i) (deck-term c (A i) (I i)))
+  (define (any-arg i) (generic-term c (A i) (I i)))
+  (cond
+    [(symbol? t)
+     (case t
+       [(catalog_info) (node-term! c n path "pred" "describe the card catalog")]
+       [else (node-term! c n path "pred" (humanize t))])]
+    [(not (cmp? t)) (generic-term c n path)]
+    [else
+     (define f (cmp-f t))
+     (define ar (length (cmp-args t)))
+     (case (list f ar)
+       [((prob 4))
+        (define-values (np pl?) (observation-np (node-term (A 1))))
+        (P "with " (deck 0) ", " (head "the probability") " that my " (observation-term c (A 1) (I 1)) " "
+           (hand-event c (A 2) (I 2) (node-term (A 0)) pl? #f) " is " (result-term c (A 3) (I 3) #t))]
+       [((prob 5))
+        (P "with " (deck 0) ", " (head "the probability") " that " (board-event c (A 2) (I 2) (node-term (A 0)))
+           " at the end of my first turn " (scenario-term c (A 1) (I 1) #t) ", when I follow "
+           (pilot-term c (A 3) (I 3) (node-term (A 0)) (node-term (A 1))) ", is " (result-term c (A 4) (I 4) #t))]
+       [((report 4))
+        (P (head "explain") " how often " (board-event c (A 2) (I 2) (node-term (A 0)))
+           " at the end of my first turn with " (deck 0) " " (scenario-term c (A 1) (I 1) #t)
+           ", when I follow " (pilot-term c (A 3) (I 3) (node-term (A 0)) (node-term (A 1))))]
+       [((simulate 6) (simulate_compare 7))
+        (define cmp? (eq? f 'simulate_compare))
+        (P (head (if cmp? "compare by simulation" "estimate by simulation")) " how often "
+           (board-event c (A 2) (I 2) (node-term (A 0))) " with " (deck 0) " " (scenario-term c (A 1) (I 1) #f)
+           ", when I follow " (pilot-term c (A 3) (I 3) (node-term (A 0)) (node-term (A 1)))
+           (and cmp? (list " versus " (pilot-term c (A 4) (I 4) (node-term (A 0)) (node-term (A 1)))))
+           ", over " (number-term c (A (if cmp? 5 4)) (I (if cmp? 5 4)) #f) (if cmp? " paired games" " games")
+           " with seed " (number-term c (A (if cmp? 6 5)) (I (if cmp? 6 5)) #f))]
+       [((count 3))
+        (P "in " (deck 0) ", " (head "the number of") " " (filter-term c (A 1) (I 1) (node-term (A 0)) 'pl)
+           " is " (result-term c (A 2) (I 2) #f))]
+       [((in_deck 2))
+        (P (card-term c (A 1) (I 1)) " " (head "is a card in") " " (deck 0))]
+       [((in_deck 3))
+        (P (deck 0) " has " (result-term c (A 2) (I 2) #f) " " (head "copies of") " " (card-term c (A 1) (I 1)))]
+       [((basic 1)) (P (card-term c (A 0) (I 0)) " " (head "is a Basic Pokémon"))]
+       [((card 1)) (P (card-term c (A 0) (I 0)) " " (head "is a printing in the catalog"))]
+       [((legal 1)) (P (deck 0) " " (head "is a finished, legal list"))]
+       [((describe 1)) (P (head "describe") " " (deck 0))]
+       [((coverage 1)) (P (head "list which effects are modeled for") " " (deck 0))]
+       [((coverage 3))
+        (P (head "list which effects are modeled for") " " (deck 0) " " (scenario-term c (A 1) (I 1) #f)
+           ", when I follow " (pilot-term c (A 2) (I 2) (node-term (A 0)) (node-term (A 1))))]
+       [((printings 1)) (P (head "list every printing of") " " (card-term c (A 0) (I 0)))]
+       [((copy 2)) (P (head "copy") " " (deck 0) " as a new deck named " (name-term c (A 1) (I 1)))]
+       [((add 3) (remove 3))
+        (P (head (symbol->string f)) " " (number-term c (A 1) (I 1) #f) " " (card-term c (A 2) (I 2))
+           (if (eq? f 'add) " to " " from ") (deck 0))]
+       [((finalize 1)) (P (head "finalize") " " (deck 0))]
+       [((draft 1)) (P (head "start an empty draft named") " " (name-term c (A 0) (I 0)))]
+       [((import 2)) (P (head "import") " the list in " (name-term c (A 1) (I 1)) " as " (name-term c (A 0) (I 0)))]
+       [((eval 3))
+        (P "in " (deck 0) ", " (expr-term c (A 1) (I 1)) " " (head "comes to") " " (result-term c (A 2) (I 2) (prob-expr? (node-term (A 1)))))]
+       [((value 3))
+        (P "in " (deck 0) ", " (head "the metric") " " (name-term c (A 1) (I 1)) " is " (result-term c (A 2) (I 2) #t))]
+       [((metric 2)) (P (head "define the metric") " " (name-term c (A 0) (I 0)) " as " (expr-term c (A 1) (I 1)))]
+       [((check 2)) (P (head "check") " " (deck 0) " against the policy " (name-term c (A 1) (I 1)) ", clause by clause")]
+       [((passes 2)) (P (deck 0) " " (head "passes") " the policy " (name-term c (A 1) (I 1)))]
+       [((compare 3)) (P (head "compare") " " (deck 0) " with " (deck 1) " on " (name-term c (A 2) (I 2)))]
+       [((> 2) (>= 2) (< 2) (=< 2) (=:= 2))
+        (define p? (or (prob-value? c (node-term (A 0))) (prob-value? c (node-term (A 1)))))
+        (P (operand-term c (A 0) (I 0) p?) " " (head (cdr (assq f op-words)) "logic") " " (operand-term c (A 1) (I 1) p?))]
+       [else
+        (case f
+          [(policy)
+           (P (head "define the policy") " " (name-term c (A 0) (I 0)) ": "
+              (add-between (for/list ([k (cdr (node-kids n))] [i (in-naturals 1)]) (clause-term c k (sub path i))) "; "))]
+          [(pilot procedure scenario)
+           (P (head (format "define the ~a" f)) " " (name-term c (A 0) (I 0))
+              (if (> ar 1) (list " as " (add-between (for/list ([i (in-range 1 ar)]) (any-arg i)) ", ")) '()))]
+          [(discover)
+           (P (head "rank candidate lists") " named " (name-term c (A 0) (I 0)) " by "
+              (add-between (for/list ([i (in-range 1 ar)]) (any-arg i)) ", "))]
+          [(partial)
+           (P (head "start a partial deck") " named " (name-term c (A 0) (I 0))
+              (if (> ar 1) (list " with " (add-between (for/list ([i (in-range 1 ar)]) (any-arg i)) ", ")) '()))]
+          [else
+           (P (head (humanize f)) (if (> ar 0) (list " " (add-between (for/list ([i (in-range ar)]) (any-arg i)) ", ")) '()))])])]))
+
+(define (prob-value? c t)
+  (define t* (bound c t))
+  (or (pval? t*) (prob-expr? t*)
+      (and (var? t*) (member (var-name t*) (or (cx-prob-vars c) '())) #t)))
+;; variables in the result position of a probability-valued goal
+(define (probability-vars goals)
+  (for/list ([g goals]
+             #:when (let ([t (node-term g)])
+                      (and (cmp? t) (pair? (cmp-args t)) (var? (last (cmp-args t)))
+                           (member (list (cmp-f t) (length (cmp-args t))) '((prob 4) (prob 5) (value 3))))))
+    (var-name (last (cmp-args (node-term g))))))
+
+;; variable or literal in a result position
+(define (result-term c n id prob?)
+  (define t (node-term n))
+  (cond [(var? t) (var-term c n id)]
+        [(number? t) (number-term c n id prob?)]
+        [else (generic-term c n id)]))
+(define (operand-term c n id prob?)
+  (define t (node-term n))
+  (cond [(var? t) (var-term c n id)]
+        [(number? t) (number-term c n id prob?)]
+        [else (expr-term c n id)]))
+(define (card-term c n id)
+  (define t (node-term n))
+  (cond [(var? t) (var-term c n id)]
+        [else (node-term! c n id "event" (card-label t))]))
+(define (filter-term c n id deck-t mode)
+  (define t (node-term n))
+  (cond [(var? t) (var-term c n id)]
+        [else (node-term! c n id "event" (filter-np c t mode)
+                          #:edits (edits (filter-edit c n deck-t "Card" any-card)))]))
+(define (name-term c n id)
+  (define t (node-term n))
+  (cond [(var? t) (var-term c n id)]
+        [else (node-term! c n id "name" (if (symbol? t) (symbol->string t) (term->string t)))]))
+(define (expr-term c n id)
+  (define t (node-term n))
+  (cond [(var? t) (var-term c n id)]
+        [else (node-term! c n id "event" (expr-text c t))]))
+(define (clause-term c n id)
+  (define t (node-term n))
+  (if (and (cmp? t) (eq? (cmp-f t) 'clause) (= 2 (length (cmp-args t))))
+      (node-term! c n id "event" (format "~a requires that ~a" (humanize (car (cmp-args t))) (expr-text c (cadr (cmp-args t)))))
+      (generic-term c n id)))
+(define (generic-term c n id)
+  (define t (node-term n))
+  (cond [(var? t) (var-term c n id)]
+        [(number? t) (number-term c n id #f)]
+        [(and (symbol? t) (deck-of c t)) (deck-term c n id)]
+        [(and (symbol? t) (lookup-name t)) (card-term c n id)]
+        [(symbol? t) (node-term! c n id "name" (humanize t))]
+        [else (node-term! c n id "event" (term->string t))]))
+
+;; ---------------------------------------------------------------------------------------
+;; whole query
+(define (merge-glue parts)
+  ;; -> list of jsexpr parts; adjacent strings merged
+  (let loop ([ps parts] [acc '()])
+    (cond [(null? ps) (reverse acc)]
+          [(string? (car ps))
+           (if (and (pair? acc) (hash-has-key? (car acc) 't))
+               (loop (cdr ps) (cons (hasheq 't (string-append (hash-ref (car acc) 't) (car ps))) (cdr acc)))
+               (loop (cdr ps) (cons (hasheq 't (car ps)) acc)))]
+          [else (loop (cdr ps) (cons (hasheq 'ref (hash-ref (car ps) 'ref)) acc))])))
+
+(define (sentence-of c goals)
+  (define clauses (for/list ([g goals] [i (in-naturals)]) (goal-parts c g (format "g~a" i))))
+  (define body
+    (cond [(null? (cdr clauses)) (car clauses)]
+          [else (P (add-between (drop-right clauses 1) "; ") "; and " (last clauses))]))
+  (define parts (merge-glue (P body ".")))
+  ;; capitalise the sentence start: glue directly, a leading term by a flag the renderer applies
+  (cond [(null? parts) parts]
+        [(hash-has-key? (car parts) 't) (cons (hasheq 't (capitalize (hash-ref (car parts) 't))) (cdr parts))]
+        [else (cons (hash-set (car parts) 'cap #t) (cdr parts))]))
+
+;; -> (values terms sentence); sol: #f or a solution hash
+(define (describe-nodes sess src goals sol failed?)
+  (define c (cx src sess sol failed? '()))
+  (set-cx-prob-vars! c (probability-vars goals))
+  (define sentence (sentence-of c goals))
+  (define terms (sort (reverse (cx-terms c)) < #:key (lambda (h) (hash-ref h 'start))))
+  (values terms sentence))
+
+;; Description without evaluation (used for legal alternatives and their phrases).
+(define (describe-query sess src)
+  (describe-nodes sess src (parse-query/nodes src) #f #f))
+
+(define (splice src start end text)
+  (string-append (substring src 0 start) text (substring src end)))
+
+;; attach to each option the phrase its term would have after the edit
+(define (with-option-phrases sess src terms)
+  (for/list ([tm terms])
+    (define es (hash-ref tm 'edits))
+    (if (null? es) tm
+        (hash-set tm 'edits
+                  (for/list ([e es])
+                    (hash-set e 'options
+                              (for/list ([o (hash-ref e 'options)])
+                                (define phrase
+                                  (with-handlers ([exn:pdl? (lambda (x) #f)])
+                                    (define-values (ts _s) (describe-query sess (splice src (hash-ref e 'start) (hash-ref e 'end) (hash-ref o 'text))))
+                                    (for/first ([x ts] #:when (equal? (hash-ref x 'id) (hash-ref tm 'id))) (hash-ref x 'phrase))))
+                                (hash-set o 'phrase (or phrase (json-null))))))))))
+
+;; Validate an edit against the legal alternatives of the current query and apply it.
+(define (apply-edit sess src ed)
+  (define-values (terms _s) (describe-query sess src))
+  (define id (hash-ref ed 'term #f))
+  (define tm (for/first ([x terms] #:when (equal? (hash-ref x 'id) id)) x))
+  (unless tm (pdl-fail "edit refused: no term ~a in this query" id))
+  (define slot (hash-ref ed 'slot 0))
+  (define es (hash-ref tm 'edits))
+  (unless (and (exact-integer? slot) (< -1 slot (length es)))
+    (pdl-fail "edit refused: `~a` has no edit slot ~a" (hash-ref tm 'text) slot))
+  (define e (list-ref es slot))
+  (define text (hash-ref ed 'text #f))
+  (unless (for/or ([o (hash-ref e 'options)]) (equal? (hash-ref o 'text) text))
+    (pdl-fail "edit refused: `~a` is not a legal choice for ~a" text (hash-ref e 'label)))
+  (splice src (hash-ref e 'start) (hash-ref e 'end) text))
+
+(define (evaluate sess goals)
+  (define out (open-output-string))
+  (with-handlers ([exn:pdl? (lambda (e) (values 'error '() '() (get-output-string out) (exn-message e)))]
+                  [exn:fail? (lambda (e) (values 'error '() '() (get-output-string out) (format "internal error: ~a" (exn-message e))))])
+    (define-values (vars sols)
+      (parameterize ([current-output-port out] [current-input-port (open-input-string "")])
+        (solve-goals sess goals)))
+    (values (cond [(null? sols) 'false] [(null? vars) 'true] [else 'values]) vars sols (get-output-string out) #f)))
+
+;; Explain and evaluate one query in a session.
+(define (explain-query sess src)
+  (define goals
+    (with-handlers ([exn:pdl? (lambda (e) e)]) (parse-query/nodes src)))
+  (cond
+    [(exn? goals)
+     (hasheq 'ok #f 'stage "syntax" 'query src 'message (exn-message goals))]
+    [else
+     ;; legal alternatives come from the session as it was before this query ran
+     (define-values (pre-terms _pre) (describe-nodes sess src goals #f #f))
+     (define options (for/hash ([t (with-option-phrases sess src pre-terms)]) (values (hash-ref t 'id) (hash-ref t 'edits))))
+     (define-values (status vars sols output message) (evaluate sess (map node-term goals)))
+     (define sol (and (eq? status 'values) (= 1 (length sols)) (car sols)))
+     (define-values (terms sentence) (describe-nodes sess src goals sol (eq? status 'error)))
+     (hasheq 'ok #t 'query src
+             'terms (for/list ([t terms]) (hash-set t 'edits (hash-ref options (hash-ref t 'id) '())))
+             'sentence sentence
+             'result (hasheq 'status (symbol->string status)
+                             'vars vars
+                             'rows (for/list ([s sols])
+                                     (for/list ([v vars])
+                                       (define x (hash-ref s v))
+                                       (hasheq 'var v 'display (value-display x) 'exact (value-exact x) 'kind (value-kind x))))
+                             'output output
+                             'estimate (regexp-match? #rx"^ESTIMATE" output)
+                             'message (or message (json-null))))]))
+
+;; Request: {query, deck?: {name, text}, edit?: {term, slot, text}, edits?: [{term, slot, text}, ...]}
+(define (explain-request req)
+  (define sess (make-session))
+  (define dk (hash-ref req 'deck #f))
+  (define deck-error
+    (and (hash? dk)
+         (let ([name (string->symbol (hash-ref dk 'name "mine"))] [text (hash-ref dk 'text "")])
+           (with-handlers ([exn:pdl? (lambda (e) (hasheq 'stage "rows" 'message (exn-message e)))])
+             (define d (import-deck-text name text "list"))
+             (with-handlers ([exn:pdl? (lambda (e) (hasheq 'stage "size" 'message (exn-message e)))])
+               (hash-set! (session-env sess) name (deck-finalize d))
+               #f)))))
+  (define q0 (hash-ref req 'query ""))
+  (cond
+    [deck-error (hasheq 'ok #f 'stage "deck" 'query q0 'deck deck-error 'message (hash-ref deck-error 'message))]
+    [else
+     ;; one edit, or several in order (rapid edits are resent together against the last
+     ;; confirmed query; each is validated against the query the previous one produced)
+     (define eds (let ([one (hash-ref req 'edit #f)] [many (hash-ref req 'edits '())])
+                   (append (if (hash? one) (list one) '()) (if (list? many) (filter hash? many) '()))))
+     (define q (with-handlers ([exn:pdl? (lambda (e) e)])
+                 (for/fold ([q q0]) ([ed eds]) (apply-edit sess q ed))))
+     (if (exn? q)
+         (hasheq 'ok #f 'stage "edit" 'query q0 'message (exn-message q))
+         (explain-query sess q))]))
+
+;; `pdl explain`: one JSON request on stdin, one JSON reply on stdout.
+(define (explain-main)
+  (define req (read-json (current-input-port)))
+  (write-json (explain-request (if (hash? req) req (hasheq))))
+  (newline))

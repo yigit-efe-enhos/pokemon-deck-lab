@@ -4,16 +4,24 @@
 ;; (> >= < =< =:=). One statement per ".": ["?-"] goal {"," goal} ".".
 ;; Statements may span lines; `%` starts a comment.
 (require racket/list "errors.rkt")
-(provide (struct-out var) (struct-out cmp) parse-query complete-statement? term->string)
+(provide (struct-out var) (struct-out cmp) (struct-out node)
+         parse-query parse-query/nodes complete-statement? term->string)
 
 (struct var (name) #:transparent)
 (struct cmp (f args) #:transparent)
+;; A parsed occurrence with its source span [start, end) (character offsets).
+;; head-start/head-end: the functor (or operator) token for a compound, else the term's span.
+;; kids: argument nodes of a compound, in argument order; '() for atoms, numbers, variables.
+(struct node (term start end head-start head-end kids) #:transparent)
 
 (define tok-rx
   #px"^(?:\\s|%[^\n]*)*(?:(\\?-)|([0-9]+)|'([^']*)'|([a-z][A-Za-z0-9_]*)|([A-Z_][A-Za-z0-9_]*)|(=:=|>=|=<|>|<)|([-+*/(),.]))")
 
 ;; -> list of (cons kind value) with kind in qmark num atom var op punct
-(define (tokenize s)
+(define (tokenize s) (map car (tokenize/pos s)))
+
+;; -> list of (list (cons kind value) start end)
+(define (tokenize/pos s)
   (let loop ([pos 0] [acc '()])
     (cond
       [(regexp-match? #px"^(?:\\s|%[^\n]*)*$" s pos) (reverse acc)]
@@ -30,7 +38,11 @@
                [(list-ref m 5) (cons 'var (list-ref m 5))]
                [(list-ref m 6) (cons 'op (string->symbol (list-ref m 6)))]
                [else (cons 'punct (string->symbol (list-ref m 7)))]))
-       (loop (+ pos (string-length (car m))) (cons tok acc))])))
+       (define end (+ pos (string-length (car m))))
+       (define lexeme-len
+         (cond [(list-ref m 3) (+ 2 (string-length (list-ref m 3)))]
+               [else (string-length (for/first ([g (in-list (cdr m))] #:when g) g))]))
+       (loop end (cons (list tok (- end lexeme-len) end) acc))])))
 
 ;; True once the text holds a full statement: last token is "." and parens balance.
 (define (complete-statement? s)
@@ -45,49 +57,67 @@
                  [(equal? (car ts) '(punct . |)|)) (loop (cdr ts) (sub1 d))]
                  [else (loop (cdr ts) d)])))))
 
-(define (parse-query s)
-  (define toks (tokenize s))
-  (define (peek) (and (pair? toks) (car toks)))
-  (define (next!) (begin0 (car toks) (set! toks (cdr toks))))
+;; The parser builds span-carrying nodes; parse-query strips them, so every consumer of
+;; plain terms sees exactly the same values as before.
+(define (parse-query s) (map node-term (parse-query/nodes s)))
+
+(define (parse-query/nodes s)
+  (define toks (tokenize/pos s))
+  (define (peek) (and (pair? toks) (car (car toks))))
+  (define (peek-start) (cadr (car toks)))
+  (define last-end 0)
+  (define (next!) (begin0 (car (car toks)) (set! last-end (caddr (car toks))) (set! toks (cdr toks))))
   (define (punct? t p) (and t (eq? (car t) 'punct) (eq? (cdr t) p)))
+  (define (second-kind) (and (pair? toks) (pair? (cdr toks)) (car (car (cadr toks)))))
   (define (expect! p)
     (unless (punct? (peek) p)
       (pdl-fail "syntax error: expected `~a` but found ~a" p
                 (if (peek) (format "`~a`" (cdr (peek))) "end of input")))
     (next!))
+  (define (binary op hs he l r)
+    (node (cmp op (list (node-term l) (node-term r))) (node-start l) (node-end r) hs he (list l r)))
   ;; expr := add [cmpop add];  add := mul {(+|-) mul};  mul := primary {(*|/) primary}
   (define (expr)
     (define l (add-expr))
     (cond [(and (peek) (eq? (car (peek)) 'op))
+           (define hs (peek-start))
            (define op (cdr (next!)))
-           (cmp op (list l (add-expr)))]
+           (define he last-end)
+           (binary op hs he l (add-expr))]
           [else l]))
   (define (add-expr)
     (let loop ([l (mul-expr)])
       (cond [(or (punct? (peek) '+) (punct? (peek) '-))
+             (define hs (peek-start))
              (define op (cdr (next!)))
-             (loop (cmp op (list l (mul-expr))))]
+             (define he last-end)
+             (loop (binary op hs he l (mul-expr)))]
             [else l])))
   (define (mul-expr)
     (let loop ([l (primary)])
       (cond [(or (punct? (peek) '*) (punct? (peek) '/))
+             (define hs (peek-start))
              (define op (cdr (next!)))
-             (loop (cmp op (list l (primary))))]
+             (define he last-end)
+             (loop (binary op hs he l (primary)))]
             [else l])))
+  (define (leaf v st) (node v st last-end st last-end '()))
   (define (primary)
     (define t (peek))
     (unless t (pdl-fail "syntax error: unexpected end of input"))
+    (define st (peek-start))
     (next!)
+    (define he last-end)
     (case (car t)
-      [(var) (var (cdr t))]
+      [(var) (leaf (var (cdr t)) st)]
       [(num)
        ;; literal fraction 70/100 (number "/" number) folds to an exact rational
-       (cond [(and (punct? (peek) '/) (pair? (cdr toks)) (eq? (car (cadr toks)) 'num))
+       (cond [(and (punct? (peek) '/) (eq? (second-kind) 'num))
               (next!)
               (define d (next!))
               (when (zero? (cdr d)) (pdl-fail "syntax error: zero denominator in fraction"))
-              (/ (cdr t) (cdr d))]
-             [else (cdr t)])]
+              (leaf (/ (cdr t) (cdr d)) st)]
+             [else (leaf (cdr t) st)])]
       [(atom)
        (cond [(punct? (peek) '|(|)
               (next!)
@@ -96,17 +126,17 @@
                   (cond [(punct? (peek) '|,|) (next!) (loop (cons (expr) acc))]
                         [else (reverse acc)])))
               (expect! '|)|)
-              (cmp (cdr t) args)]
-             [else (cdr t)])]
+              (node (cmp (cdr t) (map node-term args)) st last-end st he args)]
+             [else (leaf (cdr t) st)])]
       [(punct)
        (cond [(and (eq? (cdr t) '-) (peek) (eq? (car (peek)) 'num))
               (define n (cdr (next!)))
-              (cond [(and (punct? (peek) '/) (pair? (cdr toks)) (eq? (car (cadr toks)) 'num))
+              (cond [(and (punct? (peek) '/) (eq? (second-kind) 'num))
                      (next!)
                      (define d (next!))
                      (when (zero? (cdr d)) (pdl-fail "syntax error: zero denominator in fraction"))
-                     (- (/ n (cdr d)))]
-                    [else (- n)])]
+                     (leaf (- (/ n (cdr d))) st)]
+                    [else (leaf (- n) st)])]
              [(eq? (cdr t) '|(|)
               (define e (expr))
               (expect! '|)|)
