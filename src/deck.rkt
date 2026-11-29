@@ -1,11 +1,11 @@
 #lang racket/base
 ;; Immutable decks. Every edit returns a new value, so editing a copy can never
 ;; touch the original, and a failed edit leaves its input untouched.
-(require racket/list "errors.rkt" "catalog.rkt")
+(require racket/list racket/string "errors.rkt" "catalog.rkt")
 (provide (struct-out deck)
          deck-size deck-count deck-name-count deck-basic-count deck-entries deck-name-entries
          empty-draft deck-add deck-remove deck-finalize deck-copy
-         build-deck deck-limit)
+         build-deck deck-limit resolve-edit-card)
 
 (define deck-limit 60)
 
@@ -45,7 +45,6 @@
 
 (define (deck-add d n id)
   (define what (format "row `add ~a ~a`" n id))
-  (check-editable d what)
   (check-quantity n what)
   (define c (lookup-card id))
   (unless c
@@ -61,7 +60,26 @@
   (when (> (+ total n) deck-limit)
     (pdl-fail "~a rejected in deck ~a: deck would have ~a cards (previous ~a, adding ~a); limit is ~a"
               what (deck-name d) (+ total n) total n deck-limit))
+  (check-editable d what)
   (deck (deck-name d) 'draft (hash-set (deck-rows d) id (+ prev-printing n))))
+
+;; A bare card name with several printings is ambiguous in an edit: report the
+;; candidate printing ids. `printing(Id)` (parsed upstream) names one explicitly.
+(define (resolve-edit-card ref)
+  (define (printing-list name-id)
+    (for/list ([pid (in-list (name-printings name-id))])
+      (define pc (card-or-fail pid))
+      (format "~a (~a)" pid (or (card-printing pc) "no set/number pinned"))))
+  (define id (if (and (pair? ref) (eq? (car ref) 'printing)) (cadr ref) ref))
+  (define explicit? (pair? ref))
+  (define c (lookup-card id))
+  (unless c
+    (pdl-fail "~a is not in the ~a catalog slice (unknown to our catalog)" id catalog-date))
+  (define ps (name-printings (card-name-id c)))
+  (when (and (not explicit?) (eq? id (card-name-id c)) (> (length ps) 1))
+    (pdl-fail "ambiguous card name ~a: ~a printings exist: ~a; choose one with printing(<id>)"
+              id (length ps) (string-join (printing-list id) ", ")))
+  id)
 
 (define (deck-remove d n id)
   (define what (format "row `remove ~a ~a`" n id))

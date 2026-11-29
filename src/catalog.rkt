@@ -2,57 +2,66 @@
 ;; Dated catalog slice: only the cards in the Riley Louisville list.
 ;; Hand-transcribed from MASTER_PROPOSAL.md section 3. Printings are pinned only
 ;; where the proposal's source links name one; the rest are #f (unpinned).
-;; No card effect is executable in milestone 1, so every effect is 'unmodeled.
+;; HP / attack / evolution data below was transcribed WITHOUT checking printed
+;; cards (no network source was used); results in this project depend only on
+;; Budew and Dreepy being Poffin-eligible (HP <= 70), Rule Box status, the
+;; evolution line, and Dragapult ex attack costs. Every card's effect is
+;; 'unmodeled unless an engine action implements it (see engine.rkt).
 (require racket/list)
 (provide (struct-out card) (struct-out cat)
          catalog-date catalog-source
-         base-catalog current-catalog extend-catalog test-only-printing
+         base-catalog current-catalog extend-catalog
+         test-only-printing test-only-conditional-energy
          catalog-cards primary-cards lookup-card card-or-fail lookup-name name-printings
          basic-pokemon? basic-energy? copy-limit
          riley-rows)
 
 ;; id identifies a PRINTING. name-id is the canonical card-name key shared by
 ;; every printing of the same name; the primary printing's id equals its name-id.
-(struct card (id name-id name category stage subcategory printing provenance effect)
+;; evolves-from: name-id of the previous stage or #f.  attacks: list of
+;; (attack-id cost-list) with cost items 'colorless | an energy type.
+;; energy-type: type a Basic Energy provides.  energy-effect: #f | 'conditional.
+;; tags: effect categories used only for honest "excluded effects" reporting.
+(struct card (id name-id name category stage subcategory printing provenance effect
+                 hp rulebox evolves-from attacks energy-type energy-effect tags)
   #:transparent)
-;; category: 'pokemon | 'trainer | 'energy
-;; stage: 'basic | 'stage1 | 'stage2 | #f
-;; subcategory: trainer kind ('item 'supporter 'stadium) or 'basic-energy | #f
 
 (define catalog-date "2026-11-28")
 (define catalog-source "MASTER_PROPOSAL.md section 3 (Riley McKay, Louisville, October 2026)")
 
-(define (mk id name cat stage sub [printing #f])
-  (card id id name cat stage sub printing catalog-source 'unmodeled))
+(define (mk id name cat stage sub [printing #f]
+            #:hp [hp #f] #:rulebox [rb #f] #:from [from #f] #:attacks [atk '()]
+            #:etype [et #f] #:tags [tags '()])
+  (card id id name cat stage sub printing catalog-source 'unmodeled
+        hp rb from atk et #f tags))
 
 (define base-cards
-  (sort
-   (list
-    (mk 'dreepy "Dreepy" 'pokemon 'basic #f)
-    (mk 'drakloak "Drakloak" 'pokemon 'stage1 #f)
-    (mk 'dragapult_ex "Dragapult ex" 'pokemon 'stage2 #f)
-    (mk 'munkidori "Munkidori" 'pokemon 'basic #f)
-    (mk 'budew "Budew" 'pokemon 'basic #f "ASC 16")
-    (mk 'dunsparce "Dunsparce" 'pokemon 'basic #f)
-    (mk 'dudunsparce "Dudunsparce" 'pokemon 'stage1 #f)
-    (mk 'meowth_ex "Meowth ex" 'pokemon 'basic #f "POR 62")
-    (mk 'fezandipiti_ex "Fezandipiti ex" 'pokemon 'basic #f)
-    (mk 'lillies_determination "Lillie's Determination" 'trainer #f 'supporter "MEG 119")
-    (mk 'bosss_orders "Boss's Orders" 'trainer #f 'supporter)
-    (mk 'crispin "Crispin" 'trainer #f 'supporter)
-    (mk 'rosas_encouragement "Rosa's Encouragement" 'trainer #f 'supporter)
-    (mk 'judge "Judge" 'trainer #f 'supporter)
-    (mk 'buddy_buddy_poffin "Buddy-Buddy Poffin" 'trainer #f 'item "TEF 144")
-    (mk 'poke_pad "Poké Pad" 'trainer #f 'item "POR 81")
-    (mk 'crushing_hammer "Crushing Hammer" 'trainer #f 'item)
-    (mk 'ultra_ball "Ultra Ball" 'trainer #f 'item "MEG 131")
-    (mk 'night_stretcher "Night Stretcher" 'trainer #f 'item)
-    (mk 'unfair_stamp "Unfair Stamp" 'trainer #f 'item)
-    (mk 'risky_ruins "Risky Ruins" 'trainer #f 'stadium)
-    (mk 'fire_energy "Basic Fire Energy" 'energy #f 'basic-energy)
-    (mk 'psychic_energy "Basic Psychic Energy" 'energy #f 'basic-energy)
-    (mk 'darkness_energy "Basic Darkness Energy" 'energy #f 'basic-energy))
-   symbol<? #:key card-id))
+  (list
+   (mk 'dreepy "Dreepy" 'pokemon 'basic #f #:hp 70)
+   (mk 'drakloak "Drakloak" 'pokemon 'stage1 #f #:hp 90 #:from 'dreepy #:tags '(ability-recon-directive))
+   (mk 'dragapult_ex "Dragapult ex" 'pokemon 'stage2 #f #:hp 320 #:rulebox #t #:from 'drakloak
+       #:attacks '((jet_headbutt (colorless)) (phantom_dive (fire psychic))))
+   (mk 'munkidori "Munkidori" 'pokemon 'basic #f #:hp 110)
+   (mk 'budew "Budew" 'pokemon 'basic #f "ASC 16" #:hp 30)
+   (mk 'dunsparce "Dunsparce" 'pokemon 'basic #f #:hp 70)
+   (mk 'dudunsparce "Dudunsparce" 'pokemon 'stage1 #f #:hp 140 #:from 'dunsparce #:tags '(ability-draw))
+   (mk 'meowth_ex "Meowth ex" 'pokemon 'basic #f "POR 62" #:hp 170 #:rulebox #t #:tags '(bench-trigger-search))
+   (mk 'fezandipiti_ex "Fezandipiti ex" 'pokemon 'basic #f #:hp 210 #:rulebox #t)
+   (mk 'lillies_determination "Lillie's Determination" 'trainer #f 'supporter "MEG 119" #:tags '(draw))
+   (mk 'bosss_orders "Boss's Orders" 'trainer #f 'supporter)
+   (mk 'crispin "Crispin" 'trainer #f 'supporter #:tags '(search-energy))
+   (mk 'rosas_encouragement "Rosa's Encouragement" 'trainer #f 'supporter)
+   (mk 'judge "Judge" 'trainer #f 'supporter #:tags '(hand-shuffle-draw))
+   (mk 'buddy_buddy_poffin "Buddy-Buddy Poffin" 'trainer #f 'item "TEF 144" #:tags '(search))
+   (mk 'poke_pad "Poké Pad" 'trainer #f 'item "POR 81" #:tags '(search))
+   (mk 'crushing_hammer "Crushing Hammer" 'trainer #f 'item)
+   (mk 'ultra_ball "Ultra Ball" 'trainer #f 'item "MEG 131" #:tags '(search))
+   (mk 'night_stretcher "Night Stretcher" 'trainer #f 'item #:tags '(recover))
+   (mk 'unfair_stamp "Unfair Stamp" 'trainer #f 'item #:tags '(hand-shuffle-draw))
+   (mk 'risky_ruins "Risky Ruins" 'trainer #f 'stadium)
+   (mk 'fire_energy "Basic Fire Energy" 'energy #f 'basic-energy #:etype 'fire)
+   (mk 'psychic_energy "Basic Psychic Energy" 'energy #f 'basic-energy #:etype 'psychic)
+   (mk 'darkness_energy "Basic Darkness Energy" 'energy #f 'basic-energy #:etype 'darkness)))
 
 ;; A catalog is a value; the session reads the current-catalog parameter.
 (struct cat (cards by-id))
@@ -66,8 +75,15 @@
 ;; A clearly labeled fake printing for tests. It never appears in base-catalog.
 (define (test-only-printing name-id new-id)
   (define c (hash-ref (cat-by-id base-catalog) name-id))
-  (struct-copy card c [id new-id] [printing "TEST-ONLY"]
+  (struct-copy card c [id new-id] [printing "TEST 1"]
                [provenance "TEST-ONLY printing, not a real card"]))
+
+;; A clearly labeled fake Special Energy whose effect is conditional, used to
+;; exercise the "unsupported conditional Energy effect" coverage error.
+(define (test-only-conditional-energy)
+  (card 'test_conditional_energy 'test_conditional_energy "TEST-ONLY Conditional Energy"
+        'energy #f 'special-energy "TEST-ONLY"
+        "TEST-ONLY card, not a real card" 'unmodeled #f #f #f '() #f 'conditional '()))
 
 (define (catalog-cards) (cat-cards (current-catalog)))
 ;; One card per name (its primary printing), sorted by name-id.

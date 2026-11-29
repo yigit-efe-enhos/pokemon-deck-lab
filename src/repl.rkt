@@ -1,26 +1,43 @@
 #lang racket/base
-;; Thin Prolog-style session: finite enumeration over the catalog and decks,
-;; ground probability events, and deck/partial-deck directives. No rules,
-;; negation or backtracking search beyond enumerating finite domains.
-(require racket/list racket/string racket/port
-         "errors.rkt" "catalog.rkt" "deck.rkt" "partial.rkt" "prob.rkt" "parse.rkt")
-(provide (struct-out pval) make-session run-repl run-query-string)
+;; Prolog-style session: finite enumeration over the catalog and decks, ground
+;; probability events, named metrics/policies, deck edit directives, partial
+;; decks, and (via engine.rkt) opening-turn queries under player-authored pilots.
+(require racket/list racket/string racket/port racket/runtime-path
+         "errors.rkt" "catalog.rkt" "deck.rkt" "partial.rkt" "prob.rkt"
+         "parse.rkt" "expr.rkt" "importer.rkt" "report.rkt" "engine-goals.rkt")
+(provide (struct-out pval) make-session run-repl run-script run-query-string session-env)
 
-;; A probability result, so the REPL can show exact fraction + rounded percent.
-(struct pval (q) #:transparent)
+(define-runtime-path project-root "..")
 
 ;; env: mutable hasheq name -> deck | partial. Values themselves are immutable;
 ;; edits rebind a name to a new value.
-(struct session (env))
+(struct session (env metrics policies eng))
 
-(define (make-session)
+(define (make-session #:load-lib? [load-lib? #t])
   (define env (make-hasheq))
   (hash-set! env 'riley (build-deck 'riley riley-rows))
-  (session env))
+  (define s (session env (make-hasheq) (make-hasheq) (make-engine-state)))
+  (when load-lib?
+    (define lib (build-path project-root "lib" "pilots.pdl"))
+    (when (file-exists? lib)
+      (parameterize ([current-output-port (open-output-nowhere)])
+        (run-script lib #:session s #:quiet? #f))))
+  s)
 
 ;; ---- substitutions ------------------------------------------------------
 (define (walk t s)
   (if (var? t) (hash-ref s (var-name t) t) t))
+
+;; replace every bound variable inside a term by its value
+(define (resolve t s)
+  (cond [(var? t) (let ([v (hash-ref s (var-name t) t)]) (if (var? v) v v))]
+        [(cmp? t) (cmp (cmp-f t) (map (lambda (a) (resolve a s)) (cmp-args t)))]
+        [else t]))
+
+(define (first-var t)
+  (cond [(var? t) t]
+        [(cmp? t) (ormap first-var (cmp-args t))]
+        [else #f]))
 
 (define (unify t v s)
   (define w (walk t s))
@@ -32,16 +49,23 @@
   (define w (walk t s))
   (cond [(var? w) (pdl-fail "~a must be bound (events and directives need ground arguments), found variable ~a" what (var-name w))]
         [(symbol? w) w]
-        [else (pdl-fail "~a must be an atom, got ~a" what w)]))
+        [else (pdl-fail "~a must be an atom, got ~a" what (term->string w))]))
 
 (define (ground-int t s what)
   (define w (walk t s))
-  (unless (exact-integer? w) (pdl-fail "~a must be an integer, got ~a" what (if (var? w) (var-name w) w)))
+  (unless (exact-integer? w) (pdl-fail "~a must be an integer, got ~a" what (if (var? w) (var-name w) (term->string w))))
   w)
 
 (define (lookup sess name)
   (hash-ref (session-env sess) name
             (lambda () (pdl-fail "no deck named ~a in this session" name))))
+
+(define (final-deck sess name what)
+  (define d (lookup sess name))
+  (unless (deck? d) (pdl-fail "~a is a partial deck; ~a needs a full final deck" name what))
+  (unless (eq? (deck-status d) 'final)
+    (pdl-fail "~a is a draft; finalize it before ~a" name what))
+  d)
 
 (define (fresh-name! sess name)
   (when (hash-has-key? (session-env sess) name)
@@ -53,6 +77,14 @@
         (if pr
             (pdl-fail "~a is a printing of ~a; name-based queries use the card name ~a" id (card-name-id pr) (card-name-id pr))
             (pdl-fail "~a is not in the ~a catalog slice (unknown to our catalog)" id catalog-date)))))
+
+(define (edit-card-ref t s)
+  (define w (walk t s))
+  (cond [(and (cmp? w) (eq? (cmp-f w) 'printing) (= 1 (length (cmp-args w))))
+         (list 'printing (ground-atom (car (cmp-args w)) s "printing id"))]
+        [else (ground-atom w s "card")]))
+
+(define (ctx-for sess d) (ctx d (session-metrics sess)))
 
 ;; ---- goals --------------------------------------------------------------
 ;; solve : session goal subst -> list of subst
@@ -80,6 +112,27 @@
                 (for/list ([e (in-list (deck-name-entries d))])
                   (define s1 (unify (arg 1) (car e) s))
                   (and s1 (if (= n 3) (unify (arg 2) (cdr e) s1) s1))))]
+       [((count 3))
+        (define d (final-deck sess (ground-atom (arg 0) s "deck") "counting"))
+        (define flt (resolve (arg 1) s))
+        (define u (unify (arg 2) (deck-count-matching d flt) s))
+        (if u (list u) '())]
+       [((legal 1))
+        (define d (lookup sess (ground-atom (arg 0) s "deck")))
+        (if (and (deck? d) (eq? (deck-status d) 'final)) (list s) '())]
+       [((draft 1))
+        (define name (ground-atom (arg 0) s "draft name"))
+        (fresh-name! sess name)
+        (hash-set! (session-env sess) name (empty-draft name))
+        (list s)]
+       [((import 2))
+        (define name (ground-atom (arg 0) s "import name"))
+        (fresh-name! sess name)
+        (define path (ground-atom (arg 1) s "import path"))
+        (define p1 (symbol->string path))
+        (define full (if (file-exists? p1) p1 (path->string (build-path project-root p1))))
+        (hash-set! (session-env sess) name (import-deck-file name full))
+        (list s)]
        [((copy 2))
         (define src (lookup sess (ground-atom (arg 0) s "copy source")))
         (define dst (ground-atom (arg 1) s "copy name"))
@@ -92,9 +145,9 @@
         (define d (lookup sess name))
         (unless (deck? d) (pdl-fail "~a is a partial deck; add/remove edit full decks" name))
         (define k (ground-int (arg 1) s "quantity"))
-        (define id (ground-atom (arg 2) s "card"))
+        (define ref (resolve-edit-card (edit-card-ref (arg 2) s)))
         (hash-set! (session-env sess) name
-                   ((if (eq? f 'add) deck-add deck-remove) d k id))
+                   ((if (eq? f 'add) deck-add deck-remove) d k ref))
         (list s)]
        [((finalize 1))
         (define name (ground-atom (arg 0) s "deck"))
@@ -103,11 +156,82 @@
         (hash-set! (session-env sess) name (deck-finalize d))
         (list s)]
        [((prob 4)) (solve-prob sess args s)]
-       [((> 2) (>= 2) (< 2) (=< 2)) (solve-compare f args s)]
+       [((eval 3))
+        (define d (final-deck sess (ground-atom (arg 0) s "deck") "evaluating"))
+        (define t (resolve (arg 1) s))
+        (check-expr t (session-metrics sess))
+        (define u (unify (arg 2) (eval-expr t (ctx-for sess d)) s))
+        (if u (list u) '())]
+       [((metric 2)) (define-metric! sess (resolve (arg 0) s) (arg 1)) (list s)]
+       [((value 3))
+        (define d (final-deck sess (ground-atom (arg 0) s "deck") "evaluating a metric"))
+        (define u (unify (arg 2) (eval-expr (cmp 'value (list (resolve (arg 1) s))) (ctx-for sess d)) s))
+        (if u (list u) '())]
+       [((check 2) (passes 2))
+        (define d (final-deck sess (ground-atom (arg 0) s "deck") "checking a policy"))
+        (define pol (policy-of sess (ground-atom (arg 1) s "policy")))
+        (define rows (eval-policy pol (ctx-for sess d)))
+        (when (eq? f 'check) (print-policy-report pol (deck-name d) rows))
+        (if (andmap (lambda (r) (clause-result-pass? r)) rows) (list s) '())]
+       [((compare 3))
+        (define d1 (final-deck sess (ground-atom (arg 0) s "deck") "comparing"))
+        (define d2 (final-deck sess (ground-atom (arg 1) s "deck") "comparing"))
+        (define what (walk (arg 2) s))
+        (cond
+          [(and (symbol? what) (hash-has-key? (session-policies sess) what))
+           (define pol (policy-of sess what))
+           (print-policy-comparison pol
+                                    (deck-name d1) (eval-policy pol (ctx-for sess d1))
+                                    (deck-name d2) (eval-policy pol (ctx-for sess d2)))]
+          [else
+           (define m (resolve what s))
+           (define v1 (eval-expr (cmp 'value (list m)) (ctx-for sess d1)))
+           (define v2 (eval-expr (cmp 'value (list m)) (ctx-for sess d2)))
+           (print-metric-comparison (term->string m) (deck-name d1) v1 (deck-name d2) v2)])
+        (list s)]
        [else
-        (if (eq? f 'partial)
-            (solve-partial sess args s)
-            (pdl-fail "unknown predicate ~a/~a" f n))])]))
+        (cond
+          [(eq? f 'partial) (solve-partial sess args s)]
+          [(eq? f 'policy) (define-policy! sess args s) (list s)]
+          [(memq f '(> >= < =< =:=)) (if (= n 2) (solve-compare f args s) (pdl-fail "unknown predicate ~a/~a" f n))]
+          [(engine-goal? f n) (solve-engine-goal (session-eng sess) f (map (lambda (a) (resolve a s)) args) s
+                                                  (lambda (name) (final-deck sess name "an opening-turn query"))
+                                                  (lambda (v) (unify (list-ref args (sub1 n)) v s)))]
+          [else (pdl-fail "unknown predicate ~a/~a" f n)])])]))
+
+;; ---- definitions --------------------------------------------------------
+(define (define-metric! sess head body)
+  (define-values (name params)
+    (cond [(symbol? head) (values head '())]
+          [(and (cmp? head) (andmap var? (cmp-args head)))
+           (values (cmp-f head) (map var-name (cmp-args head)))]
+          [else (pdl-fail "metric head must be a name or name(Var, ...), got `~a`" (term->string head))]))
+  (when (hash-has-key? (session-metrics sess) name)
+    (pdl-fail "metric ~a is already defined" name))
+  (define kind (check-expr body (session-metrics sess) params))
+  (unless (eq? kind 'num)
+    (pdl-fail "metric ~a must be a number or Probability, but `~a` is not" name (term->string body)))
+  (hash-set! (session-metrics sess) name (list params body)))
+
+(define (define-policy! sess args s)
+  (when (null? args) (pdl-fail "policy needs a name and clauses"))
+  (define name (ground-atom (car args) s "policy name"))
+  (when (hash-has-key? (session-policies sess) name)
+    (pdl-fail "policy ~a is already defined" name))
+  (define clauses
+    (for/list ([c (in-list (cdr args))])
+      (unless (and (cmp? c) (eq? (cmp-f c) 'clause) (= 2 (length (cmp-args c))) (symbol? (car (cmp-args c))))
+        (pdl-fail "policy ~a: each clause must look like clause(label, condition), got `~a`" name (term->string c)))
+      (define cond-t (cadr (cmp-args c)))
+      (define kind (check-expr cond-t (session-metrics sess)))
+      (unless (eq? kind 'bool)
+        (pdl-fail "policy ~a, clause ~a: condition `~a` must be a Bool" name (car (cmp-args c)) (term->string cond-t)))
+      (list (car (cmp-args c)) cond-t)))
+  (hash-set! (session-policies sess) name (policy name clauses)))
+
+(define (policy-of sess name)
+  (hash-ref (session-policies sess) name
+            (lambda () (pdl-fail "unknown policy ~a; define it with policy(~a, clause(label, condition), ...)" name name))))
 
 (define (term->constraint t s)
   (define w (walk t s))
@@ -135,16 +259,17 @@
 
 ;; ---- comparison: exact rationals, both sides must already be bound --------
 (define (compare-value t s)
-  (define w (walk t s))
-  (cond [(var? w) (pdl-fail "comparison needs both sides bound, but ~a is unbound (put the goal that binds it earlier in the query)" (var-name w))]
+  (define w (resolve t s))
+  (cond [(first-var w) => (lambda (v) (pdl-fail "comparison needs both sides bound, but ~a is unbound (put the goal that binds it earlier in the query)" (var-name v)))]
         [(pval? w) (pval-q w)]
         [(and (number? w) (exact? w)) w]
-        [else (pdl-fail "cannot compare ~a: expected a number or probability" w)]))
+        [(cmp? w) (let ([v (eval-expr w (ctx #f (make-hasheq)))]) (unwrap-num v))]
+        [else (pdl-fail "cannot compare ~a: expected a number or probability" (term->string w))]))
 
 (define (solve-compare op args s)
   (define l (compare-value (car args) s))
   (define r (compare-value (cadr args) s))
-  (define ok? (case op [(>) (> l r)] [(>=) (>= l r)] [(<) (< l r)] [(=<) (<= l r)]))
+  (define ok? (case op [(>) (> l r)] [(>=) (>= l r)] [(<) (< l r)] [(=<) (<= l r)] [(=:=) (= l r)]))
   (if ok? (list s) '()))
 
 ;; ---- probability --------------------------------------------------------
@@ -164,41 +289,56 @@
 
 (define (solve-prob sess args s)
   (define name (ground-atom (car args) s "deck"))
-  (define kind (ground-atom (cadr args) s "query kind"))
-  (unless (memq kind '(raw_seven kept_seven))
-    (pdl-fail "unknown observation ~a; supported: raw_seven, kept_seven" kind))
-  (define ev (walk (caddr args) s))
-  (unless (and (cmp? ev) (eq? (cmp-f ev) 'in_hand) (= 1 (length (cmp-args ev))))
-    (pdl-fail "unsupported event; milestone 1 supports in_hand(Card) only"))
-  (define target (ground-atom (car (cmp-args ev)) s "in_hand card"))
-  (define tc (need-card target))
+  (define kind (resolve (cadr args) s))
+  (define ev (resolve (caddr args) s))
   (define subject (lookup sess name))
+  (cond
+    [(deck? subject)
+     (unless (eq? (deck-status subject) 'final)
+       (pdl-fail "~a is a draft; finalize it before asking probabilities" name))
+     (let ([v (first-var ev)])
+       (when v
+         (pdl-fail "~a must be bound (events and directives need ground arguments), found variable ~a"
+                   (if (and (cmp? ev) (eq? (cmp-f ev) 'in_hand)) "in_hand card" "event argument")
+                   (var-name v))))
+     (define q (event-prob subject kind ev))
+     (define s1 (unify (cadddr args) (pval q) s))
+     (if s1 (list s1) '())]
+    [else (solve-prob-partial subject name kind ev (cadddr args) s)]))
+
+;; Partial decks: answered only when the constraints determine the result, and
+;; only for single-card in_hand events at raw_seven / kept_seven.
+(define (solve-prob-partial subject name kind ev p-term s)
+  (unless (memq kind '(raw_seven kept_seven))
+    (pdl-fail "partial deck ~a: unknown observation ~a; supported: raw_seven, kept_seven" name (term->string kind)))
+  (unless (and (cmp? ev) (eq? (cmp-f ev) 'in_hand) (= 1 (length (cmp-args ev))))
+    (pdl-fail "partial deck ~a: only in_hand(Card) events are supported" name))
+  (define target-t (car (cmp-args ev)))
+  (when (var? target-t)
+    (pdl-fail "in_hand card must be bound (events and directives need ground arguments), found variable ~a" (var-name target-t)))
+  (define target (ground-atom target-t s "in_hand card"))
+  (define tc (need-card target))
   (define-values (n a b)
-    (cond
-      [(deck? subject)
-       (unless (eq? (deck-status subject) 'final)
-         (pdl-fail "~a is a draft; finalize it before asking probabilities" name))
-       (values (deck-size subject) (deck-name-count subject target) (deck-basic-count subject))]
-      [else
-       (let loop ([p subject])
-         (cond
-           [(not (partial-size p)) (loop (partial-add-constraint p (ask-for (format "final deck size of ~a" name))))]
-           [(not (hash-has-key? (partial-counts p) target))
-            (loop (partial-add-constraint p (ask-for (format "copies of ~a in ~a" target name))))]
-           [(and (eq? kind 'kept_seven) (not (partial-basics p)))
-            (loop (partial-add-constraint p (ask-for (format "total Basic count in ~a" name))))]
-           [else (values (partial-size p) (hash-ref (partial-counts p) target) (partial-basics p))]))]))
+    (let loop ([p subject])
+      (cond
+        [(not (partial-size p)) (loop (partial-add-constraint p (ask-for (format "final deck size of ~a" name))))]
+        [(not (hash-has-key? (partial-counts p) target))
+         (loop (partial-add-constraint p (ask-for (format "copies of ~a in ~a" target name))))]
+        [(and (eq? kind 'kept_seven) (not (partial-basics p)))
+         (loop (partial-add-constraint p (ask-for (format "total Basic count in ~a" name))))]
+        [else (values (partial-size p) (hash-ref (partial-counts p) target) (partial-basics p))])))
   (define q
     (if (eq? kind 'raw_seven)
         (raw-seven-prob n a)
         (kept-seven-prob n a b (basic-pokemon? tc))))
-  (define s1 (unify (cadddr args) (pval q) s))
+  (define s1 (unify p-term (pval q) s))
   (if s1 (list s1) '()))
 
 ;; ---- output -------------------------------------------------------------
 (define (show-value v)
   (cond [(symbol? v) (symbol->string v)]
         [(pval? v) (format "~a  (~a)" (pval-q v) (format-percent (pval-q v)))]
+        [(boolean? v) (if v "true" "false")]
         [else (format "~a" v)]))
 
 (define (query-vars goals)
@@ -212,10 +352,12 @@
 
 (define (run-query-string sess line)
   (define goals (parse-query line))
-  (define vars (query-vars goals))
+  (define all-vars (query-vars goals))
   (define sols
     (for/fold ([ss (list (hash))]) ([g (in-list goals)])
       (append-map (lambda (s) (solve sess g s)) ss)))
+  ;; show only variables that some goal actually bound (e.g. not a quantifier's X)
+  (define vars (filter (lambda (v) (and (pair? sols) (hash-has-key? (car sols) v))) all-vars))
   (cond
     [(null? sols) (displayln "false.")]
     [(null? vars) (displayln "true.")]
@@ -228,20 +370,73 @@
                             ", ")
                (if last? "." " ;")))]))
 
-;; ---- loop ---------------------------------------------------------------
+;; ---- statement loops -----------------------------------------------------
+;; Read one statement (possibly several lines). Returns (values text first-line) or eof.
+(define (read-statement in tty?)
+  (let loop ([acc '()] [first-ln #f])
+    (define line (read-line in))
+    (cond
+      [(eof-object? line) (if (null? acc) (values eof #f) (values (string-join (reverse acc) "\n") first-ln))]
+      [(and (null? acc) (regexp-match? #px"^\\s*(%.*)?$" line)) (loop acc first-ln)]
+      [else
+       (define acc2 (cons line acc))
+       (define text (string-join (reverse acc2) "\n"))
+       (if (complete-statement? text)
+           (values text (or first-ln #t))
+           (begin (when tty? (display "|    ") (flush-output))
+                  (loop acc2 (or first-ln #t))))])))
+
+(define (run-statement sess text echo? where)
+  (when echo?
+    (define lines (string-split text "\n" #:trim? #f))
+    (printf "?- ~a\n" (car lines))
+    (for ([l (in-list (cdr lines))]) (printf "   ~a\n" l)))
+  (with-handlers ([exn:pdl? (lambda (e) (printf "error: ~a~a\n" where (exn-message e)))]
+                  [exn:fail? (lambda (e) (printf "internal error: ~a~a\n" where (exn-message e)))])
+    (run-query-string sess text)))
+
 (define (run-repl #:session [sess (make-session)])
   (define in (current-input-port))
   (define tty? (terminal-port? in))
   (let loop ()
     (when tty? (display "?- ") (flush-output))
+    (define-values (text _ln) (read-statement in tty?))
+    (cond
+      [(eof-object? text) (newline)]
+      [(regexp-match? #px"^\\s*halt\\s*\\.\\s*$" text) (void)]
+      [else (run-statement sess text (not tty?) "")
+            (loop)])))
+
+;; Run a script file as an ordinary player program; errors carry file:line.
+(define (run-script path #:session [sess (make-session)] #:quiet? [quiet? #f])
+  (define in (open-input-file path))
+  (define line-no 0)
+  (let loop ()
+    (define-values (text ln) (read-statement-counting in (lambda () line-no) (lambda (n) (set! line-no n))))
+    (unless (eof-object? text)
+      (define start (cdr ln))
+      (cond
+        [(regexp-match? #px"^\\s*halt\\s*\\.\\s*$" text) (void)]
+        [else
+         (run-statement sess text (not quiet?) (format "~a:~a: " (let-values ([(b n d) (split-path path)]) n) start))
+         (loop)])))
+  (close-input-port in))
+
+;; like read-statement, but tracks line numbers; returns (values text (cons _ start-line))
+(define (read-statement-counting in get-line set-line!)
+  (let loop ([acc '()] [start #f])
     (define line (read-line in))
     (cond
-      [(eof-object? line) (unless tty? (void)) (newline)]
-      [(regexp-match? #px"^\\s*(%.*)?$" line) (loop)]
-      [(regexp-match? #px"^\\s*halt\\s*\\.\\s*$" line) (void)]
+      [(eof-object? line) (if (null? acc) (values eof #f)
+                              (values (string-join (reverse acc) "\n") (cons 0 start)))]
       [else
-       (unless tty? (printf "?- ~a\n" line))
-       (with-handlers ([exn:pdl? (lambda (e) (printf "error: ~a\n" (exn-message e)))]
-                       [exn:fail? (lambda (e) (printf "internal error: ~a\n" (exn-message e)))])
-         (run-query-string sess line))
-       (loop)])))
+       (set-line! (add1 (get-line)))
+       (cond
+         [(and (null? acc) (regexp-match? #px"^\\s*(%.*)?$" line)) (loop acc start)]
+         [else
+          (define acc2 (cons line acc))
+          (define text (string-join (reverse acc2) "\n"))
+          (define st (or start (get-line)))
+          (if (complete-statement? text)
+              (values text (cons 0 st))
+              (loop acc2 st))])])))

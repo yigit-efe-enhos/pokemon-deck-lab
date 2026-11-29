@@ -45,8 +45,11 @@
   (check-equal? (deck-count c1 'crushing_hammer) 3)
   (check-equal? (deck-count riley 'bosss_orders) 3)
   (check-equal? (deck-count riley 'crushing_hammer) 4)
-  ;; reverse swap on the original is rejected
-  (check-pdl-error #rx"final" (deck-add riley 1 'crushing_hammer)))
+  ;; the reverse swap on (a fork of) the original rejects the fifth Hammer
+  (check-pdl-error #rx"5 copies \\(previous 4, adding 1\\)"
+    (deck-add (deck-remove (deck-copy riley 'rev) 1 'bosss_orders) 1 'crushing_hammer))
+  ;; editing a final deck directly is refused outright
+  (check-pdl-error #rx"is final" (deck-remove riley 1 'judge)))
 
 (test-case "unknown card, over-removal and basic energy exemption"
   (check-pdl-error #rx"unknown to our catalog" (deck-add (empty-draft 'd) 1 'charizard))

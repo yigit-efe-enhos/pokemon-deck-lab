@@ -1,0 +1,310 @@
+#lang racket/base
+;; Expressions over a finalized deck: card filters, counts, exact hand
+;; probabilities for Boolean events over filters, attack/Energy primitives,
+;; finite quantifiers, named metrics. Everything is exact rational arithmetic.
+(require racket/list racket/string
+         "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "prob.rkt")
+(provide (struct-out pval) (struct-out ctx)
+         filter->pred deck-count-matching eval-expr check-expr
+         event-prob subst-term draw-count-of-observation unwrap-num)
+
+;; A probability result, so the REPL can show exact fraction + rounded percent.
+(struct pval (q) #:transparent)
+;; deck: the FinalDeck being evaluated; metrics: hasheq name -> (list params body)
+(struct ctx (deck metrics))
+
+(define (unwrap-num v) (if (pval? v) (pval-q v) v))
+
+;; ---- term substitution (for metric parameters and quantifier variables) ---
+(define (subst-term t env) ; env: hash var-name(string) -> term
+  (cond [(var? t) (hash-ref env (var-name t) t)]
+        [(cmp? t) (cmp (cmp-f t) (map (lambda (a) (subst-term a env)) (cmp-args t)))]
+        [else t]))
+
+;; ---- card filters ------------------------------------------------------
+(define category-filters '(pokemon trainer energy))
+(define stage-filters '(basic stage1 stage2))
+(define trainer-filters '(supporter item stadium))
+
+(define (bad-filter t)
+  (pdl-fail "unknown card name or filter `~a`; use a card name, pokemon/trainer/energy, basic/stage1/stage2, supporter/item/stadium, basic_energy, special_energy, rulebox, type(T), hp_at_most(N), pre(Card), or and/or/not of those"
+            (term->string t)))
+
+(define (filter->pred t)
+  (cond
+    [(var? t) (pdl-fail "filter has an unbound variable ~a" (var-name t))]
+    [(symbol? t)
+     (cond
+       [(memq t category-filters) (lambda (c) (eq? (card-category c) t))]
+       [(eq? t 'basic) basic-pokemon?]
+       [(memq t '(stage1 stage2)) (lambda (c) (and (eq? (card-category c) 'pokemon) (eq? (card-stage c) t)))]
+       [(memq t trainer-filters) (lambda (c) (and (eq? (card-category c) 'trainer) (eq? (card-subcategory c) t)))]
+       [(eq? t 'basic_energy) basic-energy?]
+       [(eq? t 'special_energy) (lambda (c) (eq? (card-subcategory c) 'special-energy))]
+       [(eq? t 'rulebox) (lambda (c) (and (card-rulebox c) #t))]
+       [(lookup-name t) (lambda (c) (eq? (card-name-id c) t))]
+       [(lookup-card t) (pdl-fail "`~a` is a printing of ~a; use the card name ~a in filters" t (card-name-id (lookup-card t)) (card-name-id (lookup-card t)))]
+       [else (bad-filter t)])]
+    [(cmp? t)
+     (define a (cmp-args t))
+     (case (cmp-f t)
+       [(and) (let ([ps (map filter->pred a)]) (lambda (c) (andmap (lambda (p) (p c)) ps)))]
+       [(or) (let ([ps (map filter->pred a)]) (lambda (c) (ormap (lambda (p) (p c)) ps)))]
+       [(not) (unless (= 1 (length a)) (bad-filter t))
+              (let ([p (filter->pred (car a))]) (lambda (c) (not (p c))))]
+       [(type) (unless (and (= 1 (length a)) (symbol? (car a))) (bad-filter t))
+               (let ([ty (car a)]) (lambda (c) (eq? (card-energy-type c) ty)))]
+       [(hp_at_most) (unless (and (= 1 (length a)) (exact-integer? (car a))) (bad-filter t))
+                     (let ([n (car a)]) (lambda (c) (and (card-hp c) (<= (card-hp c) n))))]
+       [(pre) (unless (and (= 1 (length a)) (symbol? (car a)) (lookup-name (car a))) (bad-filter t))
+              (let ([prev (card-evolves-from (lookup-name (car a)))])
+                (lambda (c) (and prev (eq? (card-name-id c) prev))))]
+       [else (bad-filter t)])]
+    [else (bad-filter t)]))
+
+;; copies in the deck of cards (any printing) matching the filter term
+(define (deck-count-matching d t)
+  (define p (filter->pred t))
+  (for/sum ([(id n) (in-hash (deck-rows d))])
+    (if (p (card-or-fail id)) n 0)))
+
+;; ---- hand events: exact multivariate-hypergeometric enumeration ----------
+(define (draw-count-of-observation obs N)
+  (cond [(memq obs '(raw_seven kept_seven)) 7]
+        [(and (cmp? obs) (eq? (cmp-f obs) 'draw) (= 1 (length (cmp-args obs))))
+         (define k (car (cmp-args obs)))
+         (unless (and (exact-integer? k) (<= 0 k N))
+           (pdl-fail "draw(~a) rejected: the draw count must be an integer from 0 through the deck size ~a" k N))
+         k]
+        [else (pdl-fail "unknown observation `~a`; supported: raw_seven, kept_seven, draw(K)" (term->string obs))]))
+
+;; compile an event term to (values atoms evaluator); atoms: list of filter terms
+(define (compile-event ev)
+  (define atoms '())
+  (define (atom-index f)
+    (or (for/first ([a (in-list atoms)] [i (in-naturals)] #:when (equal? a f)) i)
+        (begin (set! atoms (append atoms (list f))) (sub1 (length atoms)))))
+  (define (threshold k ev)
+    (unless (and (exact-integer? k) (>= k 0))
+      (pdl-fail "event `~a` rejected: threshold must be a nonnegative integer, got ~a" (term->string ev) (term->string k)))
+    k)
+  (define (comp e)
+    (cond
+      [(eq? e 'true) (lambda (tot) #t)]
+      [(eq? e 'false) (lambda (tot) #f)]
+      [(cmp? e)
+       (define a (cmp-args e))
+       (case (cmp-f e)
+         [(in_hand) (unless (= 1 (length a)) (pdl-fail "in_hand takes one filter"))
+                    (let ([i (atom-index (car a))]) (lambda (tot) (>= (vector-ref tot i) 1)))]
+         [(at_least) (unless (= 2 (length a)) (pdl-fail "at_least takes (K, Filter)"))
+                     (let ([k (threshold (car a) e)] [i (atom-index (cadr a))])
+                       (lambda (tot) (>= (vector-ref tot i) k)))]
+         [(at_most) (unless (= 2 (length a)) (pdl-fail "at_most takes (K, Filter)"))
+                    (let ([k (threshold (car a) e)] [i (atom-index (cadr a))])
+                      (lambda (tot) (<= (vector-ref tot i) k)))]
+         [(exactly) (unless (= 2 (length a)) (pdl-fail "exactly takes (K, Filter)"))
+                    (let ([k (threshold (car a) e)] [i (atom-index (cadr a))])
+                      (lambda (tot) (= (vector-ref tot i) k)))]
+         [(and) (let ([fs (map comp a)]) (lambda (tot) (andmap (lambda (f) (f tot)) fs)))]
+         [(or) (let ([fs (map comp a)]) (lambda (tot) (ormap (lambda (f) (f tot)) fs)))]
+         [(not) (unless (= 1 (length a)) (pdl-fail "not takes one event"))
+                (let ([f (comp (car a))]) (lambda (tot) (not (f tot))))]
+         [else (pdl-fail "unsupported hand event `~a`; use in_hand, at_least, at_most, exactly, and, or, not" (term->string e))])]
+      [else (pdl-fail "unsupported hand event `~a`" (term->string e))]))
+  (define f (comp ev))
+  (values atoms f))
+
+;; P(event | observation) for a finalized deck. obs: raw_seven | kept_seven | draw(K)
+(define (event-prob deck obs ev)
+  (define N (deck-size deck))
+  (define K (draw-count-of-observation obs N))
+  (define kept? (eq? obs 'kept_seven))
+  (define-values (atoms0 f) (compile-event ev))
+  (define atoms (if kept? (append atoms0 (list 'basic)) atoms0))
+  (define keep-idx (and kept? (length atoms0)))
+  (define preds (map filter->pred atoms))
+  ;; classes: names with identical membership across all atoms
+  (define classes (make-hash))
+  (for ([e (in-list (deck-name-entries deck))])
+    (define c (lookup-name (car e)))
+    (define sig (map (lambda (p) (and (p c) #t)) preds))
+    (hash-update! classes sig (lambda (n) (+ n (cdr e))) 0))
+  (define cl (sort (hash->list classes) > #:key cdr))
+  (define n (length cl))
+  (define sizes (list->vector (map cdr cl)))
+  (define sigs (list->vector (map (lambda (e) (list->vector (car e))) cl)))
+  (define na (length atoms))
+  (define tot (make-vector na 0))
+  (define num 0) (define keep 0)
+  (define (walk i r w)
+    (cond
+      [(= i n)
+       (when (= r 0)
+         (define ok-keep (or (not kept?) (>= (vector-ref tot keep-idx) 1)))
+         (when ok-keep
+           (set! keep (+ keep w))
+           (when (f tot) (set! num (+ num w))))
+         (void))]
+      [else
+       (define sz (vector-ref sizes i))
+       (define sg (vector-ref sigs i))
+       ;; remaining classes must be able to absorb what's left
+       (for ([x (in-range 0 (add1 (min sz r)))])
+         (define rest-cap (for/sum ([j (in-range (add1 i) n)]) (vector-ref sizes j)))
+         (when (<= (- r x) rest-cap)
+           (for ([a (in-range na)]) (when (vector-ref sg a) (vector-set! tot a (+ (vector-ref tot a) x))))
+           (walk (add1 i) (- r x) (* w (choose sz x)))
+           (for ([a (in-range na)]) (when (vector-ref sg a) (vector-set! tot a (- (vector-ref tot a) x))))))]))
+  (walk 0 K 1)
+  (cond
+    [kept?
+     (when (zero? keep)
+       (pdl-fail "keep condition has probability 0: the deck has no Basic Pokémon, so every opening seven is a mulligan and the conditional probability is undefined"))
+     (/ num keep)]
+    [else (/ num (choose N K))]))
+
+;; ---- attack / Energy primitives ------------------------------------------
+(define (find-attack cname aname)
+  (define c (lookup-name cname))
+  (unless c (pdl-fail "unknown card `~a`" cname))
+  (define a (assq aname (card-attacks c)))
+  (unless a (pdl-fail "~a has no attack `~a` in the catalog slice (known: ~a)" (card-name c) aname
+                      (string-join (map (lambda (x) (symbol->string (car x))) (card-attacks c)) ", ")))
+  (cadr a))
+
+(define (compatible-energy deck cname aname)
+  (define cost (find-attack cname aname))
+  (define colored (filter (lambda (x) (not (eq? x 'colorless))) cost))
+  (define any? (and (memq 'colorless cost) #t))
+  (for/sum ([(id n) (in-hash (deck-rows deck))])
+    (define c (card-or-fail id))
+    (cond
+      [(not (eq? (card-category c) 'energy)) 0]
+      [(eq? (card-energy-effect c) 'conditional)
+       (pdl-fail "coverage error: ~a has a conditional Energy effect that is not modeled, so the compatible-Energy count for ~a's ~a in deck ~a cannot be computed"
+                 (card-name c) cname aname (deck-name deck))]
+      [(basic-energy? c) (if (or any? (memq (card-energy-type c) colored)) n 0)]
+      [else (pdl-fail "coverage error: ~a is a Special Energy with no Energy model" (card-name c))])))
+
+;; ---- evaluation --------------------------------------------------------------
+(define (type-name v)
+  (cond [(pval? v) "Probability"] [(boolean? v) "Bool"] [(number? v) "number"]
+        [(symbol? v) "card name"] [else "value"]))
+
+(define (num-of v e)
+  (cond [(pval? v) (pval-q v)]
+        [(and (number? v) (exact? v)) v]
+        [else (pdl-fail "type error in `~a`: expected a number or Probability, got a ~a (~a)"
+                        (term->string e) (type-name v) (if (symbol? v) v v))]))
+(define (bool-of v e)
+  (unless (boolean? v)
+    (pdl-fail "type error in `~a`: expected Bool, got a ~a" (term->string e) (type-name v)))
+  v)
+
+(define (eval-expr t c)
+  (define d (ctx-deck c))
+  (define (ev x) (eval-expr x c))
+  (cond
+    [(or (number? t) (pval? t)) t]
+    [(eq? t 'true) #t]
+    [(eq? t 'false) #f]
+    [(var? t) (pdl-fail "unbound variable ~a in expression" (var-name t))]
+    [(symbol? t) t]
+    [(cmp? t)
+     (define a (cmp-args t))
+     (define (arity n) (unless (= n (length a)) (pdl-fail "`~a` takes ~a argument(s)" (cmp-f t) n)))
+     (case (cmp-f t)
+       [(count) (arity 1) (deck-count-matching d (car a))]
+       [(distinct) (arity 1)
+                   (let ([p (filter->pred (car a))])
+                     (for/sum ([e (in-list (deck-name-entries d))]) (if (p (lookup-name (car e))) 1 0)))]
+       [(prob) (arity 2) (pval (event-prob d (car a) (cadr a)))]
+       [(value) (arity 1) (eval-metric (car a) c)]
+       [(compatible_energy) (arity 2) (compatible-energy d (car a) (cadr a))]
+       [(attack_cost) (arity 2) (length (find-attack (car a) (cadr a)))]
+       [(+ - *) (arity 2)
+        (let ([x (num-of (ev (car a)) (car a))] [y (num-of (ev (cadr a)) (cadr a))])
+          (case (cmp-f t) [(+) (+ x y)] [(-) (- x y)] [else (* x y)]))]
+       [(/) (arity 2)
+        (let ([x (num-of (ev (car a)) (car a))] [y (num-of (ev (cadr a)) (cadr a))])
+          (when (zero? y)
+            (pdl-fail "division by zero in `~a` for deck ~a (denominator `~a` is 0)"
+                      (term->string t) (deck-name d) (term->string (cadr a))))
+          (/ x y))]
+       [(> >= < =< =:=) (arity 2)
+        (let ([x (num-of (ev (car a)) (car a))] [y (num-of (ev (cadr a)) (cadr a))])
+          (case (cmp-f t) [(>) (> x y)] [(>=) (>= x y)] [(<) (< x y)] [(=<) (<= x y)] [else (= x y)]))]
+       [(and) (andmap (lambda (x) (bool-of (ev x) x)) a)]
+       [(or) (ormap (lambda (x) (bool-of (ev x) x)) a)]
+       [(not) (arity 1) (not (bool-of (ev (car a)) (car a)))]
+       [(all some)
+        (arity 3)
+        (unless (var? (car a)) (pdl-fail "`~a` needs a variable as its first argument" (cmp-f t)))
+        (define p (filter->pred (cadr a)))
+        (define names (for/list ([e (in-list (deck-name-entries d))] #:when (p (lookup-name (car e)))) (car e)))
+        (define (holds? nm)
+          (bool-of (ev (subst-term (caddr a) (hash (var-name (car a)) nm))) (caddr a)))
+        (if (eq? (cmp-f t) 'all) (andmap holds? names) (ormap holds? names))]
+       [else (pdl-fail "unknown function `~a/~a` in expression `~a`" (cmp-f t) (length a) (term->string t))])]
+    [else (pdl-fail "cannot evaluate `~a`" t)]))
+
+(define (eval-metric m c)
+  (define-values (name args)
+    (cond [(symbol? m) (values m '())]
+          [(cmp? m) (values (cmp-f m) (cmp-args m))]
+          [else (pdl-fail "value(...) needs a metric name, got `~a`" (term->string m))]))
+  (define def (hash-ref (ctx-metrics c) name
+                        (lambda () (pdl-fail "unknown metric `~a`; define it with metric(~a, <expression>)" name name))))
+  (define params (car def))
+  (unless (= (length params) (length args))
+    (pdl-fail "metric ~a takes ~a argument(s), got ~a" name (length params) (length args)))
+  (define env (for/hash ([p (in-list params)] [a (in-list args)]) (values p a)))
+  (eval-expr (subst-term (cadr def) env) c))
+
+;; ---- static check at definition time ----------------------------------------
+;; Returns the kind of the expression: 'num | 'bool | 'name. Raises on ill-typed
+;; or unknown forms, so bad programs fail before producing strategic output.
+(define (check-expr t metrics [bound '()])
+  (define (k x) (check-expr x metrics bound))
+  (define (want kind x what)
+    (define got (k x))
+    (unless (eq? got kind)
+      (pdl-fail "type error in `~a`: ~a expects ~a, but `~a` is ~a" what what
+                (if (eq? kind 'num) "a number/Probability" "a Bool")
+                (term->string x)
+                (case got [(name) "a card name"] [(num) "a number/Probability"] [else "a Bool"]))))
+  (cond
+    [(or (number? t) (pval? t)) 'num]
+    [(memq t '(true false)) 'bool]
+    [(var? t) (if (member (var-name t) bound) 'name (pdl-fail "unbound variable ~a in `~a`" (var-name t) (term->string t)))]
+    [(symbol? t) 'name]
+    [(cmp? t)
+     (define a (cmp-args t))
+     (define f (cmp-f t))
+     (define (arity n) (unless (= n (length a)) (pdl-fail "`~a` takes ~a argument(s) in `~a`" f n (term->string t))))
+     (case f
+       [(count distinct) (arity 1) 'num]
+       [(prob) (arity 2) 'num]
+       [(value) (arity 1)
+                (let ([nm (if (cmp? (car a)) (cmp-f (car a)) (car a))])
+                  (unless (and (symbol? nm) (hash-has-key? metrics nm))
+                    (pdl-fail "unknown metric `~a` in `~a`" (term->string (car a)) (term->string t))))
+                'num]
+       [(compatible_energy attack_cost) (arity 2) 'num]
+       [(+ - * /) (arity 2) (want 'num (car a) f) (want 'num (cadr a) f) 'num]
+       [(> >= < =< =:=) (arity 2) (want 'num (car a) f) (want 'num (cadr a) f) 'bool]
+       [(and or) (for ([x (in-list a)]) (want 'bool x f)) 'bool]
+       [(not) (arity 1) (want 'bool (car a) f) 'bool]
+       [(all some) (arity 3)
+        (unless (var? (car a)) (pdl-fail "`~a` needs a variable as its first argument" f))
+        (check-expr (caddr a) metrics (cons (var-name (car a)) bound))
+        (want* 'bool (caddr a) metrics (cons (var-name (car a)) bound) f)
+        'bool]
+       [else (pdl-fail "unknown function `~a/~a` in `~a`" f (length a) (term->string t))])]
+    [else (pdl-fail "cannot check `~a`" t)]))
+
+(define (want* kind x metrics bound what)
+  (define got (check-expr x metrics bound))
+  (unless (eq? got kind)
+    (pdl-fail "type error in `~a`: ~a expects a Bool body, but `~a` is not one" what what (term->string x))))

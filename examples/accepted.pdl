@@ -1,0 +1,46 @@
+% The five accepted examples, written as ordinary player programs.
+
+% --- 1. Construct Dragapult: import, finalize, 19/32/9; a 59-card draft cannot finalize
+import(dragapult, 'data/riley.txt').
+finalize(dragapult).
+count(dragapult, pokemon, P), count(dragapult, trainer, T), count(dragapult, energy, E).
+copy(dragapult, short).
+remove(short, 1, judge).
+finalize(short).
+
+% --- 2. Edit a copy: original 3 Boss / 4 Hammer, MoreBoss 4 / 3, reverse swap is illegal
+copy(riley, more_boss).
+remove(more_boss, 1, crushing_hammer).
+add(more_boss, 1, bosss_orders).
+finalize(more_boss).
+in_deck(riley, bosss_orders, Boss), in_deck(riley, crushing_hammer, Hammer).
+in_deck(more_boss, bosss_orders, Boss), in_deck(more_boss, crushing_hammer, Hammer).
+copy(riley, reverse).
+remove(reverse, 1, bosss_orders).
+add(reverse, 1, crushing_hammer).
+in_deck(reverse, crushing_hammer, Hammer).
+
+% --- 3. DragapultCore: a policy checked clause by clause on both decks
+policy(dragapult_core,
+  clause(dragapult_copies, count(dragapult_ex) >= 3),
+  clause(drakloak_vs_dragapult, count(drakloak) >= count(dragapult_ex)),
+  clause(dreepy_vs_drakloak, count(dreepy) >= count(drakloak)),
+  clause(fire_energy, count(fire_energy) >= 3),
+  clause(psychic_energy, count(psychic_energy) >= 3)).
+compare(riley, more_boss, dragapult_core).
+
+% --- 4. BossConsistency: raw-seven Boss access under a 35% requirement
+metric(boss_access, prob(raw_seven, in_hand(bosss_orders))).
+policy(boss_consistency, clause(boss_35, value(boss_access) >= 35/100)).
+value(riley, boss_access, A), value(more_boss, boss_access, B), B > A.
+compare(riley, more_boss, boss_consistency).
+
+% --- 5. DisruptionBalance: Boss >= 30% and Hammer >= 35%
+metric(hammer_access, prob(raw_seven, in_hand(crushing_hammer))).
+policy(disruption_balance,
+  clause(boss_30, value(boss_access) >= 30/100),
+  clause(hammer_35, value(hammer_access) >= 35/100)).
+check(riley, disruption_balance).
+check(more_boss, disruption_balance).
+compare(riley, more_boss, disruption_balance).
+passes(riley, disruption_balance), passes(more_boss, disruption_balance).

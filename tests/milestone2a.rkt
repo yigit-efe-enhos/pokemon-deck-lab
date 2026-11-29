@@ -70,7 +70,7 @@
   (with-test-catalog
     (define c (lookup-card 'budew_alt))
     (check-equal? (card-name-id c) 'budew)
-    (check-equal? (card-printing c) "TEST-ONLY")
+    (check-equal? (card-printing c) "TEST 1")
     (check-regexp-match #rx"TEST-ONLY" (card-provenance c))
     (check-equal? (name-printings 'budew) '(budew budew_alt))
     (check-false (lookup-name 'budew_alt))))
@@ -101,8 +101,8 @@
       (session-output
        (string-append
         "copy(riley, c).\n"
-        "remove(c, 2, budew).\nremove(c, 2, crispin).\n"
-        "add(c, 2, budew).\nadd(c, 2, budew_alt).\n"
+        "remove(c, 2, printing(budew)).\nremove(c, 2, crispin).\n"
+        "add(c, 2, printing(budew)).\nadd(c, 2, budew_alt).\n"
         "finalize(c).\n"
         "basic(C), in_deck(c, C, N).\n"
         "prob(c, raw_seven, in_hand(budew), P).\n"
@@ -112,5 +112,5 @@
     (check-has #rx"C = budew, N = 4 ;\n" out)
     (check-equal? (length (regexp-match* #rx"C = budew" out)) 2)  ; once in in_deck, once in basic/1
     (check-has (regexp (format "P = ~a" (regexp-quote (number->string (- 1 (/ (c 56 7) (c 60 7))))))) out)
-    (check-has #rx"error: budew_alt is a printing of budew; name-based queries use the card name budew" out)
+    (check-has #rx"error: `budew_alt` is a printing of budew; use the card name budew in filters" out)
     (check-has #rx"error: exactly\\(2, budew_alt\\) rejected: budew_alt is a printing of budew" out)))
