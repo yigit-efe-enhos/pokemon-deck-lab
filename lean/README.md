@@ -1,6 +1,6 @@
 # Lean formalization
 
-This project models the Pokémon deck DSL as of `9906f5a`. It uses Lean 4.33.0 and mathlib v4.33.0, pinned by [lean-toolchain](lean-toolchain) and [lake-manifest.json](lake-manifest.json).
+The deck model follows the Pokémon deck DSL at `9906f5a`. The opening evaluator uses `src/expr.rkt` at `a80c072` as its reference. This project uses Lean 4.33.0 and mathlib v4.33.0, pinned by [lean-toolchain](lean-toolchain) and [lake-manifest.json](lake-manifest.json).
 
 Run these commands from the repository root with elan installed. [elan](https://github.com/leanprover/elan)
 
@@ -10,7 +10,7 @@ lake exe cache get
 lake build
 ```
 
-The cache command fetches prebuilt mathlib artifacts on a fresh checkout. `lake build` checks the `Pokemon` library and the Riley examples.
+The cache command fetches prebuilt mathlib artifacts on a fresh checkout. `lake build` checks the `Pokemon` library and the exact regression theorems and builds the `opening-eval` executable.
 
 ## Deck safety
 
@@ -30,7 +30,7 @@ The catalog coherence assumption is that all **eligible** printings sharing a ca
 - `keptProb_disjoint_formula` proves that when target and Basic copies are disjoint, the kept numerator is `C(N,k) − C(N−A,k) − C(N−B,k) + C(N−A−B,k)`, with the same denominator. `card_jointHands_cast` proves the underlying inclusion–exclusion count before imposing disjointness.
 - `keptProb_none_formula` proves that the result is `none` exactly when the kept denominator is zero. [DeckOpening.lean](Pokemon/DeckOpening.lean) connects the labels to a checker's inventory and proves that its finalized decks always have a defined kept-seven probability.
 
-These are the single-target formulas used in [src/prob.rkt](../src/prob.rkt), with `k = 7` for the REPL's opening-hand observations. The grouped evaluator in [src/expr.rkt](../src/expr.rkt) is a later proof obligation. Catalog classification, reference resolution, and the implementation correspondence are outside the Lean model's proofs.
+These are the single-target formulas used in [src/prob.rkt](../src/prob.rkt), with `k = 7` for the REPL's opening-hand observations.
 
 [Riley.lean](Pokemon/Riley.lean) transcribes the 24 exact printings in [data/riley.txt](../data/riley.txt) and their Basic tags. Lean checks distinct printing IDs, 60 labels, 11 Basics, two Budew, and four Lillie's Determination, then derives all four fractions from the general theorems.
 
@@ -38,3 +38,47 @@ These are the single-target formulas used in [src/prob.rkt](../src/prob.rkt), wi
 | --- | --- | --- |
 | Budew | `196/885` | `80997/284381` |
 | Lillie's Determination | `38962/97527` | `861883/2275048` |
+
+## Grouped opening evaluator
+
+The theorem begins at a resolved request. Its inputs are a finite set of distinct printing IDs, a natural quantity and a Boolean flag per selector for each printing, an event tree over those selectors, and an observation. Every unordered size-`k` subset of the labeled physical cards has equal probability. A kept seven conditions on at least one copy matching the supplied Basic selector. Events read hand contents through selector counts. Card order, intervening draws, and other game actions are outside this model. [Request.lean](Pokemon/Request.lean)
+
+- `Group.card_fiber_eq_prod` proves that, for a class-count vector whose entries sum to `k`, the number of physical size-`k` hands with that vector equals the product of the binomial counts for the represented classes. Intersecting a hand with each class and unioning the disjoint pieces give inverse maps. `countVector_sum` recovers hand size. `selectorCount_eq_sum` recovers a selector count by summing all matching classes, so a card can count towards several selectors. [Group.lean](Pokemon/Group.lean)
+- `Eval.run_eq_spec` connects the executable `Eval.run` to `Eval.spec`, which filters the actual finite set of distinguishable physical hands. The executable sums printing quantities by occupied signature and sums the binomial products over feasible count vectors. `Request.card_class` proves that the sum of quantities equals the number of labels in a class. The observations are `raw_seven`, `draw(K)`, and `kept_seven`. Events support true, false, occurrence, at least, at most, exactly, and Boolean conjunction, disjunction, and negation. [Eval.lean](Pokemon/Eval.lean) · [Request.lean](Pokemon/Request.lean)
+- `refinement_invariant` proves that any partition refining the full signatures preserves the result. Every card must have a represented class with the correct size, and all its flags must equal that class's projected flags, including the Basic flag in kept queries. Refinement is sufficient for every event. A particular event can be insensitive to a distinction that a coarser grouping discards. [Eval.lean](Pokemon/Eval.lean)
+- An oversized draw returns `oversizedDraw`. By `run_zeroKeptMass_iff`, a feasible kept query returns `zeroKeptMass` exactly when there is no size-seven hand satisfying the supplied Basic condition. By `run_draw_zero`, a raw draw of zero has exactly one possible hand, the empty hand. [Eval.lean](Pokemon/Eval.lean) · [EvalCorollaries.lean](Pokemon/EvalCorollaries.lean)
+- The corollaries specialize `run_eq_spec` to the earlier raw formula and both single-target kept formulas. [EvalCorollaries.lean](Pokemon/EvalCorollaries.lean)
+
+The theorem certifies the Lean evaluator on these resolved requests. The Racket bridge, frontend, text parsing, selector and catalog resolution, and translation from a Racket query into these inputs remain separate. The proof assumes uniform sampling without replacement and the supplied Basic flags. Deck legality is a separate model. Running the executable relies on the Lean compiler and runtime, and standalone JSON input also relies on its parser. The witness vectors are generated by filtering a Cartesian product of class-count ranges. The product can grow with the number of occupied signatures.
+
+### Replays
+
+At Racket commit `a80c072`, running `bin/pdl repl` reproduced these exact queries and answers.
+
+```text
+prob(riley, kept_seven, in_hand(budew), P).
+P = 80997/284381
+prob(riley, raw_seven, and(in_hand(budew), at_least(2, basic)), P).
+P = 43610/292581
+```
+
+The plan's `7/590` has no accompanying command and neither query produced it. The deliberately wrong first-match treatment excludes each matching Budew copy from the Basic count. That changes the answer to `2744/54549`. The changed Racket event `and(in_hand(budew), at_least(2, and(basic, not(budew))))` reproduces that counterfactual.
+
+From `lean/`, run the compiled evaluator.
+
+```sh
+lake exe opening-eval riley
+lake exe opening-eval overlap
+lake exe opening-eval partial-overlap
+```
+
+`riley` prints the four opening odds in the table above. `overlap` prints the correct overlap and the deliberate first-match counterexample. `partial-overlap` uses 2 A-only cards, 3 B-only cards, 1 card matching both, and 6 matching neither. It prints `17/66` for a draw of two hitting both and `187/196` for seeing A in a kept seven conditioned on seeing B. These examples and the draw and threshold boundaries are checked in [EvalExamples.lean](Pokemon/EvalExamples.lean).
+
+The standalone `json` mode reads one line containing a request. The atoms array establishes the order of the Boolean flag strings and each printing row receives its own ID. Threshold operators take `k` and `atom`. The `and` and `or` operators take a nonempty `args` array. The `not` operator takes `event`. The observation `kind` is `raw_seven`, `draw` with `k`, or `kept_seven` with a `basic` selector index. Event nesting in this parser is limited to 256 levels. The executable passes the typed request to the same `Eval.run` covered by the theorem.
+
+```sh
+lake exe opening-eval json <<'JSON'
+{"atoms":["A","B"],"printings":[{"qty":1,"flags":"10"},{"qty":1,"flags":"01"},{"qty":1,"flags":"11"},{"qty":1,"flags":"00"}],"event":{"op":"and","args":[{"op":"in_hand","atom":0},{"op":"in_hand","atom":1}]},"observation":{"kind":"draw","k":2}}
+JSON
+# 2/3
+```

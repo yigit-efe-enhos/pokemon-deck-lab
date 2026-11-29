@@ -1,6 +1,6 @@
 name = "pokemon-formalization"
 version = "0.1.0"
-defaultTargets = ["Pokemon"]
+defaultTargets = ["Pokemon", "opening-eval"]
 
 [[require]]
 name = "mathlib"
@@ -9,3 +9,7 @@ rev = "v4.33.0"
 
 [[lean_lib]]
 name = "Pokemon"
+
+[[lean_exe]]
+name = "opening-eval"
+root = "EvalMain"
