@@ -3,7 +3,7 @@
 ;; touch the original, and a failed edit leaves its input untouched.
 (require racket/list "errors.rkt" "catalog.rkt")
 (provide (struct-out deck)
-         deck-size deck-count deck-basic-count deck-entries
+         deck-size deck-count deck-name-count deck-basic-count deck-entries deck-name-entries
          empty-draft deck-add deck-remove deck-finalize deck-copy
          build-deck deck-limit)
 
@@ -17,7 +17,18 @@
 (define (deck-basic-count d)
   (for/sum ([(id n) (in-hash (deck-rows d))])
     (if (basic-pokemon? (card-or-fail id)) n 0)))
-;; Sorted by card id, so enumeration order is stable.
+;; Copies of a card NAME, summed over all its printings.
+(define (deck-name-count d name-id)
+  (for/sum ([(id n) (in-hash (deck-rows d))])
+    (if (eq? (card-name-id (card-or-fail id)) name-id) n 0)))
+;; One entry per card name (name-id . total copies), sorted by name-id.
+(define (deck-name-entries d)
+  (define agg
+    (for/fold ([h (hasheq)]) ([(id n) (in-hash (deck-rows d))])
+      (define k (card-name-id (card-or-fail id)))
+      (hash-set h k (+ n (hash-ref h k 0)))))
+  (sort (hash->list agg) symbol<? #:key car))
+;; Sorted by printing id, so enumeration order is stable.
 (define (deck-entries d)
   (sort (hash->list (deck-rows d)) symbol<? #:key car))
 
@@ -40,7 +51,8 @@
   (unless c
     (pdl-fail "~a rejected: ~a is not in the ~a catalog slice (unknown to our catalog)"
               what id catalog-date))
-  (define prev (deck-count d id))
+  (define prev-printing (deck-count d id))
+  (define prev (deck-name-count d (card-name-id c)))  ; shared-name limit
   (define limit (copy-limit c))
   (when (> (+ prev n) limit)
     (pdl-fail "~a rejected in deck ~a: ~a would have ~a copies (previous ~a, adding ~a); limit is ~a per card name"
@@ -49,7 +61,7 @@
   (when (> (+ total n) deck-limit)
     (pdl-fail "~a rejected in deck ~a: deck would have ~a cards (previous ~a, adding ~a); limit is ~a"
               what (deck-name d) (+ total n) total n deck-limit))
-  (deck (deck-name d) 'draft (hash-set (deck-rows d) id (+ prev n))))
+  (deck (deck-name d) 'draft (hash-set (deck-rows d) id (+ prev-printing n))))
 
 (define (deck-remove d n id)
   (define what (format "row `remove ~a ~a`" n id))

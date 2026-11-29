@@ -48,8 +48,11 @@
     (pdl-fail "name ~a is already bound; decks and partial decks are immutable values, choose a new name" name)))
 
 (define (need-card id)
-  (or (lookup-card id)
-      (pdl-fail "~a is not in the ~a catalog slice (unknown to our catalog)" id catalog-date)))
+  (or (lookup-name id)
+      (let ([pr (lookup-card id)])
+        (if pr
+            (pdl-fail "~a is a printing of ~a; name-based queries use the card name ~a" id (card-name-id pr) (card-name-id pr))
+            (pdl-fail "~a is not in the ~a catalog slice (unknown to our catalog)" id catalog-date)))))
 
 ;; ---- goals --------------------------------------------------------------
 ;; solve : session goal subst -> list of subst
@@ -64,17 +67,17 @@
      (define (arg i) (list-ref args i))
      (case (list f n)
        [((basic 1))
-        (filter values (for/list ([c (in-list catalog-cards)] #:when (basic-pokemon? c))
+        (filter values (for/list ([c (in-list (primary-cards))] #:when (basic-pokemon? c))
                          (unify (arg 0) (card-id c) s)))]
        [((card 1))
-        (filter values (for/list ([c (in-list catalog-cards)]) (unify (arg 0) (card-id c) s)))]
+        (filter values (for/list ([c (in-list (primary-cards))]) (unify (arg 0) (card-id c) s)))]
        [((in_deck 2) (in_deck 3))
         (define name (ground-atom (arg 0) s "in_deck deck"))
         (define d (lookup sess name))
         (unless (deck? d)
           (pdl-fail "~a is a partial deck; in_deck needs a deck with a full card list" name))
         (filter values
-                (for/list ([e (in-list (deck-entries d))])
+                (for/list ([e (in-list (deck-name-entries d))])
                   (define s1 (unify (arg 1) (car e) s))
                   (and s1 (if (= n 3) (unify (arg 2) (cdr e) s1) s1))))]
        [((copy 2))
@@ -100,6 +103,7 @@
         (hash-set! (session-env sess) name (deck-finalize d))
         (list s)]
        [((prob 4)) (solve-prob sess args s)]
+       [((> 2) (>= 2) (< 2) (=< 2)) (solve-compare f args s)]
        [else
         (if (eq? f 'partial)
             (solve-partial sess args s)
@@ -128,6 +132,20 @@
               (partial-add-constraint p (term->constraint t s))))
   (hash-set! (session-env sess) name p)
   (list s))
+
+;; ---- comparison: exact rationals, both sides must already be bound --------
+(define (compare-value t s)
+  (define w (walk t s))
+  (cond [(var? w) (pdl-fail "comparison needs both sides bound, but ~a is unbound (put the goal that binds it earlier in the query)" (var-name w))]
+        [(pval? w) (pval-q w)]
+        [(and (number? w) (exact? w)) w]
+        [else (pdl-fail "cannot compare ~a: expected a number or probability" w)]))
+
+(define (solve-compare op args s)
+  (define l (compare-value (car args) s))
+  (define r (compare-value (cadr args) s))
+  (define ok? (case op [(>) (> l r)] [(>=) (>= l r)] [(<) (< l r)] [(=<) (<= l r)]))
+  (if ok? (list s) '()))
 
 ;; ---- probability --------------------------------------------------------
 (define (ask-for what)
@@ -160,7 +178,7 @@
       [(deck? subject)
        (unless (eq? (deck-status subject) 'final)
          (pdl-fail "~a is a draft; finalize it before asking probabilities" name))
-       (values (deck-size subject) (deck-count subject target) (deck-basic-count subject))]
+       (values (deck-size subject) (deck-name-count subject target) (deck-basic-count subject))]
       [else
        (let loop ([p subject])
          (cond

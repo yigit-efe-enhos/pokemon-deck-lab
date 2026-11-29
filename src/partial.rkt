@@ -49,9 +49,12 @@
       [(exactly)
        (define k (cadr c))
        (define id (caddr c))
-       (define cd (lookup-card id))
+       (define cd (lookup-name id))
        (unless cd
-         (pdl-fail "exactly(~a, ~a) rejected: ~a is not in the ~a catalog slice" k id id catalog-date))
+         (define pr (lookup-card id))
+         (if pr
+             (pdl-fail "exactly(~a, ~a) rejected: ~a is a printing of ~a; name-based constraints use the card name" k id id (card-name-id pr))
+             (pdl-fail "exactly(~a, ~a) rejected: ~a is not in the ~a catalog slice" k id id catalog-date)))
        (unless (and (exact-integer? k) (<= 0 k))
          (pdl-fail "exactly(~a, ~a) rejected: count must be a nonnegative integer" k id))
        (when (> k (copy-limit cd))

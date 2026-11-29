@@ -1,0 +1,4 @@
+% Milestone 2A: relational probability query
+basic(C), in_deck(riley, C), prob(riley, kept_seven, in_hand(C), P), P > 3/10.
+basic(C), in_deck(riley, C), prob(riley, kept_seven, in_hand(C), P).
+prob(riley, kept_seven, in_hand(C), P), basic(C).

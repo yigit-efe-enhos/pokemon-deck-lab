@@ -4,13 +4,16 @@
 ;; where the proposal's source links name one; the rest are #f (unpinned).
 ;; No card effect is executable in milestone 1, so every effect is 'unmodeled.
 (require racket/list)
-(provide (struct-out card)
+(provide (struct-out card) (struct-out cat)
          catalog-date catalog-source
-         catalog-cards lookup-card card-or-fail
+         base-catalog current-catalog extend-catalog test-only-printing
+         catalog-cards primary-cards lookup-card card-or-fail lookup-name name-printings
          basic-pokemon? basic-energy? copy-limit
          riley-rows)
 
-(struct card (id name category stage subcategory printing provenance effect)
+;; id identifies a PRINTING. name-id is the canonical card-name key shared by
+;; every printing of the same name; the primary printing's id equals its name-id.
+(struct card (id name-id name category stage subcategory printing provenance effect)
   #:transparent)
 ;; category: 'pokemon | 'trainer | 'energy
 ;; stage: 'basic | 'stage1 | 'stage2 | #f
@@ -20,9 +23,9 @@
 (define catalog-source "MASTER_PROPOSAL.md section 3 (Riley McKay, Louisville, October 2026)")
 
 (define (mk id name cat stage sub [printing #f])
-  (card id name cat stage sub printing catalog-source 'unmodeled))
+  (card id id name cat stage sub printing catalog-source 'unmodeled))
 
-(define catalog-cards
+(define base-cards
   (sort
    (list
     (mk 'dreepy "Dreepy" 'pokemon 'basic #f)
@@ -51,13 +54,36 @@
     (mk 'darkness_energy "Basic Darkness Energy" 'energy #f 'basic-energy))
    symbol<? #:key card-id))
 
-(define by-id
-  (for/hasheq ([c (in-list catalog-cards)]) (values (card-id c) c)))
+;; A catalog is a value; the session reads the current-catalog parameter.
+(struct cat (cards by-id))
+(define (make-cat cards)
+  (define sorted (sort cards symbol<? #:key card-id))
+  (cat sorted (for/hasheq ([c (in-list sorted)]) (values (card-id c) c))))
+(define base-catalog (make-cat base-cards))
+(define current-catalog (make-parameter base-catalog))
+(define (extend-catalog c extra) (make-cat (append (cat-cards c) extra)))
 
-(define (lookup-card id) (hash-ref by-id id #f))
+;; A clearly labeled fake printing for tests. It never appears in base-catalog.
+(define (test-only-printing name-id new-id)
+  (define c (hash-ref (cat-by-id base-catalog) name-id))
+  (struct-copy card c [id new-id] [printing "TEST-ONLY"]
+               [provenance "TEST-ONLY printing, not a real card"]))
+
+(define (catalog-cards) (cat-cards (current-catalog)))
+;; One card per name (its primary printing), sorted by name-id.
+(define (primary-cards)
+  (filter (lambda (c) (eq? (card-id c) (card-name-id c))) (catalog-cards)))
+(define (lookup-card id) (hash-ref (cat-by-id (current-catalog)) id #f))
 (define (card-or-fail id)
   (or (lookup-card id)
       (raise-argument-error 'card-or-fail "a catalog card id" id)))
+;; Name-based lookup: only a canonical name, not a secondary printing id.
+(define (lookup-name id)
+  (define c (lookup-card id))
+  (and c (eq? (card-name-id c) id) c))
+(define (name-printings name-id)
+  (for/list ([c (in-list (catalog-cards))] #:when (eq? (card-name-id c) name-id))
+    (card-id c)))
 
 (define (basic-pokemon? c)
   (and (eq? (card-category c) 'pokemon) (eq? (card-stage c) 'basic)))

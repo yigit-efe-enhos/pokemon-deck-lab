@@ -8,7 +8,7 @@
 (struct cmp (f args) #:transparent)
 
 (define tok-rx
-  #px"^\\s*(?:(\\?-)|([0-9]+)|([a-z][A-Za-z0-9_]*)|([A-Z_][A-Za-z0-9_]*)|([(),./]))")
+  #px"^\\s*(?:(\\?-)|([0-9]+)|([a-z][A-Za-z0-9_]*)|([A-Z_][A-Za-z0-9_]*)|(>=|=<|>|<)|([(),./]))")
 
 ;; -> list of (cons kind value) with kind in qmark num atom var punct
 (define (tokenize s)
@@ -25,7 +25,8 @@
                [(list-ref m 2) (cons 'num (string->number (list-ref m 2)))]
                [(list-ref m 3) (cons 'atom (string->symbol (list-ref m 3)))]
                [(list-ref m 4) (cons 'var (list-ref m 4))]
-               [else (cons 'punct (string->symbol (list-ref m 5)))]))
+               [(list-ref m 5) (cons 'op (string->symbol (list-ref m 5)))]
+               [else (cons 'punct (string->symbol (list-ref m 6)))]))
        (loop (+ pos (string-length (car m))) (cons tok acc))])))
 
 (define (parse-query s)
@@ -64,10 +65,17 @@
               (cmp (cdr t) args)]
              [else (cdr t)])]
       [else (pdl-fail "syntax error: unexpected `~a`" (cdr t))]))
+  ;; A goal is a term, or an infix comparison: term op term.
+  (define (goal)
+    (define l (term))
+    (cond [(and (peek) (eq? (car (peek)) 'op))
+           (define op (cdr (next!)))
+           (cmp op (list l (term)))]
+          [else l]))
   (when (and (peek) (eq? (car (peek)) 'qmark)) (next!))
   (define goals
-    (let loop ([acc (list (term))])
-      (cond [(punct? (peek) '|,|) (next!) (loop (cons (term) acc))]
+    (let loop ([acc (list (goal))])
+      (cond [(punct? (peek) '|,|) (next!) (loop (cons (goal) acc))]
             [else (reverse acc)])))
   (expect! '|.|)
   (when (peek) (pdl-fail "syntax error: unexpected text after the final `.`"))
