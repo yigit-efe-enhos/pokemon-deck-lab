@@ -374,7 +374,9 @@
       if (r) { deckEl.value = r.text; nameEl.value = r.name || nameEl.value; validName(); paintLines(); paintCount(); saveDeck(); scheduleCheck(); }
     }
   });
+  function paintEmpty() { $("empty").hidden = S.entries.length > 0; }
   function paintChips() {
+    paintEmpty();
     var key = deckKey(deckEl.value);
     transcript.querySelectorAll(".chip").forEach(function (c) {
       var r = S.revs.filter(function (x) { return String(x.n) === c.dataset.rev; })[0];
@@ -443,7 +445,7 @@
     else if (e.altKey && e.code === "KeyQ") { e.preventDefault(); tab("console"); q.focus(); }
   });
   $("clear").addEventListener("click", function () {
-    S.entries = []; transcript.textContent = ""; saveState(); $("tab-n").textContent = "";
+    S.entries = []; transcript.textContent = ""; paintEmpty(); saveState(); $("tab-n").textContent = "";
   });
 
   /* ---------- the single example ---------- */
@@ -485,6 +487,6 @@
     var saved = null; try { saved = JSON.parse(get("dl.deck") || "null"); } catch (e) {}
     start(saved && saved.text ? saved : r);
   });
-  fetch("/api/engine").then(function (r) { return r.json(); }).then(function (r) { if (r.commit) $("engine").textContent = "Racket engine " + r.commit + " · Standard 2026-11-28"; });
+  fetch("/api/engine").then(function (r) { return r.json(); }).then(function (r) { if (r.commit) $("engine").textContent = "Exact engine " + r.commit + " · Standard 2026-11-28"; });
   window.__lab = { run: run, state: function () { return S; } };
 })();

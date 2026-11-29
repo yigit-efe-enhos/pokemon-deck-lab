@@ -11,7 +11,7 @@
 <body>
 <header class="top">
   <h1>Deck Lab</h1>
-  <span class="meta" id="engine">Racket engine · Standard 2026-11-28</span>
+  <span class="meta" id="engine">Exact engine · Standard 2026-11-28</span>
   <label class="rm"><input type="checkbox" id="reduce"> Reduce motion</label>
 </header>
 
@@ -45,7 +45,8 @@
       <button type="button" class="quiet" id="clear">Clear transcript</button>
     </div>
     <div class="scroll" id="scroll">
-      <ol class="transcript" id="transcript" aria-label="Transcript"></ol>
+      <p class="empty" id="empty">Ask a question about the list on the left. Change a card, then press Ctrl+Enter to ask the last question again and see what moved.</p>
+        <ol class="transcript" id="transcript" aria-label="Transcript"></ol>
       <form class="prompt" id="prompt-form" autocomplete="off">
         <label for="q" class="pre">?-</label>
         <textarea id="q" rows="1" spellcheck="false" autocapitalize="off" aria-label="Query" aria-describedby="keys"></textarea>

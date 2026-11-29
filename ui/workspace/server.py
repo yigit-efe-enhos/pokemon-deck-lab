@@ -82,6 +82,11 @@ def deck_state(segs):
                     msg, fix = msg.split(". Fix:", 1)
                     fix = fix.strip()
                 msg = re.sub(r"^row `[^`]*` rejected in deck \w+: ", "", msg)
+                over = re.search(r"deck would have (\d+) cards", msg)
+                if over:  # the engine blames the row that crossed 60, not the row the player changed
+                    extra = int(over.group(1)) - 60
+                    issues.append({"line": None, "row": None, "message": "The list has %d cards, %d too many" % (int(over.group(1)), extra), "fix": "remove %d card%s" % (extra, "" if extra == 1 else "s")})
+                    continue
                 issues.append({"line": int(m.group(1)), "row": m.group(2), "message": msg.strip(), "fix": fix})
         if not issues:
             issues.append({"line": None, "row": None, "message": message, "fix": None})
