@@ -1,0 +1,41 @@
+% Shipped pilots, scenarios and profiles, in readable DSL source.
+% Loaded automatically at session start. Names are ordinary definitions: copy
+% them, change the target or the order of the Items, and query again.
+
+% --- find_basic: try to get the target Pokémon into play, cheapest route first.
+% `try` only acts when the visible prerequisites hold (card in hand, Bench space).
+procedure(find_basic(T),
+  unless(in_play(T), try(bench_from_hand(T))),
+  unless(in_play(T), try(poffin(prefer(T), limit(1)))),
+  unless(in_play(T), try(bench_from_hand(T)))).
+
+procedure(find_basic_with_pad(T),
+  unless(in_play(T), try(bench_from_hand(T))),
+  unless(in_play(T), try(poffin(prefer(T), limit(1)))),
+  unless(in_play(T), try(pad(prefer(T)))),
+  unless(in_play(T), try(bench_from_hand(T)))).
+
+% --- reach_basic(T): Active is T if held, else the first Basic; nothing else is
+% benched at setup. On own turn 1: place directly, Poffin, then Lillie's
+% Determination if legal and held, then retry once.
+pilot(reach_basic(T),
+  setup(active(prefer(T), otherwise(first_basic)), bench(none)),
+  turn(1,
+    phase(pre_lillie), find_basic(T),
+    unless(in_play(T), phase(post_lillie), try(lillie), find_basic(T)))).
+
+pilot(reach_basic_with_pad(T),
+  setup(active(prefer(T), otherwise(first_basic)), bench(none)),
+  turn(1,
+    phase(pre_lillie), find_basic_with_pad(T),
+    unless(in_play(T), phase(post_lillie), try(lillie), find_basic_with_pad(T)))).
+
+% --- scenarios (profiles): seat, horizon and the enabled actions.
+scenario(on_the_play,  seat(first),  opponent(quiet), bonus_draws(0), through(own_turn(1)),
+         effects(bench_from_hand, poffin, lillie)).
+scenario(on_the_draw,  seat(second), opponent(quiet), bonus_draws(0), through(own_turn(1)),
+         effects(bench_from_hand, poffin, lillie)).
+scenario(on_the_draw_pad, seat(second), opponent(quiet), bonus_draws(0), through(own_turn(1)),
+         effects(bench_from_hand, poffin, pad, lillie)).
+scenario(on_the_play_pad, seat(first), opponent(quiet), bonus_draws(0), through(own_turn(1)),
+         effects(bench_from_hand, poffin, pad, lillie)).

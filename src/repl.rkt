@@ -5,7 +5,7 @@
 (require racket/list racket/string racket/port racket/runtime-path
          "errors.rkt" "catalog.rkt" "deck.rkt" "partial.rkt" "prob.rkt"
          "parse.rkt" "expr.rkt" "importer.rkt" "report.rkt" "engine-goals.rkt")
-(provide (struct-out pval) make-session run-repl run-script run-query-string session-env)
+(provide (struct-out pval) make-session run-repl run-script run-query-string session-env session-eng)
 
 (define-runtime-path project-root "..")
 
