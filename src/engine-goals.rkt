@@ -120,7 +120,7 @@
 
 (define (print-sim-header deck sc event inst cp trials seed)
   (printf "ESTIMATE (seeded simulation on labeled cards; not an exact value)\n")
-  (printf "Question: P(~a) at the end of each own turn 1..~a, ~a\n" (term->string event) (scenario-horizon sc) (seat-words (scenario-seat sc)))
+  (printf "Question: P(~a) for each own turn 1..~a, ~a\n" (term->string event) (scenario-horizon sc) (seat-words (scenario-seat sc)))
   (printf "Deck ~a (~a cards), kept seven, six hidden prizes, opponent quiet (no state-changing play)\n" (deck-name deck) (deck-size deck))
   (printf "Scenario ~a: enabled actions: ~a\n" (scenario-name sc) (string-join (map symbol->string (scenario-effects sc)) ", "))
   (printf "Pilot ~a (expanded; it reads only the hand and the board):\n" (term->string inst))
@@ -195,9 +195,20 @@
      (define H (scenario-horizon sc))
      (define rs (for/list ([cp cps]) (simulate-trials deck (scenario-seat sc) H cp ev trials seed)))
      (print-sim-header deck sc event (car insts) (car cps) trials seed)
+     (define (rate-line label what counts r k)
+       (define-values (p lo hi) (wilson-interval (vector-ref counts k) trials))
+       (printf "    ~a~a ~a: ~a   [~a, ~a]\n" label what (add1 k) (pct1 p) (pct1 lo) (pct1 hi)))
      (define (row label r k)
-       (define-values (p lo hi) (wilson-interval (vector-ref (simres-counts r) k) trials))
-       (printf "    ~a by own turn ~a: ~a   [~a, ~a]\n" label (add1 k) (pct1 p) (pct1 lo) (pct1 hi)))
+       (rate-line label "at end of turn" (simres-counts r) r k)
+       (rate-line label "ever reached by turn" (simres-ever-counts r) r k))
+     (define (diff-line kind what k)
+       (define-values (d hw) (paired-interval (car rs) (cadr rs) k #:kind kind))
+       (printf "    A - B  ~a ~a: ~a points  (~a)\n" what (add1 k)
+               (/ (round (* 100000.0 d)) 1000.0)
+               (if hw
+                   (format "+/- ~a, 95% on the paired difference" (/ (round (* 100000.0 hw)) 1000.0))
+                   "uncertainty unavailable: a paired interval needs at least 2 trials")))
+     (printf "Two measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some moment up to then (after setup, each draw, each action).\n")
      (cond
        [(not cmp?)
         (for ([k (in-range H)]) (row "" (car rs) k))]
@@ -205,10 +216,9 @@
         (printf "Compared pilots, same deals (paired by trial):\n  A = ~a\n  B = ~a\n"
                 (term->string (car insts)) (term->string (cadr insts)))
         (for ([k (in-range H)])
-          (row "A" (car rs) k) (row "B" (cadr rs) k)
-          (define-values (d hw) (paired-interval (car rs) (cadr rs) k))
-          (printf "    A - B  by own turn ~a: ~a points  (+/- ~a, 95% on the paired difference)\n"
-                  (add1 k) (/ (round (* 100000.0 d)) 1000.0) (/ (round (* 100000.0 hw)) 1000.0)))])
+          (row "A " (car rs) k) (row "B " (cadr rs) k)
+          (diff-line 'end "at end of turn" k)
+          (diff-line 'ever "ever reached by turn" k))])
      (print-excluded deck sc)
      (list s)]
     [else (pdl-fail "unknown engine goal ~a" f)]))

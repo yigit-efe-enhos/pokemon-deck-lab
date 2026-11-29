@@ -76,15 +76,49 @@
   (for-each atom-idx (car (compiled-pilot-setup cp)))
   (collect-nodes nodes)
   (for-each atom-idx (cond-atoms ev))
+  ;; Tie-break rule (documented): when a selector's filter can match several card
+  ;; names, the alphabetically first canonical name wins. For that to be exact, every
+  ;; name such a selector could choose among must be its own class, so add a name atom
+  ;; for each. Plain-name selectors need nothing; `first_basic` selects among `basic`.
+  (define (selector-filters ns)
+    (append-map
+     (lambda (n)
+       (case (car n)
+         [(try) (define a (cadr n))
+                (case (car a)
+                  [(bench_from_hand) (list (cadr a))]
+                  [(poffin pad) (cadr a)]
+                  [else '()])]
+         [(if) (selector-filters (caddr n))]
+         [else '()]))
+     ns))
+  (define (refine-names! fs)
+    (for ([f (in-list fs)] #:unless (name-filter? f))
+      (define p (filter->pred f))
+      (for ([e (in-list (deck-printing-entries deck))])
+        (define c (card-or-fail (car e)))
+        (when (p c) (atom-idx (card-name-id c))))))
+  (refine-names! (selector-filters nodes))        ; needed while playing
+  (define n-play (length atoms))
+  ;; Only the choice of Active at setup also needs them; afterwards those names are
+  ;; merged again (coarse classes), which keeps the play-phase state space small.
+  (refine-names! (append (car (compiled-pilot-setup cp))
+                         (if (eq? (cadr (compiled-pilot-setup cp)) 'first_basic) '(basic) '())))
   (define preds (map filter->pred atoms))
-  (define cls-hash (make-hash))
-  (for ([e (in-list (deck-printing-entries deck))])
-    (define c (card-or-fail (car e)))
-    (define sig (map (lambda (p) (and (p c) #t)) preds))
-    (hash-update! cls-hash sig (lambda (v) (cons (+ (car v) (cdr e)) (cons (car e) (cdr v)))) (cons 0 '())))
-  (define cls-list
-    (sort (hash->list cls-hash) string<?
-          #:key (lambda (e) (symbol->string (car (sort (cddr e) symbol<?))))))
+  (define (class-key e)   ; alphabetical by the class's least canonical name, then printing id
+    (define pids (sort (cddr e) symbol<?))
+    (define names (sort (map (lambda (p) (card-name-id (card-or-fail p))) pids) symbol<?))
+    (string-append (symbol->string (car names)) " " (symbol->string (car pids))))
+  ;; group printings by the truth of the first n atoms; entries: (sig size . printing-ids)
+  (define (group n)
+    (define h (make-hash))
+    (for ([e (in-list (deck-printing-entries deck))])
+      (define c (card-or-fail (car e)))
+      (define sig (for/list ([p (in-list preds)] [i (in-range n)]) (and (p c) #t)))
+      (hash-update! h sig (lambda (v) (cons (+ (car v) (cdr e)) (cons (car e) (cdr v)))) (cons 0 '())))
+    (sort (hash->list h) string<? #:key class-key))
+  (define fine-list (group (length atoms)))
+  (define cls-list (group n-play))
   ;; cls-list entries: (sig size . names)
   (define K (length cls-list))
   (define sizes (for/vector ([e cls-list]) (cadr e)))
@@ -94,10 +128,21 @@
   (define (classes-matching f)
     (define ai (atom-idx f))
     (for/list ([c (in-range K)] #:when (memb c ai)) c))
+  ;; fine classes, used only to enumerate the opening hand and choose the Active
+  (define fK (length fine-list))
+  (define fsizes (for/vector ([e fine-list]) (cadr e)))
+  (define fsigs (for/vector ([e fine-list]) (list->vector (car e))))
+  (define (fmemb c ai) (vector-ref (vector-ref fsigs c) ai))
+  (define (fclasses-matching f)
+    (define ai (atom-idx f))
+    (for/list ([c (in-range fK)] #:when (fmemb c ai)) c))
+  (define coarse-index
+    (for/hash ([e cls-list] [i (in-naturals)]) (values (car e) i)))
+  (define (coarse-of fc)    ; fine class index -> coarse class index
+    (hash-ref coarse-index (take (vector->list (vector-ref fsigs fc)) n-play)))
   (define basic-idx (atom-idx 'basic))
-  (define (one-class-of name)
-    (define cs (classes-matching name))
-    (and (pair? cs) (car cs)))
+  (define (classes-of name) (classes-matching name))
+  (define (first-in-hand st cs) (for/first ([c (in-list cs)] #:when (> (H st c) 0)) c))
   ;; ---- state layout ---------------------------------------------------------
   (define (H st c) (vector-ref st c))
   (define (B st c) (vector-ref st (+ K c)))
@@ -187,7 +232,8 @@
   ;; ---- actions --------------------------------------------------------------
   (define (first-with-hand st cs) (for/first ([c (in-list cs)] #:when (> (H st c) 0)) c))
   (define (apply-bench f dist)
-    (define cs (classes-matching f))
+    ;; only Basic Pokémon go to the Bench from hand (a Stage 1 must evolve onto one)
+    (define cs (filter (lambda (c) (memb c basic-idx)) (classes-matching f)))
     (define out (make-hash))
     (for ([(st w) (in-hash dist)])
       (define c (and (> (bench-space st) 0) (first-with-hand st cs)))
@@ -203,12 +249,13 @@
     (remove-duplicates
      (append-map (lambda (f) (filter (lambda (c) (class-eligible? c pred)) (classes-matching f))) prefs)))
   (define (apply-poffin prefs limit dist)
-    (define pc (one-class-of 'buddy_buddy_poffin))
+    (define pcs (classes-of 'buddy_buddy_poffin))
     (define cand (candidates prefs poffin-eligible-filter))
     (define out (make-hash))
     (for ([(st w) (in-hash dist)])
       (cond
-        [(and pc (> (H st pc) 0) (> (bench-space st) 0))
+        [(and (first-in-hand st pcs) (> (bench-space st) 0))
+         (define pc (first-in-hand st pcs))
          (define st1 (upd st (ioff 0 pc) -1))
          (for ([r (in-list (resolve-state st1 cand))])
            (define st2
@@ -222,12 +269,13 @@
         [else (dist-add! out st w)]))
     (note! out))
   (define (apply-pad prefs dist)
-    (define pc (one-class-of 'poke_pad))
+    (define pcs (classes-of 'poke_pad))
     (define cand (candidates prefs pad-eligible-filter))
     (define out (make-hash))
     (for ([(st w) (in-hash dist)])
       (cond
-        [(and pc (> (H st pc) 0))
+        [(first-in-hand st pcs)
+         (define pc (first-in-hand st pcs))
          (define st1 (upd st (ioff 0 pc) -1))
          (for ([r (in-list (resolve-state st1 cand))])
            (define s (car r))
@@ -236,13 +284,14 @@
         [else (dist-add! out st w)]))
     (note! out))
   (define (apply-lillie dist)
-    (define lc (one-class-of 'lillies_determination))
+    (define lcs (classes-of 'lillies_determination))
     (define legal-seat? (not (eq? (scenario-seat scen) 'first)))   ; first player: no Supporter on turn 1
     (define can (make-hash))
     (define out (make-hash))
     (for ([(st w) (in-hash dist)])
       (cond
-        [(and lc legal-seat? (> (H st lc) 0) (= (vector-ref st SUPP) 0))
+        [(and legal-seat? (first-in-hand st lcs) (= (vector-ref st SUPP) 0))
+         (define lc (first-in-hand st lcs))
          (define st1 (upd (set-at st SUPP 1) (ioff 0 lc) -1))
          ;; shuffle the remaining hand into the deck
          (define st2
@@ -299,30 +348,30 @@
   ;; ---- initial hands (kept seven), setup, prizes -----------------------------------
   (define keep-weight 0)
   (define hands '())  ; list of (x-vector . numerator)
-  (let ([x (make-vector K 0)])
+  (let ([x (make-vector fK 0)])
     (let loop ([i 0] [r HAND] [wnum 1])
       (cond
-        [(= i K)
+        [(= i fK)
          (when (= r 0)
-           (define has-basic (for/or ([c (in-range K)]) (and (memb c basic-idx) (> (vector-ref x c) 0))))
+           (define has-basic (for/or ([c (in-range fK)]) (and (fmemb c basic-idx) (> (vector-ref x c) 0))))
            (when has-basic
              (set! keep-weight (+ keep-weight wnum))
              (set! hands (cons (cons (vector-copy* x) wnum) hands))))]
         [else
-         (define rest-cap (for/sum ([j (in-range (add1 i) K)]) (vector-ref sizes j)))
-         (for ([k (in-range 0 (add1 (min (vector-ref sizes i) r)))])
+         (define rest-cap (for/sum ([j (in-range (add1 i) fK)]) (vector-ref fsizes j)))
+         (for ([k (in-range 0 (add1 (min (vector-ref fsizes i) r)))])
            (when (<= (- r k) rest-cap)
              (vector-set! x i k)
-             (loop (add1 i) (- r k) (* wnum (choose (vector-ref sizes i) k)))
+             (loop (add1 i) (- r k) (* wnum (choose (vector-ref fsizes i) k)))
              (vector-set! x i 0)))])))
   (when (zero? keep-weight)
     (pdl-fail "keep condition has probability 0: the deck has no Basic Pokémon, so every opening seven is a mulligan"))
   (define prefer-classes
     (remove-duplicates
-     (append-map (lambda (f) (filter (lambda (c) (memb c basic-idx)) (classes-matching f)))
+     (append-map (lambda (f) (filter (lambda (c) (fmemb c basic-idx)) (fclasses-matching f)))
                  (car (compiled-pilot-setup cp)))))
   (define otherwise (cadr (compiled-pilot-setup cp)))
-  (define first-basic-classes (for/list ([c (in-range K)] #:when (memb c basic-idx)) c))
+  (define first-basic-classes (for/list ([c (in-range fK)] #:when (fmemb c basic-idx)) c))
   (define init (make-hash))
   (for ([h (in-list hands)])
     (define x (car h))
@@ -333,10 +382,11 @@
     (unless active
       (pdl-fail "setup: the kept hand has no Basic the pilot's `active(...)` accepts (add otherwise(first_basic))"))
     (define st (make-vector (+ (* 5 K) 2) 0))
-    (for ([c (in-range K)])
-      (vector-set! st c (- (vector-ref x c) (if (= c active) 1 0)))
-      (vector-set! st (ioff 3 c) (- (vector-ref sizes c) (vector-ref x c))))
-    (vector-set! st ACTIVE active)
+    (for ([fc (in-range fK)])
+      (define c (coarse-of fc))
+      (vector-set! st c (+ (vector-ref st c) (- (vector-ref x fc) (if (= fc active) 1 0))))
+      (vector-set! st (ioff 3 c) (+ (vector-ref st (ioff 3 c)) (- (vector-ref fsizes fc) (vector-ref x fc)))))
+    (vector-set! st ACTIVE (coarse-of active))
     (dist-add! init st (/ (cdr h) keep-weight)))
   (note! init)
   ;; setup success, then the turn: draw, then the pilot's statements

@@ -8,7 +8,7 @@
 (require racket/list racket/math racket/string
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "expr.rkt" "pilot.rkt")
 (provide (struct-out ci) (struct-out slot) (struct-out gs) (struct-out simres)
-         simulate-trials run-one-trial run-trial wilson-interval paired-interval instances-of
+         simulate-trials run-one-trial run-trial run-trial/ever wilson-interval paired-interval instances-of
          make-gs gs-top-names)
 
 (struct ci (name serial pid) #:transparent)                ; card instance: name-id, serial, printing id
@@ -16,7 +16,10 @@
 (struct gs (deck hand discard slots supp turn prizes) #:mutable #:transparent)
 
 ;; trials: list of per-trial vectors of booleans (one per own turn)
-(struct simres (n horizon counts trials seed))
+;; counts / trials: the event at the END of own turn k.  ever-counts / ever-trials:
+;; the event held at SOME checkpoint up to turn k (after setup, after each turn's draw,
+;; and after every action), so a hit that is undone later in the same turn is remembered.
+(struct simres (n horizon counts ever-counts trials ever-trials seed))
 
 (define PRIZES 6)
 (define BENCH-MAX 5)
@@ -70,7 +73,14 @@
           [(pred (car l)) (values (car l) (append (reverse acc) (cdr l)))]
           [else (loop (cdr l) (cons (car l) acc))])))
 
-(define (hand-find g pred) (for/first ([k (in-list (gs-hand g))] #:when (pred k)) k))
+;; Tie-break rule shared with the exact engine: when a selector's filter matches
+;; several cards, the alphabetically first canonical name wins (then printing id).
+(define (card<? a b)
+  (define na (symbol->string (ci-name a))) (define nb (symbol->string (ci-name b)))
+  (cond [(string<? na nb) #t] [(string<? nb na) #f]
+        [else (symbol<? (ci-pid a) (ci-pid b))]))
+(define (pick-first cards) (and (pair? cards) (car (sort cards card<?))))
+(define (hand-find g pred) (pick-first (filter pred (gs-hand g))))
 (define (hand-remove! g c) (set-gs-hand! g (remove c (gs-hand g) eq?)))
 (define (discard! g c) (set-gs-discard! g (cons c (gs-discard g))))
 
@@ -89,7 +99,7 @@
     (hand-remove! g pf) (discard! g pf)
     (let loop ([ps prefs] [remaining (min limit (bench-space g))])
       (unless (or (null? ps) (<= remaining 0))
-        (define found (for/first ([k (in-list (gs-deck g))] #:when (and (poffin-eligible? k) (matches? (car ps) k))) k))
+        (define found (pick-first (filter (lambda (k) (and (poffin-eligible? k) (matches? (car ps) k))) (gs-deck g))))
         (cond
           [found (set-gs-deck! g (remove found (gs-deck g) eq?))
                  (put-on-bench! g found)
@@ -103,7 +113,7 @@
     (hand-remove! g pd) (discard! g pd)
     (define found
       (for/or ([f (in-list prefs)])
-        (for/first ([k (in-list (gs-deck g))] #:when (and (pad-eligible? k) (matches? f k))) k)))
+        (pick-first (filter (lambda (k) (and (pad-eligible? k) (matches? f k))) (gs-deck g)))))
     (when found
       (set-gs-deck! g (remove found (gs-deck g) eq?))
       (set-gs-hand! g (cons found (gs-hand g))))
@@ -158,12 +168,12 @@
     [(evolve) (do-evolve g (cadr act))]
     [(recon) (do-recon g (cadr act))]))
 
-(define (exec! ns g seat)
+(define (exec! ns g seat [checkpoint void])
   (for ([n (in-list ns)])
     (case (car n)
       [(phase) (void)]
-      [(try) (do-action g (cadr n) seat)]
-      [(if) (when (cond-eval (cadr n) g) (exec! (caddr n) g seat))])))
+      [(try) (do-action g (cadr n) seat) (checkpoint)]
+      [(if) (when (cond-eval (cadr n) g) (exec! (caddr n) g seat checkpoint))])))
 
 ;; ---- one trial -------------------------------------------------------------------------
 ;; deck-cards: list of card instances. order: #f (shuffle) or an explicit list of
@@ -181,9 +191,10 @@
   (define prefs (car setup))
   (define otherwise (cadr setup))
   (define active
-    (or (for*/first ([f (in-list prefs)] [k (in-list hand)] #:when (and (basic-card? k) (matches? f k))) k)
+    (or (for/or ([f (in-list prefs)])
+          (pick-first (filter (lambda (k) (and (basic-card? k) (matches? f k))) hand)))
         (and (eq? otherwise 'first_basic)
-             (for/first ([k (in-list (sort hand symbol<? #:key ci-name))] #:when (basic-card? k)) k))))
+             (pick-first (filter basic-card? hand)))))
   (unless active (pdl-fail "setup: the kept hand has no Basic the pilot's `active(...)` accepts"))
   (gs deck (remove active hand eq?) '() (list (slot (list active) 0 #f)) #f 0 prizes))
 
@@ -194,19 +205,31 @@
 
 ;; like run-one-trial, but also returns the final game state (for fixtures)
 (define (run-trial deck-cards cp ev seat horizon #:order [order #f])
+  (define-values (end ever g) (run-trial/ever deck-cards cp ev seat horizon #:order order))
+  (values end g))
+
+;; -> (values end-of-turn-vector ever-reached-vector final-state), each vector of booleans per own turn
+(define (run-trial/ever deck-cards cp ev seat horizon #:order [order #f])
   (parameterize ([pred-cache (make-hash)])
     (define g (make-gs deck-cards (compiled-pilot-setup cp) order))
-    (define r
-     (for/vector ([k (in-range 1 (add1 horizon))])
+    (define seen #f)
+    (define (checkpoint) (when (and (not seen) (cond-eval ev g)) (set! seen #t)))
+    (checkpoint)                                     ; the setup position counts
+    (define ends (make-vector horizon #f))
+    (define evers (make-vector horizon #f))
+    (for ([k (in-range 1 (add1 horizon))])
       (set-gs-turn! g k)
       (set-gs-supp! g #f)
       (for ([s (in-list (gs-slots g))]) (set-slot-recon! s #f))
       (draw! g 1)
+      (checkpoint)
       (define ns (hash-ref (compiled-pilot-nodes-by-turn cp) k
                            (lambda () (pdl-fail "pilot ~a has no turn(~a, ...) program" (compiled-pilot-name cp) k))))
-      (exec! ns g seat)
-      (cond-eval ev g)))
-    (values r g)))
+      (exec! ns g seat checkpoint)
+      (vector-set! ends (sub1 k) (cond-eval ev g))
+      (checkpoint)
+      (vector-set! evers (sub1 k) seen))
+    (values ends evers g)))
 
 (define (gs-top-names g n) (map ci-name (take (gs-deck g) (min n (length (gs-deck g))))))
 
@@ -225,14 +248,16 @@
 (define (simulate-trials deck scen-seat horizon cp event-cond trials seed)
   (define cards (instances-of deck))
   (define counts (make-vector horizon 0))
-  (define per-trial
-    (for/vector #:length trials ([i (in-range trials)])
+  (define ever-counts (make-vector horizon 0))
+  (define-values (ends evers)
+    (for/lists (es vs) ([i (in-range trials)])
       (parameterize ([current-pseudo-random-generator (make-pseudo-random-generator)])
         (random-seed (trial-seed seed i))
-        (define r (run-one-trial cards cp event-cond scen-seat horizon))
-        (for ([b (in-vector r)] [k (in-naturals)]) (when b (vector-set! counts k (add1 (vector-ref counts k)))))
-        r)))
-  (simres trials horizon counts per-trial seed))
+        (define-values (e v g) (run-trial/ever cards cp event-cond scen-seat horizon))
+        (for ([b (in-vector e)] [k (in-naturals)]) (when b (vector-set! counts k (add1 (vector-ref counts k)))))
+        (for ([b (in-vector v)] [k (in-naturals)]) (when b (vector-set! ever-counts k (add1 (vector-ref ever-counts k)))))
+        (values e v))))
+  (simres trials horizon counts ever-counts (list->vector ends) (list->vector evers) seed))
 
 ;; ---- statistics --------------------------------------------------------------------------
 (define (wilson-interval k n [z 1.96])
@@ -242,11 +267,18 @@
   (define half (/ (* z (sqrt (+ (/ (* p (- 1 p)) n) (/ (* z z) (* 4 n n))))) denom))
   (values (exact->inexact p) (- center half) (+ center half)))
 
-;; paired difference A - B over the same trials: mean, 95% half-width
-(define (paired-interval ra rb turn-index [z 1.96])
+;; paired difference A - B over the same trials: (values mean half-width-or-#f).
+;; kind: 'end (event at the end of turn k) or 'ever (held at some point by turn k).
+;; The 95% half-width needs a variance estimate, so it is #f (unavailable) for one trial.
+(define (paired-interval ra rb turn-index [z 1.96] #:kind [kind 'end])
   (define n (simres-n ra))
-  (define ds (for/list ([a (in-vector (simres-trials ra))] [b (in-vector (simres-trials rb))])
+  (define va (if (eq? kind 'ever) (simres-ever-trials ra) (simres-trials ra)))
+  (define vb (if (eq? kind 'ever) (simres-ever-trials rb) (simres-trials rb)))
+  (define ds (for/list ([a (in-vector va)] [b (in-vector vb)])
                (- (if (vector-ref a turn-index) 1 0) (if (vector-ref b turn-index) 1 0))))
   (define mean (/ (apply + ds) n))
-  (define var (/ (for/sum ([d ds]) (let ([x (- d mean)]) (* x x))) (max 1 (sub1 n))))
-  (values (exact->inexact mean) (* z (sqrt (/ (exact->inexact var) n)))))
+  (cond
+    [(< n 2) (values (exact->inexact mean) #f)]
+    [else
+     (define var (/ (for/sum ([d ds]) (let ([x (- d mean)]) (* x x))) (sub1 n)))
+     (values (exact->inexact mean) (* z (sqrt (/ (exact->inexact var) n))))]))

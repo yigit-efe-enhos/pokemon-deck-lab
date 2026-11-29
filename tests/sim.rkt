@@ -138,16 +138,17 @@
   (define out (session-output "simulate(riley, dragapult_by_three, in_play(dragapult_ex), dragapult_with_recon, 3000, 99).\n"))
   (has #rx"ESTIMATE \\(seeded simulation" out)
   (has #rx"Trials: 3000   seed: 99   interval: 95% Wilson" out)
-  (has #rx"by own turn 1: 0.0%" out)
-  (has #rx"by own turn 2: 0.0%" out)
-  (has #rx"by own turn 3: [0-9.]+%   \\[[0-9.]+%, [0-9.]+%\\]" out)
+  (has #rx"at end of turn 1: 0.0%" out)
+  (has #rx"ever reached by turn 2: 0.0%" out)
+  (has #rx"at end of turn 3: [0-9.]+%   \\[[0-9.]+%, [0-9.]+%\\]" out)
+  (has #rx"ever reached by turn 3: [0-9.]+%   \\[[0-9.]+%, [0-9.]+%\\]" out)
   (has #rx"Excluded effects that could matter.*Ultra Ball x3" out))
 
 (test-case "Recon enabled vs deliberately unused, paired on the same deals"
   (define out (session-output "simulate_compare(riley, dragapult_by_three, in_play(dragapult_ex), dragapult_with_recon, dragapult_recon_unused, 20000, 4242).\n"))
   (has #rx"paired by trial" out)
-  (has #rx"A - B  by own turn 3: -?[0-9.]+ points  \\(\\+/- [0-9.]+, 95% on the paired difference\\)" out)
-  (define m (regexp-match #rx"A - B  by own turn 3: (-?[0-9.]+) points  \\(\\+/- ([0-9.]+)" out))
+  (has #rx"A - B  ever reached by turn 3: -?[0-9.]+ points  \\(\\+/- [0-9.]+, 95% on the paired difference\\)" out)
+  (define m (regexp-match #rx"A - B  at end of turn 3: (-?[0-9.]+) points  \\(\\+/- ([0-9.]+)" out))
   (define d (string->number (cadr m))) (define hw (string->number (caddr m)))
   (check-true (> (- d hw) 0) (format "Recon should help by turn 3: diff ~a +/- ~a" d hw)))
 

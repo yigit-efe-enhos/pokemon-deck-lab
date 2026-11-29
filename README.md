@@ -5,7 +5,7 @@ play after my first turn, and how much of that is the fourth Lillie's
 Determination?" Written in Racket (tested with v9.3 CS). No network, no keys.
 
     make          # build
-    make test     # 96 tests (about two minutes)
+    make test     # 105 tests (about two minutes)
     make demo     # the whole tour, ~15 s
     ./bin/pdl repl                        # type queries yourself
     ./bin/pdl run examples/accepted.pdl   # the five accepted examples
