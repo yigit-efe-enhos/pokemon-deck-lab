@@ -59,7 +59,13 @@ async function idle(p) { await p.waitForFunction(() => !document.querySelector('
   await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 12 }); await p.waitForTimeout(400);
   s = await S(e);
   check('browsing keeps query/check/result', s.menuOpen && s.checked[0] === 'Budew' && s.sentence.includes('Budew is 28.48%') && s.query.includes('budew'), s);
-  await dreepy.click(); await idle(p);
+  check('description keeps numeric spans after the full intro', await p.evaluate(() => Object.values(window.__lab.stages()).every(st => st.desc().terms.every(t => typeof t.start === 'number' && typeof t.end === 'number'))), null);
+  await dreepy.click();
+  // regression: after a played intro the first frames of an edit must keep the query row in order
+  await p.waitForTimeout(45);
+  const rowOrder = await e.evaluate(li => [...li.querySelectorAll('.xq-actors .g.code')].filter(g => +g.style.opacity > .9 && !g.className.includes('r-glue')).map(g => ({ ch: g.textContent, x: +/translate\(([-\d.]+)px/.exec(g.style.transform)[1] })).sort((a, b) => a.x - b.x).map(g => g.ch).join(''));
+  check('edit after intro: query row stays in order while it moves', rowOrder.startsWith('prob(riley,kept_seven,in_hand('), rowOrder);
+  await idle(p);
   s = await S(e);
   check('select Dreepy updates query', s.query === 'prob(riley, kept_seven, in_hand(dreepy), P).', s.query);
   check('select Dreepy updates English + result', s.sentence.endsWith('contains Dreepy is 51.38%.') && s.out.includes('292215/568762'), s);

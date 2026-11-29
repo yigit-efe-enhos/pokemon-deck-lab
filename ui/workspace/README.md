@@ -66,3 +66,27 @@ python3 ui/workspace/tests/opening-check.test.py
 
 The HTTP tests start local workspace servers and exercise the browser's `/api/explain` route with
 the compiled checker and with deliberately mismatching and unavailable checkers.
+
+## Lean check in the answer display
+
+`check.js` turns `result.openingChecks` into what the player sees, beside the answer each check covers:
+
+| Status | Beside the exact value | Details (`Why?`) |
+| --- | --- | --- |
+| `agreement` | quiet `✓ Checked by Lean` (`Lean agrees` for a shared typed error) | what was checked in plain English, the exact fraction, and that Lean independently counted the qualifying hands for the deck and conditions the engine supplied; technical detail one level deeper |
+| `disagreement` | `! Lean disagrees`, plus a full-border alert that is visible without opening anything | both outcomes; when the fractions agree but the requests differ, what differed (card groups, event, observation, deck rows) and the request to replay |
+| `unavailable` | `– Lean check unavailable` | why (not built, disabled, failed, timed out, unreadable reply); the engine's result is shown as usual |
+| `unsupported` | `– Not checked by Lean`, only beside a probability answer | the question is not an opening-hand probability, so there is no check |
+
+A check is shown on the answer it was computed for. A probability cell shows it through `openingCheck`.
+A probability inside a metric or arithmetic (`2 * prob(...)` → `392/885`) has no cell of its own, so it
+gets an "Inside this answer" line with the inner `196/885`, and the panel says that only that part was
+checked. When a term is edited the old check and its panel clear at once and a "Checking the new
+answer" note stands in; the reply then rebuilds everything, and an open `Why?` stays open on the new
+answer. Rapid edits keep the newest reply only.
+
+```sh
+node ui/workspace/tests/lean-check.test.js   # starts its own servers: real checker, two wrong ones, a missing one
+```
+
+The older binomial explanation is still available as `Show the counting`.

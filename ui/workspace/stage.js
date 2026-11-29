@@ -132,7 +132,7 @@
 
     /* ----- DOM for a description ----- */
     function build(d) {
-      D = d; terms = d.terms.slice().sort(function (a, b) { return a.start - b.start; }); byId = {};
+      D = d; terms = d.terms.map(function (t) { return Object.assign({}, t); }).sort(function (a, b) { return a.start - b.start; }); byId = {};
       terms.forEach(function (T) { byId[T.id] = T; });
       // source row
       code.textContent = "";
@@ -230,7 +230,7 @@
         T.srcR = firstRect(T.srcEl, base);
         var fr = firstRect(T.phEl, base);
         T.tipFin = { x: fr.x + fr.w / 2, y: fr.y - 3 };
-        T.start = { x: T.srcR.x + T.srcR.w * .52, y: T.srcR.b + 3 };
+        T.arrowFrom = { x: T.srcR.x + T.srcR.w * .52, y: T.srcR.b + 3 };
         if (T.mode === "anchor") {
           T.ai = T.phrase.indexOf(T.text);
           var a0 = T.mid[T.ai] || m0, a1 = T.mid[T.ai + T.text.length - 1] || m1;
@@ -313,7 +313,7 @@
       var alpha = clamp(k * 6) * (.61 - .17 * j);
       if (!editable(T)) alpha *= 1 - j;
       var path = arrows[T.id];
-      if (k > 0 && tip.y > T.start.y + 8 && alpha > .002) { path.setAttribute("d", arrowD(T.start.x, T.start.y, tip.x, tip.y)); path.style.opacity = alpha; }
+      if (k > 0 && tip.y > T.arrowFrom.y + 8 && alpha > .002) { path.setAttribute("d", arrowD(T.arrowFrom.x, T.arrowFrom.y, tip.x, tip.y)); path.style.opacity = alpha; }
       else { path.removeAttribute("d"); }
       // source highlight: wipes in left to right, temporary ones clear right to left
       var w = tween(T.tl.wipe, t) * (editable(T) ? 1 : 1 - tween(plan.cleanup, t));

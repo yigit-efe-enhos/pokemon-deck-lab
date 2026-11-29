@@ -281,16 +281,37 @@
     var r = res && res.result; if (!r || r.rows.length !== 1) return [];
     return r.rows[0].filter(function (c) { return c.kind === "probability"; });
   }
+  // card name -> display label for the list a result was computed on (same keys the engine uses)
+  function labelsFor(text) {
+    var m = {};
+    parseRows(text || "").forEach(function (r) {
+      var name = cardName(r.label), key = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+      if (key && !m[key]) m[key] = name.replace(/'/g, "’");
+    });
+    return m;
+  }
+  function checkContext(entry) {
+    var rv = revOf(entry);
+    if (!entry.lcOpen) entry.lcOpen = {};
+    return { entryId: entry.id, open: entry.lcOpen, labels: labelsFor(rv && rv.text),
+             deckName: rv ? (rv.name || "the deck") + " (list r" + entry.rev + ", " + rv.count + " cards)" : "the deck",
+             deckNote: rv ? (rv.name || "deck") + ", list r" + entry.rev + ", " + rv.count + " cards" : "" };
+  }
   function paintResult(entry, out) {
     var res = entry.res, r = res.result;
+    var lc = LeanCheck.build(res, checkContext(entry)), lcx = checkContext(entry);
     out.textContent = "";
     if (entry.editError) { out.appendChild(el("div", "diag", "Edit not applied: " + entry.editError)); }
     if (r.status === "values" && r.rows.length === 1) {
       var line = el("div", "line"), shown = false;
       r.rows[0].forEach(function (c) {
         if (c.kind === "probability" || (c.kind === "number" && c.exact.indexOf("/") >= 0)) {
-          var x = el("span", "exact"); x.innerHTML = esc(c.var) + " = <b>" + esc(c.exact) + "</b> exactly (" + esc(c.display.replace(/ \(.*\)$/, "")) + " rounded for display)";
+          var x = el("span", "exact");
+          x.innerHTML = c.kind === "probability"
+            ? esc(c.var) + " = <b>" + esc(c.exact) + "</b> exactly (" + esc(c.display.replace(/ \(.*\)$/, "")) + " rounded for display)"
+            : esc(c.var) + " = <b>" + esc(c.exact) + "</b> exactly (" + esc(c.display.replace(/^.*?\(/, "").replace(/\)$/, "")) + ")";
           line.appendChild(x); shown = true;
+          var it = lc.byKey["b0:" + c.var]; if (it) line.appendChild(LeanCheck.indicator(it, lcx));
         }
       });
       if (shown) out.appendChild(line);
@@ -298,11 +319,12 @@
       var tb = el("table"), hr = el("tr");
       r.vars.forEach(function (v) { hr.appendChild(el("th", null, v)); });
       tb.appendChild(hr);
-      r.rows.forEach(function (row) {
+      r.rows.forEach(function (row, ri) {
         var tr = el("tr");
         row.forEach(function (c) {
           var td = el("td", null, c.display);
           if (c.kind === "probability") td.appendChild(el("small", null, c.exact));
+          var it = lc.byKey["b" + ri + ":" + c.var]; if (it) td.appendChild(LeanCheck.indicator(it, lcx));
           tr.appendChild(td);
         });
         tb.appendChild(tr);
@@ -316,6 +338,8 @@
     } else if (r.status === "error") {
       out.appendChild(el("div", "diag", "Undefined: " + r.message));
     }
+    lc.unlinked.forEach(function (it) { out.appendChild(LeanCheck.innerLine(it, lcx)); });
+    lc.below.forEach(function (b) { out.appendChild(b); });
     if (r.output && r.output.trim()) {
       if (r.estimate) out.appendChild(el("span", "est", "Estimate from a seeded simulation, not an exact value"));
       out.appendChild(el("pre", null, r.output.replace(/\s+$/, "")));
@@ -325,7 +349,7 @@
     var meta = el("div", "line");
     meta.appendChild(el("span", null, "List r" + entry.rev + (rv ? ", " + rv.count + " cards" : "") + (res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s on the engine" : "")));
     if (/^\s*(\?-\s*)?prob\(/.test(res.query) && r.status === "values" && r.rows.length === 1) {
-      var wb = el("button", "why-btn xq-why", "Why?"); wb.type = "button"; wb.setAttribute("aria-expanded", "false");
+      var wb = el("button", "why-btn xq-why", "Show the counting"); wb.type = "button"; wb.setAttribute("aria-expanded", "false");
       wb.addEventListener("click", function () { toggleWhy(entry, out, wb); });
       meta.appendChild(wb);
     }
@@ -334,10 +358,11 @@
   function toggleWhy(entry, out, wb) {
     var box = out.querySelector(".why");
     if (box) { var open = box.hidden; box.hidden = !open; wb.setAttribute("aria-expanded", open); return; }
-    var rv = revOf(entry);
+    var rv = revOf(entry), asked = entry.query, seq0 = entry.seq || 0;
     wb.disabled = true;
     post("/api/run", { name: rv ? rv.name : nameEl.value, text: rv ? rv.text : deckEl.value, query: entry.query }).then(function (r2) {
       wb.disabled = false;
+      if (!wb.isConnected || entry.query !== asked || (entry.seq || 0) !== seq0) return;   // the answer changed meanwhile
       if (!r2.ok || !r2.why) { out.appendChild(el("p", "note", "No step-by-step explanation is available for this query form.")); return; }
       var b = renderWhy({ id: "x" + entry.id, res: r2 }); b.hidden = false; out.appendChild(b);
       wb.setAttribute("aria-expanded", "true");
@@ -353,6 +378,7 @@
     stage.update(local);
     entry.query = local.query;
     var out = li.querySelector(".xq-out"); out.classList.add("pending");
+    LeanCheck.clear(out);   // the old check belongs to the old answer
     var rv = revOf(entry);
     post("/api/explain", { name: rv ? rv.name : nameEl.value, text: rv ? rv.text : deckEl.value, query: entry.res.query, edits: entry.pending })
       .then(function (res) { return res; }, function () { return { ok: false, message: "the local engine server did not answer" }; })
