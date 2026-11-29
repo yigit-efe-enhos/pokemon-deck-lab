@@ -7,6 +7,7 @@
 ;;                         turn(1, Stmt...))
 ;;   Stmt ::= try(Action) | unless(Cond, Stmt...) | when(Cond, Stmt...) | phase(Label) | proc(args)
 ;;   Action ::= bench_from_hand(F) | poffin(prefer(F...), limit(N)) | pad(prefer(F...)) | lillie
+;;            | evolve(F) | recon(prefer(F...))     (evolve/recon: simulator only)
 ;;   Cond   ::= in_play(F) | in_hand(F) | not(C) | and(C...) | or(C...) | true
 ;; Conditions may only read what the player has observed: hand and board.
 ;; There is no recursion and no loop, so every pilot is a finite script.
@@ -21,7 +22,7 @@
 ;; nodes: expanded list of (try ACT) | (if COND NODES) | (phase L)
 (struct compiled-pilot (name setup nodes-by-turn actions) #:transparent)
 
-(define action-kinds '(bench_from_hand poffin pad lillie))
+(define action-kinds '(bench_from_hand poffin pad lillie evolve recon))
 
 (define hidden-functors '(in_deck in_prizes prizes deck top_card deck_order library))
 
@@ -117,6 +118,13 @@
         (unless (and (= 1 (length a)) (cmp? (car a)) (eq? (cmp-f (car a)) 'prefer))
           (pdl-fail "pad needs prefer(F...), got `~a`" (term->string t)))
         (list 'pad (cmp-args (car a)))]
+       [(evolve)
+        (unless (= 1 (length a)) (pdl-fail "evolve takes the card to evolve into, e.g. evolve(drakloak)"))
+        (list 'evolve (car a))]
+       [(recon)
+        (unless (and (= 1 (length a)) (cmp? (car a)) (eq? (cmp-f (car a)) 'prefer))
+          (pdl-fail "recon needs prefer(F...): the priority list for the card taken into hand, got `~a`" (term->string t)))
+        (list 'recon (cmp-args (car a)))]
        [else (pdl-fail "unknown action `~a`; actions are ~a" (cmp-f t)
                        (string-join (map symbol->string action-kinds) ", "))])]
     [else (pdl-fail "unknown action `~a`; actions are ~a" (term->string t)
@@ -196,6 +204,8 @@
     [(bench_from_hand) (format "bench_from_hand(~a)" (term->string (cadr a)))]
     [(poffin) (format "poffin(prefer(~a), limit(~a))" (render-filters (cadr a)) (caddr a))]
     [(pad) (format "pad(prefer(~a))" (render-filters (cadr a)))]
+    [(evolve) (format "evolve(~a)" (term->string (cadr a)))]
+    [(recon) (format "recon(prefer(~a))" (render-filters (cadr a)))]
     [(lillie) "lillie"]))
 (define (render-nodes ns indent)
   (append-map

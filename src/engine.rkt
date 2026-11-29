@@ -68,7 +68,8 @@
                  [(pad) (for-each atom-idx (cadr a))
                         (unless (andmap name-filter? (cadr a)) (atom-idx pad-eligible-filter))
                         (atom-idx 'poke_pad)]
-                 [(lillie) (atom-idx 'lillies_determination)])]
+                 [(lillie) (atom-idx 'lillies_determination)]
+                 [else (pdl-fail "the exact engine does not implement `~a` (it needs evolution timing and deck order); use simulate(...), which gives a labeled estimate" (car a))])]
         [(if) (for-each atom-idx (cond-atoms (cadr n))) (collect-nodes (caddr n))]
         [else (void)])))
   (atom-idx 'basic)

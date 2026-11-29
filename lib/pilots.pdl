@@ -39,3 +39,45 @@ scenario(on_the_draw_pad, seat(second), opponent(quiet), bonus_draws(0), through
          effects(bench_from_hand, poffin, pad, lillie)).
 scenario(on_the_play_pad, seat(first), opponent(quiet), bonus_draws(0), through(own_turn(1)),
          effects(bench_from_hand, poffin, pad, lillie)).
+
+% ---------------------------------------------------------------------------
+% Dreepy -> Drakloak -> Dragapult ex over own turns 1-3 (use simulate/6).
+% Pilot priorities, declared in source:
+%   evolution: Dragapult ex before Drakloak; never on own turn 1, never on a
+%              Pokemon that entered play or evolved this turn (the simulator enforces it)
+%   search:    Poffin for Dreepy (up to 2) while no Dragapult ex is in play;
+%              Pad takes Drakloak if a Dreepy is in play and none is held, else Dreepy
+%   Recon Directive (each Drakloak, once per turn): keep the first of
+%              Dragapult ex, Drakloak, Dreepy that is among the top two; the other
+%              goes to the bottom; if neither matches keep the top card
+%   Lillie's Determination: only if no Dragapult ex is in play or held.
+procedure(evolve_up, try(evolve(dragapult_ex)), try(evolve(drakloak))).
+procedure(develop(Recon),
+  evolve_up, Recon, evolve_up,
+  try(bench_from_hand(dreepy)), try(bench_from_hand(dreepy)),
+  unless(in_play(dragapult_ex), try(poffin(prefer(dreepy), limit(2)))),
+  when(and(in_play(dreepy), not(in_hand(drakloak))), try(pad(prefer(drakloak, dreepy)))),
+  unless(in_play(or(dreepy, drakloak, dragapult_ex)), try(pad(prefer(dreepy)))),
+  try(bench_from_hand(dreepy)),
+  evolve_up, Recon, evolve_up).
+procedure(dragapult_turn(Recon),
+  develop(Recon),
+  unless(or(in_play(dragapult_ex), in_hand(dragapult_ex)), try(lillie), develop(Recon))).
+
+pilot(dragapult_with_recon,
+  setup(active(prefer(dreepy), otherwise(first_basic)), bench(none)),
+  turn(1, dragapult_turn(try(recon(prefer(dragapult_ex, drakloak, dreepy))))),
+  turn(2, dragapult_turn(try(recon(prefer(dragapult_ex, drakloak, dreepy))))),
+  turn(3, dragapult_turn(try(recon(prefer(dragapult_ex, drakloak, dreepy)))))).
+
+% Same deck and same pilot, but Recon Directive is deliberately never used.
+pilot(dragapult_recon_unused,
+  setup(active(prefer(dreepy), otherwise(first_basic)), bench(none)),
+  turn(1, dragapult_turn(finish)),
+  turn(2, dragapult_turn(finish)),
+  turn(3, dragapult_turn(finish))).
+
+scenario(dragapult_by_three, seat(second), opponent(quiet), bonus_draws(0), through(own_turn(3)),
+         effects(bench_from_hand, evolve, recon, poffin, pad, lillie)).
+scenario(dragapult_by_three_first, seat(first), opponent(quiet), bonus_draws(0), through(own_turn(3)),
+         effects(bench_from_hand, evolve, recon, poffin, pad, lillie)).

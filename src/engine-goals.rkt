@@ -2,15 +2,16 @@
 ;; REPL glue for pilots, scenarios and opening-turn queries.
 (require racket/list racket/string
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "expr.rkt" "prob.rkt"
-         "pilot.rkt" "engine.rkt")
-(provide make-engine-state engine-goal? solve-engine-goal est-run-exact est-scenario!)
+         "pilot.rkt" "engine.rkt" "sim.rkt")
+(provide make-engine-state engine-goal? solve-engine-goal est-run-exact est-scenario! est-compile)
 
 (struct est (scenarios pilots procs))
 (define (make-engine-state) (est (make-hasheq) (make-hasheq) (make-hasheq)))
 
 (define (engine-goal? f n)
   (or (eq? f 'procedure) (eq? f 'pilot) (eq? f 'scenario)
-      (and (eq? f 'prob) (= n 5)) (and (eq? f 'report) (= n 4))))
+      (and (eq? f 'prob) (= n 5)) (and (eq? f 'report) (= n 4))
+      (and (eq? f 'simulate) (= n 6)) (and (eq? f 'simulate_compare) (= n 7))))
 
 (define (atom! t what)
   (unless (symbol? t) (pdl-fail "~a must be an atom, got `~a`" what (term->string t)))
@@ -94,6 +95,7 @@
   (printf "Engine: ~a classes, ~a states explored, ~a ms\n" (xres-classes res) (xres-states res)
           (inexact->exact (round (xres-ms res)))))
 
+(define (est-compile st inst) (compile-pilot (est-pilots st) (est-procs st) inst))
 (define (est-scenario! st sc) (hash-set! (est-scenarios st) (scenario-name sc) sc))
 
 ;; Look up the named scenario and pilot, compile, and run the exact engine.
@@ -102,6 +104,38 @@
                        (lambda () (pdl-fail "unknown scenario ~a; define it with scenario(name, seat(first|second), through(own_turn(1)), effects(...))" sc-name))))
   (define cp (compile-pilot (est-pilots st) (est-procs st) inst))
   (values (run-exact deck sc cp event #:rules rl) cp sc))
+
+(define (check-enabled cp sc)
+  (for ([a (in-list (compiled-pilot-actions cp))])
+    (unless (memq a (scenario-effects sc))
+      (pdl-fail "pilot ~a uses action `~a`, which scenario ~a does not enable (enabled: ~a)"
+                (compiled-pilot-name cp) a (scenario-name sc)
+                (string-join (map symbol->string (scenario-effects sc)) ", ")))))
+
+(define (pct1 x) (format "~a%" (/ (round (* 100000.0 x)) 1000.0)))
+
+(define (print-sim-header deck sc event inst cp trials seed)
+  (printf "ESTIMATE (seeded simulation on labeled cards; not an exact value)\n")
+  (printf "Question: P(~a) at the end of each own turn 1..~a, ~a\n" (term->string event) (scenario-horizon sc) (seat-words (scenario-seat sc)))
+  (printf "Deck ~a (~a cards), kept seven, six hidden prizes, opponent quiet (no state-changing play)\n" (deck-name deck) (deck-size deck))
+  (printf "Scenario ~a: enabled actions: ~a\n" (scenario-name sc) (string-join (map symbol->string (scenario-effects sc)) ", "))
+  (printf "Pilot ~a (expanded; it reads only the hand and the board):\n" (term->string inst))
+  (for ([l (in-list (render-compiled cp))]) (printf "    ~a\n" l))
+  (printf "Trials: ~a   seed: ~a   interval: 95% Wilson\n" trials seed))
+
+(define (print-excluded deck sc)
+  (define enabled-cards
+    (append (if (memq 'poffin (scenario-effects sc)) '(buddy_buddy_poffin) '())
+            (if (memq 'pad (scenario-effects sc)) '(poke_pad) '())
+            (if (memq 'lillie (scenario-effects sc)) '(lillies_determination) '())))
+  (define names
+    (for/list ([e (in-list (deck-name-entries deck))]
+               #:when (let ([c (lookup-name (car e))])
+                        (and (not (memq (car e) enabled-cards))
+                             (ormap (lambda (t) (memq t '(search draw hand-shuffle-draw bench-trigger-search ability-draw))) (card-tags c)))))
+      (format "~a x~a" (card-name (lookup-name (car e))) (cdr e))))
+  (printf "Excluded effects that could matter (counted, drawn, prized, shuffled, never played): ~a\n"
+          (if (null? names) "none" (string-join names ", "))))
 
 (define (solve-engine-goal st f args s get-deck unify-last)
   (case f
@@ -140,4 +174,37 @@
        [else
         (define u (unify-last (pval (xres-prob res))))
         (if u (list u) '())])]
+    [(simulate simulate_compare)
+     (define deck (get-deck (car args)))
+     (define sc (hash-ref (est-scenarios st) (cadr args)
+                          (lambda () (pdl-fail "unknown scenario ~a" (cadr args)))))
+     (define event (caddr args))
+     (define cmp? (eq? f 'simulate_compare))
+     (define insts (if cmp? (list (cadddr args) (list-ref args 4)) (list (cadddr args))))
+     (define trials (list-ref args (if cmp? 5 4)))
+     (define seed (list-ref args (if cmp? 6 5)))
+     (unless (and (exact-integer? trials) (> trials 0)) (pdl-fail "trials must be a positive integer"))
+     (unless (and (exact-integer? seed) (>= seed 0)) (pdl-fail "seed must be a nonnegative integer"))
+     (define ev (norm-cond event))
+     (define cps (for/list ([i insts]) (compile-pilot (est-pilots st) (est-procs st) i)))
+     (for ([cp cps]) (check-enabled cp sc))
+     (define H (scenario-horizon sc))
+     (define rs (for/list ([cp cps]) (simulate-trials deck (scenario-seat sc) H cp ev trials seed)))
+     (print-sim-header deck sc event (car insts) (car cps) trials seed)
+     (define (row label r k)
+       (define-values (p lo hi) (wilson-interval (vector-ref (simres-counts r) k) trials))
+       (printf "    ~a by own turn ~a: ~a   [~a, ~a]\n" label (add1 k) (pct1 p) (pct1 lo) (pct1 hi)))
+     (cond
+       [(not cmp?)
+        (for ([k (in-range H)]) (row "" (car rs) k))]
+       [else
+        (printf "Compared pilots, same deals (paired by trial):\n  A = ~a\n  B = ~a\n"
+                (term->string (car insts)) (term->string (cadr insts)))
+        (for ([k (in-range H)])
+          (row "A" (car rs) k) (row "B" (cadr rs) k)
+          (define-values (d hw) (paired-interval (car rs) (cadr rs) k))
+          (printf "    A - B  by own turn ~a: ~a points  (+/- ~a, 95% on the paired difference)\n"
+                  (add1 k) (/ (round (* 100000.0 d)) 1000.0) (/ (round (* 100000.0 hw)) 1000.0)))])
+     (print-excluded deck sc)
+     (list s)]
     [else (pdl-fail "unknown engine goal ~a" f)]))
