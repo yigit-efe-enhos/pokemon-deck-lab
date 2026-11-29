@@ -1,7 +1,7 @@
 # Default target compiles the entry point; bin/pdl runs it.
 RACO ?= raco
 
-.PHONY: all test demo accepted repl verify-python catalog clean
+.PHONY: all test demo accepted repl verify-python catalog supplement clean
 all:
 	$(RACO) make src/main.rkt
 
@@ -28,6 +28,10 @@ verify-python:
 # normal builds and queries are offline and read the committed data/catalog file).
 catalog:
 	python3 tools/build_catalog.py
+
+# Re-fetch the supplement (Limitless pages for printings the dataset lacks); needs network.
+supplement:
+	python3 tools/fetch_supplement.py
 
 clean:
 	find . -name compiled -type d -prune -exec rm -rf {} +

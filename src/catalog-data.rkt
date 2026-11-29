@@ -11,14 +11,14 @@
 (define cached #f)
 
 (define (rec->card r)
-  (define-values (pid nid name code num mark st stage subcat verdict hp rb frm et atk tags sub fid setid reld)
+  (define-values (pid nid name code num mark st stage subcat verdict hp rb frm et atk tags sub fid setid reld basis efrom source)
     (apply values r))
   (card pid nid name st stage subcat
         (format "~a ~a" code num)
-        (format "PokemonTCG/pokemon-tcg-data set ~a (see data/catalog/COVERAGE.md)" setid)
+        (format "~a (set ~a; see data/catalog/COVERAGE.md)" source setid)
         'unmodeled hp rb frm
         (for/list ([a (in-list atk)]) (list (car a) (cadr a)))
-        et #f tags code num mark verdict sub fid reld))
+        et #f tags code num mark verdict sub fid reld basis efrom source))
 
 ;; Returns the standard catalog (read once per process).
 (define (standard-catalog)
@@ -37,7 +37,8 @@
      (define meta
        `((name . "Standard (English, international)")
          (date . ,(hget 'date)) (source . ,(hget 'source)) (commit . ,(hget 'commit))
-         (corpus-sha256 . ,(hget 'corpus-sha256)) (legal-marks . ,(hget 'legal-marks))
+         (corpus-sha256 . ,(hget 'corpus-sha256)) (supplement-sha256 . ,(hget 'supplement-sha256))
+         (legal-marks . ,(hget 'legal-marks)) (ban-list . ,(hget 'ban-list))
          (printings . ,(hget 'printings))))
      (set! cached (make-cat (map rec->card recs) meta))
      cached]))

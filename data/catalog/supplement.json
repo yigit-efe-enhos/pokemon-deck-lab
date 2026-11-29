@@ -1,0 +1,5186 @@
+{
+ "evidence": [
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Jet Energy",
+   "name_id": "jet_energy",
+   "number": "252",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "SSP",
+   "sha256": "3a7952dbe125945f5d1ae1301989ccd7278cdf8b164eafe5d896b721b2835ddf",
+   "text": "Jet Energy Energy - Special Energy As long as this card is attached to a Pokémon, it provides [ C ] Energy. When you attach this card from your hand to 1 of your Benched Pokémon, switch that Pokémon with your Active Pokémon.",
+   "typeline": "Energy - Special Energy",
+   "url": "https://limitlesstcg.com/cards/SSP/252"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Luminous Energy",
+   "name_id": "luminous_energy",
+   "number": "226",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "TWM",
+   "sha256": "25f523722c67520c2492c666e159675905aa7f171392cbc99d2033c9aac4a82b",
+   "text": "Luminous Energy Energy - Special Energy As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time. If the Pokémon this card is attached to has any other Special Energy attached, this card provides [ C ] Energy instead.",
+   "typeline": "Energy - Special Energy",
+   "url": "https://limitlesstcg.com/cards/TWM/226"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Jet Energy",
+   "name_id": "jet_energy",
+   "number": "190",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "PAL",
+   "sha256": "10611e79ae736225f46da4dcda1cd66c4f3d24b43038826ec0c3654b7f60915e",
+   "text": "Jet Energy Energy - Special Energy As long as this card is attached to a Pokémon, it provides [ C ] Energy. When you attach this card from your hand to 1 of your Benched Pokémon, switch that Pokémon with your Active Pokémon.",
+   "typeline": "Energy - Special Energy",
+   "url": "https://limitlesstcg.com/cards/PAL/190"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Luminous Energy",
+   "name_id": "luminous_energy",
+   "number": "191",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "PAL",
+   "sha256": "e5800578f5565d2aa59ebc3d5532540c78a7362353dfa20e241b7e8dd0c3bcc6",
+   "text": "Luminous Energy Energy - Special Energy As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time. If the Pokémon this card is attached to has any other Special Energy attached, this card provides [ C ] Energy instead.",
+   "typeline": "Energy - Special Energy",
+   "url": "https://limitlesstcg.com/cards/PAL/191"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": null,
+   "name": "Fairy Energy",
+   "name_id": "fairy_energy",
+   "number": "140",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "XY",
+   "sha256": "861c4d1fe18f0c12d6462ad466e40024c35964a2487df67d80af8c9430fb49a3",
+   "text": "Fairy Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/XY/140"
+  }
+ ],
+ "not_found": [
+  "MEP 93",
+  "SVP 190",
+  "SVP 191",
+  "SVP 192",
+  "SVP 213",
+  "SVP 214",
+  "SVP 215"
+ ],
+ "records": [
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Grass Energy",
+   "name_id": "grass_energy",
+   "number": "1",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "5fbc02b9c3cf73a483a6a8634bb2b9f8d309bf47168eb6e45b7a8e2eed20c667",
+   "text": "Grass Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/1"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Fire Energy",
+   "name_id": "fire_energy",
+   "number": "2",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "707c493cabb160b3ef6cf21553476796bf15e94d55f3606b7025db63d88bf7f3",
+   "text": "Fire Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/2"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Water Energy",
+   "name_id": "water_energy",
+   "number": "3",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "bdcca577634b10ad133d8ff7e2855ff24ee05b0253017371f83aaa4d1acf713a",
+   "text": "Water Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/3"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Lightning Energy",
+   "name_id": "lightning_energy",
+   "number": "4",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "8d169ef733660eca522db1f64017e2cef8ec6f59074513b9af5c0d5fb4e63d9a",
+   "text": "Lightning Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/4"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Psychic Energy",
+   "name_id": "psychic_energy",
+   "number": "5",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "92f5d331a9f64066284efcf2136c0fa6854cd740974b20253bac3f552d9f4e1e",
+   "text": "Psychic Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/5"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Fighting Energy",
+   "name_id": "fighting_energy",
+   "number": "6",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "b42c5504dfbd7c323f828a19d8915a3eeb7fc325a3a20ac170da1151e464da69",
+   "text": "Fighting Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/6"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Darkness Energy",
+   "name_id": "darkness_energy",
+   "number": "7",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "c8a54beaaa2886609b3b65d26abce531a403403fd4a21ce70ece4293204db526",
+   "text": "Darkness Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/7"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Metal Energy",
+   "name_id": "metal_energy",
+   "number": "8",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "7a91eeaa338e5b7072b71e95730d721ce9caa6219f231e8119fa5cbd2a5b1fa8",
+   "text": "Metal Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/8"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Grass Energy",
+   "name_id": "grass_energy",
+   "number": "9",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "c90c61165960a266faaf05f779d2a80a365be12fc2cc11faef2428ffe1ef4f03",
+   "text": "Grass Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/9"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Fire Energy",
+   "name_id": "fire_energy",
+   "number": "10",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "9ea545e7eeb082d909db18325ea12e95407755c3a6ecc0ee593b129afffc170b",
+   "text": "Fire Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/10"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Water Energy",
+   "name_id": "water_energy",
+   "number": "11",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "ad356c0e3f6d08017717e45658c4fdb56e64d1d58bcab9dace0f98875814e742",
+   "text": "Water Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/11"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Lightning Energy",
+   "name_id": "lightning_energy",
+   "number": "12",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "b2c2ed587c50546e57bef8e6cc4efc007079846fd604f93269aad765451f08de",
+   "text": "Lightning Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/12"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Psychic Energy",
+   "name_id": "psychic_energy",
+   "number": "13",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "0d8afa39f4d8f0a0177e85060117396f651aabe90777ca6f2f63171fe0abea2e",
+   "text": "Psychic Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/13"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Fighting Energy",
+   "name_id": "fighting_energy",
+   "number": "14",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "3ad8afdd5d7a9badb40e7858d801c54bd913ca14191696917746dc8230bf1689",
+   "text": "Fighting Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/14"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Darkness Energy",
+   "name_id": "darkness_energy",
+   "number": "15",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "5a667b66d3c21d8b232e49826ced15b48db376fdb517cb6769c1553dbf859309",
+   "text": "Darkness Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/15"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": null,
+   "name": "Metal Energy",
+   "name_id": "metal_energy",
+   "number": "16",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEE",
+   "sha256": "a124c20ee70b6bb5e418de3811fcbc8e785dbcc1fd3e176a9362aad2a0fd0116",
+   "text": "Metal Energy Energy - Basic Energy",
+   "typeline": "Energy - Basic Energy",
+   "url": "https://limitlesstcg.com/cards/MEE/16"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "grass",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "140",
+     "name": "Solar Beam"
+    }
+   ],
+   "has_ability": true,
+   "hp": 160,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Meganium",
+   "name_id": "meganium",
+   "number": "1",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "c353d88c35a7a755a451806e017708afb811862731187bba4dac6995cb3cc56b",
+   "text": "Meganium - Grass - 160 HP Pokémon - Stage 2 - Evolves from Bayleef Ability: Wild Growth Each Basic [ G ] Energy attached to all of your Pokémon provides [ G ] [ G ] Energy. The effect of Wild Growth doesn't stack. Weakness: Fire Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Bayleef",
+   "url": "https://limitlesstcg.com/cards/MEP/1"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water"
+     ],
+     "damage": "",
+     "name": "Bring Down"
+    },
+    {
+     "cost": [
+      "water"
+     ],
+     "damage": "110",
+     "name": "Water Shot"
+    }
+   ],
+   "has_ability": false,
+   "hp": 150,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Inteleon",
+   "name_id": "inteleon",
+   "number": "2",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "baf58da373a1828b926d2baba7c3c2d093ea0b5881fdbb5244b2524498feca7a",
+   "text": "Inteleon - Water - 150 HP Pokémon - Stage 2 - Evolves from Drizzile W Bring Down Choose a Pokémon in play (yours or your opponent's) that has the least HP remaining, except for this Pokémon, and it is Knocked Out. Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 2 - Evolves from Drizzile",
+   "url": "https://limitlesstcg.com/cards/MEP/2"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "",
+     "name": "Powerful Hand"
+    }
+   ],
+   "has_ability": true,
+   "hp": 140,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Alakazam",
+   "name_id": "alakazam",
+   "number": "3",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "05fec4cc0ccb8462b86d530c7b2f04e1decf24e32b3c6da9104734bb59aa4dcc",
+   "text": "Alakazam - Psychic - 140 HP Pokémon - Stage 2 - Evolves from Kadabra Ability: Psychic Draw Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may use this Ability. Draw 3 cards. Weakness: Darkness Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Stage 2 - Evolves from Kadabra",
+   "url": "https://limitlesstcg.com/cards/MEP/3"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting",
+      "fighting"
+     ],
+     "damage": "50",
+     "name": "Power Gem"
+    }
+   ],
+   "has_ability": true,
+   "hp": 110,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Lunatone",
+   "name_id": "lunatone",
+   "number": "4",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "c2df755dcda124e0e7ae92cfb67f0964cb6be6e9c816a5c3d8fc9d342132fc86",
+   "text": "Lunatone - Fighting - 110 HP Pokémon - Basic Ability: Lunar Cycle Once during your turn, if you have Solrock in play, you may discard a Basic [ F ] Energy card from your hand in order to use this Ability. Draw 3 cards. You can't use more than 1 Lunar Cycle Ability each turn. Weakness: Grass Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/4"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "",
+     "name": "Pull"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Drifloon",
+   "name_id": "drifloon",
+   "number": "5",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "b7c26bd1b5c7312c7b74d9ddf4b8fd169093c24e20fe984dbc197534d0de4a5c",
+   "text": "Drifloon - Psychic - 70 HP Pokémon - Basic P Pull Flip a coin. If heads, switch in 1 of your opponent's Benched Pokémon to the Active Spot. Weakness: Darkness Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/5"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "",
+     "name": "Creepy Wind"
+    },
+    {
+     "cost": [
+      "psychic",
+      "psychic"
+     ],
+     "damage": "110",
+     "name": "Balloon Return"
+    }
+   ],
+   "has_ability": false,
+   "hp": 110,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Drifblim",
+   "name_id": "drifblim",
+   "number": "6",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "699301699b399aebcd1f2305a87af7af9484f3253dba5401e0dd1049aac058ce",
+   "text": "Drifblim - Psychic - 110 HP Pokémon - Stage 1 - Evolves from Drifloon P Creepy Wind Your opponent's Active Pokémon is now Confused. Weakness: Darkness Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Drifloon",
+   "url": "https://limitlesstcg.com/cards/MEP/6"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "20",
+     "name": "Ram"
+    }
+   ],
+   "has_ability": true,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Psyduck",
+   "name_id": "psyduck",
+   "number": "7",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "3d06f252676df90136a7dcdd8130b0fd7cf447d2fee4e2fac7a01df1ef588920",
+   "text": "Psyduck - Water - 70 HP Pokémon - Basic Ability: Damp Pokémon in play (both yours and your opponent's) lose any Ability that requires the Pokémon using it to Knock Out itself. Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/7"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "60+",
+     "name": "Hydro Pump"
+    }
+   ],
+   "has_ability": true,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Golduck",
+   "name_id": "golduck",
+   "number": "8",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "b1bea1b5a17bb188ef679b897c887a4cb43dcf1c8bd4351a58afde8eec84cedd",
+   "text": "Golduck - Water - 120 HP Pokémon - Stage 1 - Evolves from Psyduck Ability: Damp Pokémon in play (both yours and your opponent's) lose any Ability that requires the Pokémon using it to Knock Out itself. Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Psyduck",
+   "url": "https://limitlesstcg.com/cards/MEP/8"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "",
+     "name": "Powerful Hand"
+    }
+   ],
+   "has_ability": true,
+   "hp": 140,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Alakazam",
+   "name_id": "alakazam",
+   "number": "9",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "9db1120f684fcb37694e8ffb5d451586b5504f8971aef138e0956c1deb94afdc",
+   "text": "Alakazam - Psychic - 140 HP Pokémon - Stage 2 - Evolves from Kadabra Ability: Psychic Draw Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may use this Ability. Draw 3 cards. Weakness: Darkness Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Stage 2 - Evolves from Kadabra",
+   "url": "https://limitlesstcg.com/cards/MEP/9"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting"
+     ],
+     "damage": "30",
+     "name": "Accelerating Stab"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Riolu",
+   "name_id": "riolu",
+   "number": "10",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "e483481717db39d5ad8283b251740e68e081fa4d6355150f9717e14e8e35b88c",
+   "text": "Riolu - Fighting - 80 HP Pokémon - Basic F Accelerating Stab 30 During your next turn, this Pokémon can't use Accelerating Stab. Weakness: Psychic Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/10"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "40",
+     "name": "Strafe"
+    },
+    {
+     "cost": [
+      "fire",
+      "psychic",
+      "colorless"
+     ],
+     "damage": "300",
+     "name": "Illusory Impulse"
+    }
+   ],
+   "has_ability": false,
+   "hp": 280,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Mega Latias ex",
+   "name_id": "mega_latias_ex",
+   "number": "11",
+   "ptype": "dragon",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "fe6337915bc6399b39bf991503db18c40da71d9cc659acef76157733125018cd",
+   "text": "Mega Latias ex - Dragon - 280 HP Pokémon - Basic C Strafe 40 You may switch this Pokémon with 1 of your Benched Pokémon. Weakness: none Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/11"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting"
+     ],
+     "damage": "130",
+     "name": "Aura Jab"
+    },
+    {
+     "cost": [
+      "fighting",
+      "fighting"
+     ],
+     "damage": "270",
+     "name": "Mega Brave"
+    }
+   ],
+   "has_ability": false,
+   "hp": 340,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Mega Lucario ex",
+   "name_id": "mega_lucario_ex",
+   "number": "12",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "6b77c83f40fa1a3ebddbefbd1abd941095c518c45b003ab2103ae4f6de102e16",
+   "text": "Mega Lucario ex - Fighting - 340 HP Pokémon - Stage 1 - Evolves from Riolu F Aura Jab 130 Attach up to 3 Basic [ F ] Energy cards from your discard pile to your Benched Pokémon in any way you like. Weakness: Psychic Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Riolu",
+   "url": "https://limitlesstcg.com/cards/MEP/12"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+     ],
+     "damage": "240",
+     "name": "Jungle Dump"
+    }
+   ],
+   "has_ability": true,
+   "hp": 380,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Mega Venusaur ex",
+   "name_id": "mega_venusaur_ex",
+   "number": "13",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "40b41b37314e05e86bd6e5973d63337c7d124f96202d0f820ce5ef26222fde2a",
+   "text": "Mega Venusaur ex - Grass - 380 HP Pokémon - Stage 2 - Evolves from Ivysaur Ability: Solar Transfer As often as you like during your turn, you may use this Ability. Move a Basic [ G ] Energy from 1 of your Pokémon to another of your Pokémon. Weakness: Fire Resistance: none Retreat: 4",
+   "typeline": "Pokémon - Stage 2 - Evolves from Ivysaur",
+   "url": "https://limitlesstcg.com/cards/MEP/13"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire"
+     ],
+     "damage": "220",
+     "name": "Infernal Slash"
+    }
+   ],
+   "has_ability": false,
+   "hp": 140,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Ceruledge",
+   "name_id": "ceruledge",
+   "number": "14",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "f6a1d4fbc417a4d838b86a4e6d701541d46d343cfc2feebead10649475508c4a",
+   "text": "Ceruledge - Fire - 140 HP Pokémon - Stage 1 - Evolves from Charcadet R Infernal Slash 220 Discard 4 Basic [ R ] Energy cards from your hand. If you can't discard 4 cards in this way, this attack does nothing. Weakness: Water Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Charcadet",
+   "url": "https://limitlesstcg.com/cards/MEP/14"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "colorless"
+     ],
+     "damage": "50+",
+     "name": "Limit Break"
+    }
+   ],
+   "has_ability": false,
+   "hp": 130,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Zacian",
+   "name_id": "zacian",
+   "number": "15",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "6b71d17f172935b7265e96eda8bedacb96f08e3bddb2fa8567b12b907b06f15f",
+   "text": "Zacian - Psychic - 130 HP Pokémon - Basic PC Limit Break 50+ If your opponent has 3 or fewer Prize cards remaining, this attack does 90 more damage. Weakness: Metal Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/15"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting",
+      "fighting"
+     ],
+     "damage": "130",
+     "name": "Cutting Wind"
+    }
+   ],
+   "has_ability": true,
+   "hp": 150,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Flygon",
+   "name_id": "flygon",
+   "number": "16",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "4d7a55067cfff2d1a91157a3dbb3f00d103b9a93a3fc4b683a1e6eaf01cefb14",
+   "text": "Flygon - Fighting - 150 HP Pokémon - Stage 2 - Evolves from Vibrava Ability: Sandy Flapping Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may use this Ability. You may also use this Ability if this Pokémon is in the Active Spot and is Knocked Out by damage from an attack from your opponent's Pokémon. Discard the top 2 cards of your opponent's deck. Weakness: Grass Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 2 - Evolves from Vibrava",
+   "url": "https://limitlesstcg.com/cards/MEP/16"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness",
+      "darkness",
+      "colorless"
+     ],
+     "damage": "100",
+     "name": "Gentle Slap"
+    }
+   ],
+   "has_ability": true,
+   "hp": 140,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Toxtricity",
+   "name_id": "toxtricity",
+   "number": "17",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "fb276941a0a54b65f202b8fdd5383ce838b3486717854e98e2593ef5472c60e2",
+   "text": "Toxtricity - Darkness - 140 HP Pokémon - Stage 1 - Evolves from Toxel Ability: Sinister Surge Once during your turn, you may use this Ability. Search your deck for a Basic [ D ] Energy card and attach it to 1 of your Benched [ D ] Pokémon. Then, shuffle your deck. If you attached Energy to a Pokémon in this way, place 2 damage counters on that Pokémon. Weakness: Fighting Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Toxel",
+   "url": "https://limitlesstcg.com/cards/MEP/17"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Collect"
+    }
+   ],
+   "has_ability": false,
+   "hp": 60,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Cottonee",
+   "name_id": "cottonee",
+   "number": "18",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "d32d61e79e0e1718ffa8707b4bcd13f4e7cd8a9fdae884c2349508075341eeac",
+   "text": "Cottonee - Psychic - 60 HP Pokémon - Basic C Collect Draw a card. Weakness: Metal Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/18"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Healing Fluff"
+    },
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "50",
+     "name": "U-turn"
+    }
+   ],
+   "has_ability": false,
+   "hp": 90,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Whimsicott",
+   "name_id": "whimsicott",
+   "number": "19",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "fd8d98d7ec7e4a29f081f63361c6b5e922bfbe228b86678c3e97061474f0f13b",
+   "text": "Whimsicott - Psychic - 90 HP Pokémon - Stage 1 - Evolves from Cottonee C Healing Fluff Heal all damage from 1 of your Benched Pokémon. Weakness: Metal Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Cottonee",
+   "url": "https://limitlesstcg.com/cards/MEP/19"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness"
+     ],
+     "damage": "10",
+     "name": "Dig Claws"
+    },
+    {
+     "cost": [
+      "darkness",
+      "darkness"
+     ],
+     "damage": "30",
+     "name": "Scratch"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Sneasel",
+   "name_id": "sneasel",
+   "number": "20",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "7f11bc15fd9e3ca0258abeb254d11c9c654ceb3ee39ff04b413214ab5ed3af85",
+   "text": "Sneasel - Darkness - 70 HP Pokémon - Basic D Dig Claws 10 Weakness: Grass Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/20"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness",
+      "darkness"
+     ],
+     "damage": "20+",
+     "name": "Retaliatory Claw"
+    },
+    {
+     "cost": [
+      "darkness",
+      "darkness"
+     ],
+     "damage": "60",
+     "name": "Cut"
+    }
+   ],
+   "has_ability": false,
+   "hp": 90,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Weavile",
+   "name_id": "weavile",
+   "number": "21",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "756d1f718a8bdbedbffeb6e2bd6e0138724de31252e8e4b82efa6aa2bd7d0b87",
+   "text": "Weavile - Darkness - 90 HP Pokémon - Stage 1 - Evolves from Sneasel DD Retaliatory Claw 20+ If this Pokémon's remaining HP is 50 or less, this attack does 170 more damage. Weakness: Grass Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Sneasel",
+   "url": "https://limitlesstcg.com/cards/MEP/21"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire"
+     ],
+     "damage": "",
+     "name": "Gather Strength"
+    },
+    {
+     "cost": [
+      "fire"
+     ],
+     "damage": "10",
+     "name": "Chop"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Charcadet",
+   "name_id": "charcadet",
+   "number": "22",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "73ac720fee909a27acde94d4bb6cdbbcad1aa8e224e9c892761533d37374d718",
+   "text": "Charcadet - Fire - 70 HP Pokémon - Basic R Gather Strength Search your deck for up to 2 Basic Energy cards, reveal them, and put them into your hand. Then, shuffle your deck. Weakness: Water Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/22"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire"
+     ],
+     "damage": "90×",
+     "name": "Inferno X"
+    }
+   ],
+   "has_ability": false,
+   "hp": 360,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Mega Charizard X ex",
+   "name_id": "mega_charizard_x_ex",
+   "number": "23",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "c79c04ec6456d2005cb4dbcc481ead42e7ffd851ffac1fccc486d48054af190d",
+   "text": "Mega Charizard X ex - Fire - 360 HP Pokémon - Stage 2 - Evolves from Charmeleon RR Inferno X 90× Discard any amount of [ R ] Energy from among your Pokémon, and this attack does 90 damage for each card you discarded in this way. Weakness: Water Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Charmeleon",
+   "url": "https://limitlesstcg.com/cards/MEP/23"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire",
+      "colorless"
+     ],
+     "damage": "110",
+     "name": "Fire Wing"
+    }
+   ],
+   "has_ability": true,
+   "hp": 190,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Oricorio ex",
+   "name_id": "oricorio_ex",
+   "number": "24",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "42b223f2c2496af7603a3ac1a96a8c92f63fa8a17ea18f3638e896cd0ffd0c96",
+   "text": "Oricorio ex - Fire - 190 HP Pokémon - Basic Ability: Excited Turbo As often as you like during your turn, if you have any [ R ] Mega Evolution Pokémon ex in play, you may use this Ability. Attach a Basic [ R ] Energy card from your hand to 1 of your Benched [ R ] Pokémon. Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/24"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "200+",
+     "name": "Rapid-Fire Combo"
+    }
+   ],
+   "has_ability": true,
+   "hp": 300,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Mega Kangaskhan ex",
+   "name_id": "mega_kangaskhan_ex",
+   "number": "25",
+   "ptype": "colorless",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "9ff75e8cf040087c63350efb2e93c10a6f379d3835e4432522ff7a68f19c6c24",
+   "text": "Mega Kangaskhan ex - Colorless - 300 HP Pokémon - Basic Ability: Run Errand Once during your turn, if this Pokémon is in the Active Spot, you may use this Ability. Draw 2 cards. You can't use more than 1 Run Errand Ability each turn. Weakness: Fighting Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/25"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "",
+     "name": "Soothing Melody"
+    },
+    {
+     "cost": [
+      "psychic",
+      "colorless"
+     ],
+     "damage": "50",
+     "name": "Magical Shot"
+    }
+   ],
+   "has_ability": false,
+   "hp": 90,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Meloetta",
+   "name_id": "meloetta",
+   "number": "26",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "6aa9e5742c384be0b98532df7cd4e69ceea6c70ad05e7c9ddbf52ed6ce7477f4",
+   "text": "Meloetta - Psychic - 90 HP Pokémon - Basic P Soothing Melody Heal 120 damage from 1 of your Benched [ P ] Pokémon. Weakness: Darkness Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/26"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness"
+     ],
+     "damage": "40",
+     "name": "Spooky Shot"
+    }
+   ],
+   "has_ability": false,
+   "hp": 100,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Haunter",
+   "name_id": "haunter",
+   "number": "27",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "87d2eebe59eb408c34f84c6b348b6c0266ea11c69bdb1dc4f685bcea21f506f6",
+   "text": "Haunter - Darkness - 100 HP Pokémon - Stage 1 - Evolves from Gastly D Spooky Shot 40 Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Gastly",
+   "url": "https://limitlesstcg.com/cards/MEP/27"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Celebratory Fanfare",
+   "name_id": "celebratory_fanfare",
+   "number": "28",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "98e3d933e66f3ad48cb12d10c8caf9c82a2d26be286a703a9d227d5d73bbf671",
+   "text": "Celebratory Fanfare Trainer - Stadium Once during each player's turn, that player may heal 10 damage from each of their Pokémon. If a player healed any damage in this way, their turn ends.",
+   "typeline": "Trainer - Stadium",
+   "url": "https://limitlesstcg.com/cards/MEP/28"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire"
+     ],
+     "damage": "90×",
+     "name": "Inferno X"
+    }
+   ],
+   "has_ability": false,
+   "hp": 360,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Mega Charizard X ex",
+   "name_id": "mega_charizard_x_ex",
+   "number": "29",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "ad4d29bbd37a942973f2c36fa5de0446a962b893315dc6595bdcb4d07b2e3363",
+   "text": "Mega Charizard X ex - Fire - 360 HP Pokémon - Stage 2 - Evolves from Charmeleon RR Inferno X 90× Discard any amount of [ R ] Energy from among your Pokémon, and this attack does 90 damage for each card you discarded in this way. Weakness: Water Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Charmeleon",
+   "url": "https://limitlesstcg.com/cards/MEP/29"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire",
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Explosion Y"
+    }
+   ],
+   "has_ability": false,
+   "hp": 360,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mega Charizard Y ex",
+   "name_id": "mega_charizard_y_ex",
+   "number": "30",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "d4c2c6283e416e544a98f173498a814da1baef0ce819bd23c6050b3398552532",
+   "text": "Mega Charizard Y ex - Fire - 360 HP Pokémon - Stage 2 - Evolves from Charmeleon RRC Explosion Y Discard 3 Energy from this Pokémon, and this attack does 280 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.) Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 2 - Evolves from Charmeleon",
+   "url": "https://limitlesstcg.com/cards/MEP/30"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "70",
+     "name": "Shred"
+    },
+    {
+     "cost": [
+      "fire",
+      "lightning",
+      "lightning",
+      "colorless"
+     ],
+     "damage": "250",
+     "name": "Rampaging Thunder"
+    }
+   ],
+   "has_ability": false,
+   "hp": 130,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "N's Zekrom",
+   "name_id": "ns_zekrom",
+   "number": "31",
+   "ptype": "dragon",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "9fee27198200c2b3f7a600d90a2180720c0a7f646970b43401b78675d9ca9115",
+   "text": "N's Zekrom - Dragon - 130 HP Pokémon - Basic CCC Shred 70 This attack's damage isn't affected by any effects on your opponent's Active Pokémon. Weakness: none Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/31"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "",
+     "name": "Overflowing Wishes"
+    },
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "50×",
+     "name": "Mega Symphonia"
+    }
+   ],
+   "has_ability": false,
+   "hp": 360,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Mega Gardevoir ex",
+   "name_id": "mega_gardevoir_ex",
+   "number": "32",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "d9fb9af6f8bc74f6d00ece199c8462ae9b5af94b39d890266361a1260814070a",
+   "text": "Mega Gardevoir ex - Psychic - 360 HP Pokémon - Stage 2 - Evolves from Kirlia P Overflowing Wishes For each of your Benched Pokémon, search your deck for a Basic [ P ] Energy card and attach it to that Pokémon. Then, shuffle your deck. Weakness: Darkness Resistance: Fighting Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Kirlia",
+   "url": "https://limitlesstcg.com/cards/MEP/32"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting"
+     ],
+     "damage": "130",
+     "name": "Aura Jab"
+    },
+    {
+     "cost": [
+      "fighting",
+      "fighting"
+     ],
+     "damage": "270",
+     "name": "Mega Brave"
+    }
+   ],
+   "has_ability": false,
+   "hp": 340,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Mega Lucario ex",
+   "name_id": "mega_lucario_ex",
+   "number": "33",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "c03ad415af2890a6879586d4607659e603dd12d04a82cc2a5b4a0123ceec170e",
+   "text": "Mega Lucario ex - Fighting - 340 HP Pokémon - Stage 1 - Evolves from Riolu F Aura Jab 130 Attach up to 3 Basic [ F ] Energy cards from your discard pile to your Benched Pokémon in any way you like. Weakness: Psychic Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Riolu",
+   "url": "https://limitlesstcg.com/cards/MEP/33"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "70+",
+     "name": "Giant Bouquet"
+    }
+   ],
+   "has_ability": false,
+   "hp": 360,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mega Meganium ex",
+   "name_id": "mega_meganium_ex",
+   "number": "34",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "6f3e3a7d8d48c804e9d44bb6a16bd0ef24a174da30362e3c16f021b1b6ee679e",
+   "text": "Mega Meganium ex - Grass - 360 HP Pokémon - Stage 2 - Evolves from Bayleef CCC Giant Bouquet 70+ This attack does 50 more damage for each [ G ] Energy attached to this Pokémon. Weakness: Fire Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Bayleef",
+   "url": "https://limitlesstcg.com/cards/MEP/34"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire",
+      "colorless"
+     ],
+     "damage": "320",
+     "name": "Crimson Blast"
+    }
+   ],
+   "has_ability": false,
+   "hp": 380,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mega Emboar ex",
+   "name_id": "mega_emboar_ex",
+   "number": "35",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "d9d44e53a5513ed99fea6ad57a241cc8ca93b99198e3ac01c916aac5f602608d",
+   "text": "Mega Emboar ex - Fire - 380 HP Pokémon - Stage 2 - Evolves from Pignite RRC Crimson Blast 320 This Pokémon also does 60 damage to itself. Weakness: Water Resistance: none Retreat: 4",
+   "typeline": "Pokémon - Stage 2 - Evolves from Pignite",
+   "url": "https://limitlesstcg.com/cards/MEP/35"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "water",
+      "colorless"
+     ],
+     "damage": "200+",
+     "name": "Mortal Crunch"
+    }
+   ],
+   "has_ability": false,
+   "hp": 370,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mega Feraligatr ex",
+   "name_id": "mega_feraligatr_ex",
+   "number": "36",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "ad3906bcbc29a896cc2f21cc5ce49b46825e7530cc246bc5ee66c6b198eb7f2c",
+   "text": "Mega Feraligatr ex - Water - 370 HP Pokémon - Stage 2 - Evolves from Croconaw WWC Mortal Crunch 200+ If your opponent's Active Pokémon already has any damage counters on it, this attack does 200 more damage. Weakness: Lightning Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Stage 2 - Evolves from Croconaw",
+   "url": "https://limitlesstcg.com/cards/MEP/36"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass"
+     ],
+     "damage": "10",
+     "name": "Leech Seed"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Bulbasaur",
+   "name_id": "bulbasaur",
+   "number": "37",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "42361561a550deb3d43b93b14146e2e936887ffd8f15c396ef0663fb157fff97",
+   "text": "Bulbasaur - Grass - 80 HP Pokémon - Basic G Leech Seed 10 Heal 10 damage from this Pokémon. Weakness: Fire Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/37"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire"
+     ],
+     "damage": "30",
+     "name": "Ember"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Charmander",
+   "name_id": "charmander",
+   "number": "38",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "f8f43a81806befc44c9b5b0dc264c828d1a2876ba73eecd38e22d9b98ede5a57",
+   "text": "Charmander - Fire - 80 HP Pokémon - Basic R Ember 30 Discard an Energy from this Pokémon. Weakness: Water Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/38"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water"
+     ],
+     "damage": "10",
+     "name": "Bubble"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Squirtle",
+   "name_id": "squirtle",
+   "number": "39",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "5ca5782cba033bae1751458cc8d0f6426e3b0172d8ca87b5ff435e94d8746103",
+   "text": "Squirtle - Water - 80 HP Pokémon - Basic W Bubble 10 Flip a coin. If heads, your opponent's Active Pokémon is now Paralyzed. Weakness: Lightning Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/39"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "grass",
+      "colorless"
+     ],
+     "damage": "60",
+     "name": "Razor Leaf"
+    }
+   ],
+   "has_ability": false,
+   "hp": 90,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Turtwig",
+   "name_id": "turtwig",
+   "number": "40",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "58982b1c20effed3ccfd58062eb44e400445fa9fb3ca4bae88ad0190846db652",
+   "text": "Turtwig - Grass - 90 HP Pokémon - Basic GGC Razor Leaf 60 Weakness: Fire Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/40"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "20×",
+     "name": "Fury Swipes"
+    }
+   ],
+   "has_ability": false,
+   "hp": 60,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Chimchar",
+   "name_id": "chimchar",
+   "number": "41",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "df806820928456e1b7a5b95106be0ed69675bb518ecc27552523e766e84e313d",
+   "text": "Chimchar - Fire - 60 HP Pokémon - Basic CC Fury Swipes 20× Flip 3 coins. This attack does 20 damage for each heads. Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/41"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water"
+     ],
+     "damage": "20",
+     "name": "Peck"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Piplup",
+   "name_id": "piplup",
+   "number": "42",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "82e82fc960a8b801d1cdfe8a222384998e726ddafbc6521675462ea759b36110",
+   "text": "Piplup - Water - 70 HP Pokémon - Basic W Peck 20 Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/42"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "20",
+     "name": "Tackle"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Rowlet",
+   "name_id": "rowlet",
+   "number": "43",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "4ba272f0a448f3d790dd9c1007e67a6212b4412ca88023dff5d1e3b4bd9e10cf",
+   "text": "Rowlet - Grass - 70 HP Pokémon - Basic CC Tackle 20 Weakness: Fire Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/43"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire"
+     ],
+     "damage": "20",
+     "name": "Fire Fang"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Litten",
+   "name_id": "litten",
+   "number": "44",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "48eec625b76b3fe4d313fe32dcf3269f70140eae6a851eed3d6add621dfc2bec",
+   "text": "Litten - Fire - 70 HP Pokémon - Basic RR Fire Fang 20 Your opponent's Active Pokémon is now Burned. Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/44"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "water"
+     ],
+     "damage": "20",
+     "name": "Disarming Voice"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Popplio",
+   "name_id": "popplio",
+   "number": "45",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "2459ad49bf3516ad7349dffbb79cfa8a06aa5ff12b4100b956d88b39a47caed1",
+   "text": "Popplio - Water - 70 HP Pokémon - Basic WW Disarming Voice 20 Your opponent's Active Pokémon is now Confused. Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/45"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "colorless"
+     ],
+     "damage": "30",
+     "name": "Razor Leaf"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Chikorita",
+   "name_id": "chikorita",
+   "number": "46",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "66f681394b4d3fa0ca27a2e4f8475f8fc5a45ce39dbb93ad15680fb15fe28ef1",
+   "text": "Chikorita - Grass - 70 HP Pokémon - Basic GC Razor Leaf 30 Weakness: Fire Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/46"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "40",
+     "name": "Tackle"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Cyndaquil",
+   "name_id": "cyndaquil",
+   "number": "47",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "6a18beb84c03504a68e7192b6671db7f8ef86f1accacde3a7eebb8e71f736a08",
+   "text": "Cyndaquil - Fire - 70 HP Pokémon - Basic RCC Tackle 40 Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/47"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "water",
+      "colorless"
+     ],
+     "damage": "50",
+     "name": "Bite"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Totodile",
+   "name_id": "totodile",
+   "number": "48",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "e6eadcd419c088454b8163a952efc9c988e22d07dba934ed9d4b020bd98cbd81",
+   "text": "Totodile - Water - 80 HP Pokémon - Basic WWC Bite 50 Weakness: Lightning Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/48"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "20",
+     "name": "Vine Whip"
+    }
+   ],
+   "has_ability": false,
+   "hp": 60,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Snivy",
+   "name_id": "snivy",
+   "number": "49",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "6c2dc405482c1c5a3da83f0368c0841be8f0f6ffc412555058384cf1787b2377",
+   "text": "Snivy - Grass - 60 HP Pokémon - Basic C Vine Whip 20 Weakness: Fire Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/49"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire"
+     ],
+     "damage": "40",
+     "name": "Ember"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Tepig",
+   "name_id": "tepig",
+   "number": "50",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "df9150fd7e3a78fda34c26f76d9f7de04721f8821d115358e8da68b2ac7b3ce6",
+   "text": "Tepig - Fire - 80 HP Pokémon - Basic RR Ember 40 Discard an Energy from this Pokémon. Weakness: Water Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/50"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "colorless"
+     ],
+     "damage": "10+",
+     "name": "Razor Shell"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Oshawott",
+   "name_id": "oshawott",
+   "number": "51",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "d6484069654276eca80fea32f0a49991b031c1db12efd004fd26358594dedd82",
+   "text": "Oshawott - Water - 70 HP Pokémon - Basic WC Razor Shell 10+ Flip a coin. If heads, this attack does 30 more damage. Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/51"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "grass"
+     ],
+     "damage": "40",
+     "name": "Branch Poke"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Grookey",
+   "name_id": "grookey",
+   "number": "52",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "28f5f495d9956b6c11e22f1e0fc30211cafd513b54ba74511321304c60134f64",
+   "text": "Grookey - Grass - 70 HP Pokémon - Basic GG Branch Poke 40 Weakness: Fire Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/52"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "colorless"
+     ],
+     "damage": "20×",
+     "name": "Double Kick"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Scorbunny",
+   "name_id": "scorbunny",
+   "number": "53",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "52f26e5d8c7f7101f67957320dd949d7bbf696b2a9836cdd3512bdc734c2257d",
+   "text": "Scorbunny - Fire - 70 HP Pokémon - Basic RC Double Kick 20× Flip 2 coins. This attack does 20 damage for each heads. Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/53"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "40",
+     "name": "Water Gun"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Sobble",
+   "name_id": "sobble",
+   "number": "54",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "15290d7b46bd00f9bd26e93e94a5f7ca30651054a7a4c9f26ca874e17613672f",
+   "text": "Sobble - Water - 70 HP Pokémon - Basic WCC Water Gun 40 Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/54"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass"
+     ],
+     "damage": "20",
+     "name": "Pound"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Treecko",
+   "name_id": "treecko",
+   "number": "55",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "980c6b5341c3d486f59a2799c8f359fbca53459aa00a554c2c747478c807b848",
+   "text": "Treecko - Grass - 70 HP Pokémon - Basic G Pound 20 Weakness: Fire Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/55"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "20",
+     "name": "Peck"
+    }
+   ],
+   "has_ability": false,
+   "hp": 60,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Torchic",
+   "name_id": "torchic",
+   "number": "56",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "b75d34514ce2e482b6c11da077b15088dc1093c53fd5b929268c1731c3ca98bd",
+   "text": "Torchic - Fire - 60 HP Pokémon - Basic C Peck 20 Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/56"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "water"
+     ],
+     "damage": "40",
+     "name": "Mud-Slap"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mudkip",
+   "name_id": "mudkip",
+   "number": "57",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "e5f5f7c7d5c8173b3aa416de082df5a8b7cd79bbdde5acfdc52b601e8f6aee38",
+   "text": "Mudkip - Water - 70 HP Pokémon - Basic WW Mud-Slap 40 Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/57"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "colorless"
+     ],
+     "damage": "10×",
+     "name": "Pin Missile"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Chespin",
+   "name_id": "chespin",
+   "number": "58",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "3716cb5c9dffc229dbb831996b8e52b283df36dd0e6cf0c45bfcdab719dd9d09",
+   "text": "Chespin - Grass - 70 HP Pokémon - Basic GC Pin Missile 10× Flip 4 coins. This attack does 10 damage for each heads. Weakness: Fire Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/58"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "colorless"
+     ],
+     "damage": "30",
+     "name": "Scratch"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Fennekin",
+   "name_id": "fennekin",
+   "number": "59",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "e7591dc479edd6b66178956521cd22fda2f2c865422bdc5b27739be4fb9fbb30",
+   "text": "Fennekin - Fire - 70 HP Pokémon - Basic RC Scratch 30 Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/59"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "20",
+     "name": "Pound"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Froakie",
+   "name_id": "froakie",
+   "number": "60",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "e94fee808e700c092c7e427c3f4eb4518bffd832c5154a94b85381d81928f348",
+   "text": "Froakie - Water - 70 HP Pokémon - Basic CC Pound 20 Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/60"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "40",
+     "name": "Leafage"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Sprigatito",
+   "name_id": "sprigatito",
+   "number": "61",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "e450926bf07e3ac35ee88009b4c8d26aac3047385d6ea0c937474cab7b66d5ba",
+   "text": "Sprigatito - Grass - 70 HP Pokémon - Basic GCC Leafage 40 Weakness: Fire Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/61"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire",
+      "colorless"
+     ],
+     "damage": "70",
+     "name": "Flamethrower"
+    }
+   ],
+   "has_ability": false,
+   "hp": 90,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Fuecoco",
+   "name_id": "fuecoco",
+   "number": "62",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "2b5c39075c1c39805cb6c7594ebb27554482116db59a0ab9230a76edd92bc21f",
+   "text": "Fuecoco - Fire - 90 HP Pokémon - Basic RRC Flamethrower 70 Discard an Energy from this Pokémon. Weakness: Water Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/62"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "colorless"
+     ],
+     "damage": "30",
+     "name": "Wing Attack"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Quaxly",
+   "name_id": "quaxly",
+   "number": "63",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "a8dde127bbef2f81d868860bf2626915afe0e4bc9736c943e6a7c34d7f70a9a6",
+   "text": "Quaxly - Water - 70 HP Pokémon - Basic WC Wing Attack 30 Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/63"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass"
+     ],
+     "damage": "20×",
+     "name": "Regal Command"
+    },
+    {
+     "cost": [
+      "grass",
+      "grass",
+      "grass"
+     ],
+     "damage": "100+",
+     "name": "Solar Coiling"
+    }
+   ],
+   "has_ability": false,
+   "hp": 160,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Serperior",
+   "name_id": "serperior",
+   "number": "64",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "5f421655d430988fff4b0444ac0740856fabadc7654a2fc2e1669cac38a424f2",
+   "text": "Serperior - Grass - 160 HP Pokémon - Stage 2 - Evolves from Servine G Regal Command 20× This attack does 20 damage for each of your Pokémon in play. Weakness: Fire Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Servine",
+   "url": "https://limitlesstcg.com/cards/MEP/64"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting",
+      "fighting",
+      "colorless"
+     ],
+     "damage": "80",
+     "name": "Hammer In"
+    }
+   ],
+   "has_ability": true,
+   "hp": 130,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Barbaracle",
+   "name_id": "barbaracle",
+   "number": "65",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "5eac4577da6bf64125194bd2bbbab32c9f62afbe98fbadb676962ec4835ab9e1",
+   "text": "Barbaracle - Fighting - 130 HP Pokémon - Stage 1 - Evolves from Binacle Ability: Stone Arms Once during your turn, you may use this Ability. Attach a Basic [ F ] Energy card from your hand to 1 of your [ F ] Pokémon. Weakness: Grass Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Binacle",
+   "url": "https://limitlesstcg.com/cards/MEP/65"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting",
+      "colorless"
+     ],
+     "damage": "160",
+     "name": "Wreak Havoc"
+    }
+   ],
+   "has_ability": true,
+   "hp": 180,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Tyrantrum",
+   "name_id": "tyrantrum",
+   "number": "66",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "d2ae20f0ccd44e721faf4eca7e9accea47a177b0bf42293b517c9705fb400570",
+   "text": "Tyrantrum - Fighting - 180 HP Pokémon - Stage 2 - Evolves from Tyrunt Ability: Tyrannically Gutsy If this Pokémon has any Special Energy attached, it gets +150 HP. Weakness: Grass Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Stage 2 - Evolves from Tyrunt",
+   "url": "https://limitlesstcg.com/cards/MEP/66"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "60×",
+     "name": "Weaponized Swords"
+    }
+   ],
+   "has_ability": false,
+   "hp": 100,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Doublade",
+   "name_id": "doublade",
+   "number": "67",
+   "ptype": "metal",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "45d5c877a7598e21816115c271e95e2b4b0c836c2c8ac9ad5f46b8286b495d30",
+   "text": "Doublade - Metal - 100 HP Pokémon - Stage 1 - Evolves from Honedge CC Weaponized Swords 60× Reveal any number of Honedge, Doublade, and Aegislash from your hand, and this attack does 60 damage for each card you revealed in this way. Weakness: Fire Resistance: Grass Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Honedge",
+   "url": "https://limitlesstcg.com/cards/MEP/67"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting"
+     ],
+     "damage": "10",
+     "name": "Corkscrew Punch"
+    },
+    {
+     "cost": [
+      "fighting",
+      "fighting"
+     ],
+     "damage": "30",
+     "name": "Confront"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Makuhita",
+   "name_id": "makuhita",
+   "number": "68",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "b36ff80aff90d82ea3c01fc23a02394a664393b877ad2c38b70040ba22623ec9",
+   "text": "Makuhita - Fighting - 80 HP Pokémon - Basic F Corkscrew Punch 10 Weakness: Psychic Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/68"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass"
+     ],
+     "damage": "20",
+     "name": "Razor Leaf"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Chikorita",
+   "name_id": "chikorita",
+   "number": "69",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "29dac45bbacec459bd22fdf31c9b7b80508ec2c5d0c91661c521dab9a8f0ddb0",
+   "text": "Chikorita - Grass - 70 HP Pokémon - Basic G Razor Leaf 20 Weakness: Fire Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/69"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting",
+      "colorless"
+     ],
+     "damage": "20×",
+     "name": "Get Angry"
+    }
+   ],
+   "has_ability": false,
+   "hp": 100,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Tyrunt",
+   "name_id": "tyrunt",
+   "number": "70",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "2c9a33cbde5e2432f24bb58d5ef0959dd920481a810063ef63c2b801e62832db",
+   "text": "Tyrunt - Fighting - 100 HP Pokémon - Stage 1 - Evolves from Antique Jaw Fossil FC Get Angry 20× This attack does 20 damage for each damage counter on this Pokémon. Weakness: Grass Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Stage 1 - Evolves from Antique Jaw Fossil",
+   "url": "https://limitlesstcg.com/cards/MEP/70"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting",
+      "fighting",
+      "fighting"
+     ],
+     "damage": "200",
+     "name": "Gaia Wave"
+    },
+    {
+     "cost": [
+      "fighting",
+      "fighting",
+      "fighting",
+      "fighting",
+      "fighting"
+     ],
+     "damage": "",
+     "name": "Nullifying Zero"
+    }
+   ],
+   "has_ability": false,
+   "hp": 310,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mega Zygarde ex",
+   "name_id": "mega_zygarde_ex",
+   "number": "71",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "3a537c6490055c3b4b0c19d54f60dc48b6613a98c19d65b89bcb1396623e9097",
+   "text": "Mega Zygarde ex - Fighting - 310 HP Pokémon - Basic FFF Gaia Wave 200 During your opponent's next turn, this Pokémon takes 30 less damage from attacks (after applying Weakness and Resistance) . Weakness: Grass Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/71"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "psychic"
+     ],
+     "damage": "120+",
+     "name": "Shooting Moons"
+    }
+   ],
+   "has_ability": true,
+   "hp": 320,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mega Clefable ex",
+   "name_id": "mega_clefable_ex",
+   "number": "72",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "2f7ab9fe2b56ea652127a0b4177018275b75f833f7b769e15b7f3a12d33b976a",
+   "text": "Mega Clefable ex - Psychic - 320 HP Pokémon - Stage 1 - Evolves from Clefairy Ability: Luminous Wing Prevent all effects of your opponent's Pokémon's Abilities done to this Pokémon. Weakness: Metal Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Clefairy",
+   "url": "https://limitlesstcg.com/cards/MEP/72"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness",
+      "darkness"
+     ],
+     "damage": "230",
+     "name": "Void Gale"
+    }
+   ],
+   "has_ability": true,
+   "hp": 350,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Mega Gengar ex",
+   "name_id": "mega_gengar_ex",
+   "number": "73",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "cf4035f64f7a7c6b8cbf34aa8ecf5be4470ac668cb639f1ff9551f9f84124969",
+   "text": "Mega Gengar ex - Darkness - 350 HP Pokémon - Stage 2 - Evolves from Haunter Ability: Shadowy Concealment If 1 of your [ D ] Pokémon is Knocked Out by damage from an attack from your opponent's Pokémon ex, that player takes 1 fewer Prize card. The effect of Shadowy Concealment doesn't stack. Weakness: Fighting Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Haunter",
+   "url": "https://limitlesstcg.com/cards/MEP/73"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire"
+     ],
+     "damage": "30×",
+     "name": "Energized Storm"
+    }
+   ],
+   "has_ability": true,
+   "hp": 160,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Delphox",
+   "name_id": "delphox",
+   "number": "74",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "ef42c7b6c034bc069e8c5bd6a77db17597310e3d83a1b740e8965112cf30bb2d",
+   "text": "Delphox - Fire - 160 HP Pokémon - Stage 2 - Evolves from Braixen Ability: Flaring Magic Once during your turn, you may discard a Basic [ R ] Energy card from your hand in order to use this Ability. Draw cards until you have 7 cards in your hand. Weakness: Water Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Braixen",
+   "url": "https://limitlesstcg.com/cards/MEP/74"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "lightning",
+      "colorless"
+     ],
+     "damage": "140",
+     "name": "Flashing Bolt"
+    }
+   ],
+   "has_ability": true,
+   "hp": 160,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Ampharos",
+   "name_id": "ampharos",
+   "number": "75",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "590e2a7823f2650bd27df4d01e3cc14ced0c6b55ecc3cb965031449bc4093dad",
+   "text": "Ampharos - Lightning - 160 HP Pokémon - Stage 2 - Evolves from Flaaffy Ability: Synchro Pulse If you have the same number of cards in your hand as your opponent, attacks used by this Pokémon do 80 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance) . Weakness: Fighting Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Flaaffy",
+   "url": "https://limitlesstcg.com/cards/MEP/75"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness"
+     ],
+     "damage": "80",
+     "name": "Poison Sound Wave"
+    }
+   ],
+   "has_ability": true,
+   "hp": 130,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Crobat",
+   "name_id": "crobat",
+   "number": "76",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "74c49c6b07e4c8689e76ddacbdacc2293e400ddb9131846bbb90e0d5d69cef9c",
+   "text": "Crobat - Darkness - 130 HP Pokémon - Stage 2 - Evolves from Golbat Ability: Nighttime Maneuvers Once during your turn, if this Pokémon is in the Active Spot, you may use this Ability. Search your deck for a card. Shuffle your deck, then put that card on top of it. Weakness: Lightning Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Stage 2 - Evolves from Golbat",
+   "url": "https://limitlesstcg.com/cards/MEP/76"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "psychic"
+     ],
+     "damage": "160",
+     "name": "Dragon Pulse"
+    }
+   ],
+   "has_ability": true,
+   "hp": 160,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Goodra",
+   "name_id": "goodra",
+   "number": "77",
+   "ptype": "dragon",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "4e898462080da1b0aaf4854b6fbff45dbf7c501ce2cc7ebc44f22821f536b714",
+   "text": "Goodra - Dragon - 160 HP Pokémon - Stage 2 - Evolves from Sliggoo Ability: Slimy Sliding When your opponent's Active Pokémon retreats, your opponent flips a coin. If tails, Energy for its Retreat Cost is not discarded, and they don't switch Pokémon. The effect of Slimy Sliding doesn't stack. Weakness: none Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Stage 2 - Evolves from Sliggoo",
+   "url": "https://limitlesstcg.com/cards/MEP/77"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness"
+     ],
+     "damage": "",
+     "name": "Call for Family"
+    },
+    {
+     "cost": [
+      "darkness",
+      "colorless"
+     ],
+     "damage": "20",
+     "name": "Playful Kick"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Toxel",
+   "name_id": "toxel",
+   "number": "78",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "f92f951948b75b461c3b7e0298ebce838c2207b7628836769f655e9868dd81a1",
+   "text": "Toxel - Darkness - 70 HP Pokémon - Basic D Call for Family Search your deck for up to 2 Basic Pokémon and put them onto your Bench. Then, shuffle your deck. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/78"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire"
+     ],
+     "damage": "40",
+     "name": "Steady Firebreathing"
+    }
+   ],
+   "has_ability": false,
+   "hp": 110,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Charmeleon",
+   "name_id": "charmeleon",
+   "number": "79",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "9b81092bc5384a96ea39f3530daaf7298d0e3a3e8c6d1c2aa520089ec422e6d3",
+   "text": "Charmeleon - Fire - 110 HP Pokémon - Stage 1 - Evolves from Charmander R Steady Firebreathing 40 Weakness: Water Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Charmander",
+   "url": "https://limitlesstcg.com/cards/MEP/79"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Call for Family"
+    },
+    {
+     "cost": [
+      "fire"
+     ],
+     "damage": "10",
+     "name": "Steady Firebreathing"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Fennekin",
+   "name_id": "fennekin",
+   "number": "80",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "a29309d0c6e95c908109a84954a4305ac59f765f90bf34fe0beeea2950ec9942",
+   "text": "Fennekin - Fire - 70 HP Pokémon - Basic C Call for Family Search your deck for up to 2 Basic Pokémon and put them onto your Bench. Then, shuffle your deck. Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/80"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "water"
+     ],
+     "damage": "120+",
+     "name": "Ninja Spinner"
+    }
+   ],
+   "has_ability": true,
+   "hp": 350,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mega Greninja ex",
+   "name_id": "mega_greninja_ex",
+   "number": "81",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "f8a49daa701720fab3272a3b51ed395c5d519fca37526088b0eabead6f4626b8",
+   "text": "Mega Greninja ex - Water - 350 HP Pokémon - Stage 2 - Evolves from Frogadier Ability: Mortal Shuriken Once during your turn, if this Pokémon is in the Active Spot, you may discard a Basic [ W ] Energy card from your hand in order to use this Ability. Place 6 damage counters on 1 of your opponent's Pokémon. Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 2 - Evolves from Frogadier",
+   "url": "https://limitlesstcg.com/cards/MEP/81"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "lightning",
+      "lightning"
+     ],
+     "damage": "90",
+     "name": "Thunder"
+    }
+   ],
+   "has_ability": true,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Miraidon",
+   "name_id": "miraidon",
+   "number": "82",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "22e51e600edea66afaea075d4c7634b7be089c8a6289cd6cb86ac5092ffd2443",
+   "text": "Miraidon - Lightning - 120 HP Pokémon - Basic Ability: Photon Cord If this Pokémon is in the Active Spot and is Knocked Out by damage from an attack from your opponent's Pokémon, move up to 2 Basic [ L ] Energy cards from this Pokémon to 1 of your Benched Pokémon. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/82"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "50+",
+     "name": "All Out"
+    },
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "110",
+     "name": "Zen Headbutt"
+    }
+   ],
+   "has_ability": false,
+   "hp": 130,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Slowbro",
+   "name_id": "slowbro",
+   "number": "83",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "4cca52faf68115367fb3cd5c09b780b671b4afb62614e4d2aeaead7e1a9c9872",
+   "text": "Slowbro - Psychic - 130 HP Pokémon - Stage 1 - Evolves from Slowpoke P All Out 50+ If you have no cards in your hand, this attack does 160 more damage. Weakness: Darkness Resistance: Fighting Retreat: 3",
+   "typeline": "Pokémon - Stage 1 - Evolves from Slowpoke",
+   "url": "https://limitlesstcg.com/cards/MEP/83"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "30+",
+     "name": "Vengeful Anchor"
+    }
+   ],
+   "has_ability": false,
+   "hp": 140,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Dhelmise",
+   "name_id": "dhelmise",
+   "number": "84",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "de8b1e5d181efc2df40ce9ada87ab89bb612674447f6047df46599ae3785ef9d",
+   "text": "Dhelmise - Psychic - 140 HP Pokémon - Basic P Vengeful Anchor 30+ If you have 4 or more Pokémon that have the Hide 'n' Sneak Ability in your discard pile, this attack does 140 more damage. Weakness: Darkness Resistance: Fighting Retreat: 3",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/84"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "metal",
+      "metal",
+      "colorless"
+     ],
+     "damage": "160",
+     "name": "Hammer In"
+    }
+   ],
+   "has_ability": true,
+   "hp": 160,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Bastiodon",
+   "name_id": "bastiodon",
+   "number": "85",
+   "ptype": "metal",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "cde6ced705423c0336e05f6a7a955f29d94a021596737184216417013efc1a98",
+   "text": "Bastiodon - Metal - 160 HP Pokémon - Stage 2 - Evolves from Shieldon Ability: Ancient Bulwark As long as this Pokémon is on your Bench, prevent all damage done to each of your Pokémon by attacks from your opponent's Pokémon that have 2 or less Energy attached. Weakness: Fire Resistance: Grass Retreat: 4",
+   "typeline": "Pokémon - Stage 2 - Evolves from Shieldon",
+   "url": "https://limitlesstcg.com/cards/MEP/85"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "psychic",
+      "colorless"
+     ],
+     "damage": "50",
+     "name": "Super Psy Bolt"
+    }
+   ],
+   "has_ability": true,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Slowpoke",
+   "name_id": "slowpoke",
+   "number": "86",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "aac213f7aad88fc7b8b510c237ac66311c5430a4499eeb6f00c24985e31db3c4",
+   "text": "Slowpoke - Psychic - 80 HP Pokémon - Basic Ability: Dopey Face This Pokémon can't be Confused. Weakness: Darkness Resistance: Fighting Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/86"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting"
+     ],
+     "damage": "",
+     "name": "Double Draw"
+    },
+    {
+     "cost": [
+      "fighting",
+      "fighting"
+     ],
+     "damage": "30",
+     "name": "Scratch"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Binacle",
+   "name_id": "binacle",
+   "number": "87",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "78318e8b00aea2565b814c12a294d3b41fdd32c23043dfc25f0f8b9a80b448a3",
+   "text": "Binacle - Fighting - 80 HP Pokémon - Basic F Double Draw Draw 2 cards. Weakness: Grass Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/87"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness"
+     ],
+     "damage": "30",
+     "name": "Overhead Throw"
+    },
+    {
+     "cost": [
+      "darkness",
+      "darkness",
+      "darkness"
+     ],
+     "damage": "100+",
+     "name": "Shadowy Whip"
+    }
+   ],
+   "has_ability": false,
+   "hp": 130,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Zarude",
+   "name_id": "zarude",
+   "number": "88",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "2ec74e1ab58fd3efc0fe3d1acb2c4d4a14b2e0dd12827dde2575ea2739084e23",
+   "text": "Zarude - Darkness - 130 HP Pokémon - Basic D Overhead Throw 30 This attack also does 30 damage to 1 of your Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.) Weakness: Grass Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/88"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "lightning"
+     ],
+     "damage": "60×",
+     "name": "Thunderous Fist"
+    },
+    {
+     "cost": [
+      "lightning",
+      "lightning",
+      "lightning"
+     ],
+     "damage": "150",
+     "name": "Zepto Turn"
+    }
+   ],
+   "has_ability": false,
+   "hp": 270,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mega Zeraora ex",
+   "name_id": "mega_zeraora_ex",
+   "number": "89",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "0cb57402443a875ad74f6a99b4bae7930baf2ac14455d9f8bc6e3fb4c7b258be",
+   "text": "Mega Zeraora ex - Lightning - 270 HP Pokémon - Basic L Thunderous Fist 60× This attack does 60 damage for each [ L ] Energy attached to this Pokémon. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/89"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness",
+      "darkness"
+     ],
+     "damage": "110+",
+     "name": "Dusk Raid"
+    },
+    {
+     "cost": [
+      "darkness",
+      "darkness",
+      "darkness"
+     ],
+     "damage": "",
+     "name": "Abyss Eye"
+    }
+   ],
+   "has_ability": false,
+   "hp": 280,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mega Darkrai ex",
+   "name_id": "mega_darkrai_ex",
+   "number": "90",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "15de02335b4c8902646e997a83912741bb3a4070984d6903dec4756fd552d9dd",
+   "text": "Mega Darkrai ex - Darkness - 280 HP Pokémon - Basic DD Dusk Raid 110+ If your Benched Pokémon have any damage counters on them, this attack does 110 more damage. Weakness: Grass Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/90"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "lightning",
+      "lightning"
+     ],
+     "damage": "330",
+     "name": "Ryuno Glide"
+    }
+   ],
+   "has_ability": true,
+   "hp": 370,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Mega Dragonite ex",
+   "name_id": "mega_dragonite_ex",
+   "number": "91",
+   "ptype": "dragon",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "c5c077f6899de71d8f1a1dd3da1f9678eebebb215244134ba7196508c8ee2792",
+   "text": "Mega Dragonite ex - Dragon - 370 HP Pokémon - Stage 2 - Evolves from Dragonair Ability: Sky Transport Once during your turn, you may use this Ability. Switch your Active Pokémon with 1 of your Benched Pokémon. Weakness: none Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Dragonair",
+   "url": "https://limitlesstcg.com/cards/MEP/91"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Paradise Resort",
+   "name_id": "paradise_resort",
+   "number": "92",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "c8f933312b887d3acb8b56b59424684a33d346055718dd03145fd753da490532",
+   "text": "Paradise Resort Trainer - Stadium The Retreat Cost of each Psyduck in play (both yours and your opponent's) is [ C ] less.",
+   "typeline": "Trainer - Stadium",
+   "url": "https://limitlesstcg.com/cards/MEP/92"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "150",
+     "name": "Mega Drain"
+    }
+   ],
+   "has_ability": true,
+   "hp": 150,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Alolan Exeggutor",
+   "name_id": "alolan_exeggutor",
+   "number": "94",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "e92a2dd17f15763c5955afe7d6a971112bd484b907a0e829fdd385b6acb0ca81",
+   "text": "Alolan Exeggutor - Grass - 150 HP Pokémon - Stage 1 - Evolves from Exeggcute Ability: Scale Up If this Pokémon has 6 or more [ G ] Energy attached, it gets +250 HP. Weakness: Fire Resistance: none Retreat: 4",
+   "typeline": "Pokémon - Stage 1 - Evolves from Exeggcute",
+   "url": "https://limitlesstcg.com/cards/MEP/94"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting",
+      "fighting",
+      "colorless"
+     ],
+     "damage": "100",
+     "name": "Aura Sphere"
+    }
+   ],
+   "has_ability": false,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Lucario",
+   "name_id": "lucario",
+   "number": "95",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "126144c0b7979e36958bb4b77942daccdecab583655afb47b9e873c102ce8057",
+   "text": "Lucario - Fighting - 120 HP Pokémon - Stage 1 - Evolves from Riolu FFC Aura Sphere 100 This attack also does 60 damage to 1 of your opponent's Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.) Weakness: Psychic Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Riolu",
+   "url": "https://limitlesstcg.com/cards/MEP/95"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire",
+      "colorless"
+     ],
+     "damage": "130",
+     "name": "Fire Spin"
+    }
+   ],
+   "has_ability": true,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Moltres",
+   "name_id": "moltres",
+   "number": "96",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "24a0df16d4b54f8678a95c2aeb8e16b94752d06d31a2f5a3744d048174789b8f",
+   "text": "Moltres - Fire - 120 HP Pokémon - Basic Ability: Fiery Flapping Once during your turn, if you have Articuno and Zapdos in play, you may use this Ability. Attach a Basic [ R ] Energy card from your hand to this Pokémon. Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/96"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "water",
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Hail"
+    }
+   ],
+   "has_ability": true,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Articuno",
+   "name_id": "articuno",
+   "number": "97",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "d114769b445bcc2aaa3eae51ad68ec861bb7b2cec25ac6d8d38548c899003c91",
+   "text": "Articuno - Water - 120 HP Pokémon - Basic Ability: Frosty Flapping Once during your turn, if you have Moltres and Zapdos in play, you may use this Ability. Attach a Basic [ W ] Energy card from your hand to this Pokémon. Weakness: Metal Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/97"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "lightning",
+      "lightning",
+      "lightning",
+      "colorless"
+     ],
+     "damage": "210",
+     "name": "Thundering Lightning"
+    }
+   ],
+   "has_ability": true,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Zapdos",
+   "name_id": "zapdos",
+   "number": "98",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "23650f0e817924ab65bacfa5d4d65c8611c4b88f8ec1c45a08e8e74bd877b2c7",
+   "text": "Zapdos - Lightning - 120 HP Pokémon - Basic Ability: Flash-Pop Flapping Once during your turn, if you have Moltres and Articuno in play, you may use this Ability. Attach a Basic [ L ] Energy card from your hand to this Pokémon. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/98"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water"
+     ],
+     "damage": "",
+     "name": "Stealthy Slash"
+    },
+    {
+     "cost": [
+      "water",
+      "water"
+     ],
+     "damage": "160",
+     "name": "Aqua Edge"
+    }
+   ],
+   "has_ability": false,
+   "hp": 300,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Greninja ex",
+   "name_id": "greninja_ex",
+   "number": "99",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "a6a56f88d9e297c615a373fb7ca6ef27917651b8e540f0c4f78c488259097a12",
+   "text": "Greninja ex - Water - 300 HP Pokémon - Stage 2 - Evolves from Frogadier W Stealthy Slash This attack does 30 damage to 1 of your opponent's Pokémon for each damage counter on that Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.) Weakness: Lightning Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 2 - Evolves from Frogadier",
+   "url": "https://limitlesstcg.com/cards/MEP/99"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "50×",
+     "name": "Colorful Harmony"
+    }
+   ],
+   "has_ability": false,
+   "hp": 270,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Sylveon ex",
+   "name_id": "sylveon_ex",
+   "number": "100",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "ae68084abaf46531966ea5daa2915fd64a1ea42d9d736dce181818512e7bf77c",
+   "text": "Sylveon ex - Psychic - 270 HP Pokémon - Stage 1 - Evolves from Eevee PCC Colorful Harmony 50× This attack does 50 damage for each type of Basic Energy attached to all of your Pokémon. Weakness: Metal Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/MEP/100"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "30",
+     "name": "Bite"
+    }
+   ],
+   "has_ability": true,
+   "hp": 90,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Nidorina",
+   "name_id": "nidorina",
+   "number": "101",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "f4eecd97914632eff8f0edcf086a4a3a985ad317d948fda87cb0057b23e1c19a",
+   "text": "Nidorina - Darkness - 90 HP Pokémon - Stage 1 - Evolves from Nidoran♀ Ability: Share Happiness Once during your turn, you may use this Ability. Heal 30 damage from 1 of your Pokémon. Weakness: Fighting Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Nidoran♀",
+   "url": "https://limitlesstcg.com/cards/MEP/101"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Call for Family"
+    },
+    {
+     "cost": [
+      "fire",
+      "colorless"
+     ],
+     "damage": "50",
+     "name": "V-Flame"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Victini",
+   "name_id": "victini",
+   "number": "102",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "3c6f3945a4869d8fc83de684b87fecccab167a1e3cae7b820818784a745c7f8b",
+   "text": "Victini - Fire - 80 HP Pokémon - Basic C Call for Family Search your deck for up to 2 Basic Pokémon and put them onto your Bench. Then, shuffle your deck. Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/102"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "20",
+     "name": "Rapid Draw"
+    },
+    {
+     "cost": [
+      "lightning",
+      "colorless"
+     ],
+     "damage": "50",
+     "name": "Electrobullet"
+    }
+   ],
+   "has_ability": false,
+   "hp": 110,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Zeraora",
+   "name_id": "zeraora",
+   "number": "103",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "739159ea8994aa52fccf7e6924bdd55713183fd49700cf5dfd010c05e595fc12",
+   "text": "Zeraora - Lightning - 110 HP Pokémon - Basic C Rapid Draw 20 Draw a card. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/103"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "",
+     "name": "Empower"
+    },
+    {
+     "cost": [
+      "psychic",
+      "psychic",
+      "colorless"
+     ],
+     "damage": "120",
+     "name": "Psydrive"
+    }
+   ],
+   "has_ability": false,
+   "hp": 130,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mewtwo",
+   "name_id": "mewtwo",
+   "number": "104",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "994adec5117c5a385f28e22a966d135dc8a3cfd225b57c21f4fe020cbe1a7a81",
+   "text": "Mewtwo - Psychic - 130 HP Pokémon - Basic P Empower Attach up to 2 Basic Energy cards from your discard pile to 1 of your Pokémon. Weakness: Darkness Resistance: Fighting Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/104"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "psychic"
+     ],
+     "damage": "10+",
+     "name": "Psychic"
+    }
+   ],
+   "has_ability": false,
+   "hp": 60,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Mew",
+   "name_id": "mew",
+   "number": "105",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "1dbedbaa6f4327d217d1370936398af96c92a293d47f83a9c13f3823c5d751f8",
+   "text": "Mew - Psychic - 60 HP Pokémon - Basic PP Psychic 10+ This attack does 40 more damage for each Energy attached to your opponent's Active Pokémon. Weakness: Darkness Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/105"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Surprisingly Transform"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Ditto",
+   "name_id": "ditto",
+   "number": "106",
+   "ptype": "colorless",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "e72dbe2fb94e18c45daeac5a8a0c46e5cd9228ea8b595885df6e1368edc4b3f1",
+   "text": "Ditto - Colorless - 70 HP Pokémon - Basic CC Surprisingly Transform Flip a coin. If heads, search your deck for a Pokémon and switch it with this Pokémon. Any attached cards, damage counters, Special Conditions, turns in play, and any other effects remain on the new Pokémon. If you switched a Pokémon in this way, put this card into your deck. Then, shuffle your deck. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/106"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Pika-Pika Parade"
+    },
+    {
+     "cost": [
+      "lightning",
+      "lightning",
+      "colorless"
+     ],
+     "damage": "200",
+     "name": "Thunderbolt"
+    }
+   ],
+   "has_ability": false,
+   "hp": 190,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Pikachu ex",
+   "name_id": "pikachu_ex",
+   "number": "107",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "52d5fbcd8cd5347bb9f9bdd7a1c0bb8f997ccb5705bd9182257c6d924c71421a",
+   "text": "Pikachu ex - Lightning - 190 HP Pokémon - Basic C Pika-Pika Parade Search your deck for any number of Basic Pokémon and put them onto your Bench. Then, shuffle your deck. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/107"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "colorless"
+     ],
+     "damage": "30×",
+     "name": "Solar Beatdown"
+    }
+   ],
+   "has_ability": false,
+   "hp": 260,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Espeon ex",
+   "name_id": "espeon_ex",
+   "number": "108",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "9d43fa883b471c09ee3935d0d2c2e9af2f5bc6db82c9cd194a5686ca8585406a",
+   "text": "Espeon ex - Psychic - 260 HP Pokémon - Stage 1 - Evolves from Eevee PC Solar Beatdown 30× This attack does 30 damage for each of your Pokémon in play. Weakness: Darkness Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/MEP/108"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "lightning"
+     ],
+     "damage": "",
+     "name": "Zip-Zap Frenzy"
+    },
+    {
+     "cost": [
+      "lightning",
+      "lightning",
+      "colorless"
+     ],
+     "damage": "200",
+     "name": "Thunder"
+    }
+   ],
+   "has_ability": false,
+   "hp": 190,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Pikachu ex",
+   "name_id": "pikachu_ex",
+   "number": "109",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "e0e3d1f3d3704378093f863cfefc4822e28a33af2fb3bd37a008241be043aedc",
+   "text": "Pikachu ex - Lightning - 190 HP Pokémon - Basic L Zip-Zap Frenzy You may attach any number of Basic Energy cards from your hand to your Pokémon in any way you like. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/109"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness",
+      "colorless"
+     ],
+     "damage": "100+",
+     "name": "Lunatic Claw"
+    }
+   ],
+   "has_ability": false,
+   "hp": 270,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Umbreon ex",
+   "name_id": "umbreon_ex",
+   "number": "110",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "c62bc661db5121514716b9ecd25b963ab6c79d50d4a7b073bcf5f8a415071d0f",
+   "text": "Umbreon ex - Darkness - 270 HP Pokémon - Stage 1 - Evolves from Eevee DC Lunatic Claw 100+ If your opponent's Active Pokémon already has any damage counters on it, this attack does 140 more damage. Weakness: Grass Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/MEP/110"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "30",
+     "name": "Frightening Pattern"
+    },
+    {
+     "cost": [
+      "grass"
+     ],
+     "damage": "50×",
+     "name": "Bug Out"
+    }
+   ],
+   "has_ability": false,
+   "hp": 110,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Masquerain",
+   "name_id": "masquerain",
+   "number": "111",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "01033144320c6f6083c59682b6986fc46bde1f63e7f910d6362f1bb8450408ca",
+   "text": "Masquerain - Grass - 110 HP Pokémon - Stage 1 - Evolves from Surskit C Frightening Pattern 30 During your opponent's next turn, the Defending Pokémon can't use attacks. Weakness: Fire Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Surskit",
+   "url": "https://limitlesstcg.com/cards/MEP/111"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire",
+      "colorless"
+     ],
+     "damage": "80",
+     "name": "Heat Crash"
+    }
+   ],
+   "has_ability": true,
+   "hp": 140,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Magmortar",
+   "name_id": "magmortar",
+   "number": "112",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "f82b534274c96883dac0d013784ea801ea5231b31294c205ce56a86d0d249081",
+   "text": "Magmortar - Fire - 140 HP Pokémon - Stage 1 - Evolves from Magmar Ability: Buddy Boost Once during your turn, you may use this Ability. Attach a Basic [ R ] Energy card, a Basic [ L ] Energy card, or 1 of each from your hand to your Electivire and Magmortar in any way you like. Weakness: Water Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Stage 1 - Evolves from Magmar",
+   "url": "https://limitlesstcg.com/cards/MEP/112"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "psychic",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "100+",
+     "name": "Rising Heart"
+    }
+   ],
+   "has_ability": true,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Enamorus",
+   "name_id": "enamorus",
+   "number": "113",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "d35d836d41cd871e0a0f00c37799da87fbc00e37d1aee99ebc0ccbf184dfd409",
+   "text": "Enamorus - Psychic - 120 HP Pokémon - Basic Ability: Incarnate Solidarity If you have Tornadus, Thundurus, Landorus, and Enamorus in play, ignore all [ C ] Energy in the costs of attacks used by this Pokémon. Weakness: Metal Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/113"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "lightning",
+      "fighting",
+      "colorless"
+     ],
+     "damage": "170",
+     "name": "Hammer In"
+    }
+   ],
+   "has_ability": true,
+   "hp": 160,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Kommo-o",
+   "name_id": "kommo_o",
+   "number": "114",
+   "ptype": "dragon",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "e8829ea3b05bf91467b94e04e786918ce32ff4117703c71adb249c87c3a504a5",
+   "text": "Kommo-o - Dragon - 160 HP Pokémon - Stage 2 - Evolves from Jangmo-o Ability: Beat Scales Once during your turn, you may use this Ability. Look at the top 6 cards of your deck and attach any number of Basic Energy cards you find there to your [ N ] Pokémon in any way you like. Shuffle the other cards back into your deck. Weakness: none Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Jangmo-o",
+   "url": "https://limitlesstcg.com/cards/MEP/114"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Sweet Scent"
+    },
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "10",
+     "name": "Ram"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Spritzee",
+   "name_id": "spritzee",
+   "number": "115",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "bddea946f8a1c3f2836b7c82af94d1db2ce6f0638ec9329ac4471202a7f93892",
+   "text": "Spritzee - Psychic - 70 HP Pokémon - Basic C Sweet Scent Heal 30 damage from 1 of your Pokémon. Weakness: Metal Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/115"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water"
+     ],
+     "damage": "10",
+     "name": "Rain Splash"
+    },
+    {
+     "cost": [
+      "water",
+      "water"
+     ],
+     "damage": "30",
+     "name": "Wave Splash"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Seel",
+   "name_id": "seel",
+   "number": "116",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "fd9b2d971191877942118ca26c3b298be5cf13fc4d5e8aaf348186d5285ad838",
+   "text": "Seel - Water - 80 HP Pokémon - Basic W Rain Splash 10 Weakness: Lightning Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/116"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "colorless"
+     ],
+     "damage": "40",
+     "name": "Waterfall"
+    },
+    {
+     "cost": [
+      "water",
+      "water",
+      "colorless"
+     ],
+     "damage": "100",
+     "name": "Brutal Whirlpool"
+    }
+   ],
+   "has_ability": false,
+   "hp": 150,
+   "limitless_standard": "legal",
+   "mark": "J",
+   "name": "Kyogre",
+   "name_id": "kyogre",
+   "number": "117",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "MEP",
+   "sha256": "32259f458251efd34a7eb0402cf8587b2adc0402799def822d59307988bec3c4",
+   "text": "Kyogre - Water - 150 HP Pokémon - Basic WC Waterfall 40 Weakness: Lightning Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/MEP/117"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "grass",
+      "grass"
+     ],
+     "damage": "30+",
+     "name": "Myriad Leaf Shower"
+    }
+   ],
+   "has_ability": true,
+   "hp": 210,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Teal Mask Ogerpon ex",
+   "name_id": "teal_mask_ogerpon_ex",
+   "number": "166",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "f3e9b2de5f2fc4a0c959f52229ce9ccd854f718d05bd68f51e012de7e18535ff",
+   "text": "Teal Mask Ogerpon ex - Grass - 210 HP Pokémon - Basic Tera As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent’s) . Weakness: Fire Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/166"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire"
+     ],
+     "damage": "30",
+     "name": "Destructive Flame"
+    },
+    {
+     "cost": [
+      "fire",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "90+",
+     "name": "Fighting Blaze"
+    }
+   ],
+   "has_ability": false,
+   "hp": 130,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Flareon",
+   "name_id": "flareon",
+   "number": "167",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "4f6e9031bcffacae5defb99a2af87ea6ac6e464e806b3c46104e1878fdc86502",
+   "text": "Flareon - Fire - 130 HP Pokémon - Stage 1 - Evolves from Eevee R Destructive Flame 30 Flip a coin. If heads, discard an Energy from your opponent's Active Pokémon. Weakness: Water Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/SVP/167"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water"
+     ],
+     "damage": "30",
+     "name": "Spiral Drain"
+    },
+    {
+     "cost": [
+      "water",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "90+",
+     "name": "Fighting Whirlpool"
+    }
+   ],
+   "has_ability": false,
+   "hp": 130,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Vaporeon",
+   "name_id": "vaporeon",
+   "number": "168",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "128e1442142f0c83ac128b6b5a79a0651da87b57d656a08102beb9fa9ed1b66e",
+   "text": "Vaporeon - Water - 130 HP Pokémon - Stage 1 - Evolves from Eevee W Spiral Drain 30 Heal 30 damage from this Pokémon. Weakness: Lightning Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/SVP/168"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "lightning"
+     ],
+     "damage": "",
+     "name": "Linear Attack"
+    },
+    {
+     "cost": [
+      "lightning",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "90+",
+     "name": "Fighting Lightning"
+    }
+   ],
+   "has_ability": false,
+   "hp": 110,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Jolteon",
+   "name_id": "jolteon",
+   "number": "169",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "5d7ddda1aa54234602112d5b1654f2acd3ec7b41d3de900c57b66b2548a4d08f",
+   "text": "Jolteon - Lightning - 110 HP Pokémon - Stage 1 - Evolves from Eevee L Linear Attack This attack does 30 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.) Weakness: Fighting Resistance: none Retreat: 0",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/SVP/169"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Leaflet Blessings"
+    },
+    {
+     "cost": [
+      "grass",
+      "colorless"
+     ],
+     "damage": "70",
+     "name": "Solar Beam"
+    }
+   ],
+   "has_ability": false,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Leafeon",
+   "name_id": "leafeon",
+   "number": "170",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "93dddeaab17174ab1ba0d91aba29209fd883f585222e32dab8c86ddedf379687",
+   "text": "Leafeon - Grass - 120 HP Pokémon - Stage 1 - Evolves from Eevee C Leaflet Blessings Attach a Basic [ G ] Energy card from your hand to 1 of your Benched Pokémon. If you do, heal all damage from that Pokémon. Weakness: Fire Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/SVP/170"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water"
+     ],
+     "damage": "30",
+     "name": "Permeating Chill"
+    },
+    {
+     "cost": [
+      "water",
+      "colorless"
+     ],
+     "damage": "70",
+     "name": "Icicle Missile"
+    }
+   ],
+   "has_ability": false,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Glaceon",
+   "name_id": "glaceon",
+   "number": "171",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "c7865a2be426eb2416fba7703fcbda769853bf2121f1d7442f9c5b1d9a4830e7",
+   "text": "Glaceon - Water - 120 HP Pokémon - Stage 1 - Evolves from Eevee W Permeating Chill 30 At the end of your opponent's next turn, put 9 damage counters on the Defending Pokémon. Weakness: Metal Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/SVP/171"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "",
+     "name": "Mystical Return"
+    },
+    {
+     "cost": [
+      "psychic",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "90",
+     "name": "Disarming Voice"
+    }
+   ],
+   "has_ability": false,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Sylveon",
+   "name_id": "sylveon",
+   "number": "172",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "996fb8c6166835ac26a6bbbb9f0067e2f2daa1ab95e3b68dbcbd5fb675b1265f",
+   "text": "Sylveon - Psychic - 120 HP Pokémon - Stage 1 - Evolves from Eevee P Mystical Return Flip a coin. If heads, choose 1 of your opponent's Benched Pokémon. Shuffle that Pokémon and all attached cards into their deck. Weakness: Metal Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/SVP/172"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "30",
+     "name": "Reckless Charge"
+    }
+   ],
+   "has_ability": true,
+   "hp": 50,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Eevee",
+   "name_id": "eevee",
+   "number": "173",
+   "ptype": "colorless",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "6ad19ed3fcdd963aa8654b27153950a70d6a222735a353a86a78062b292f0075",
+   "text": "Eevee - Colorless - 50 HP Pokémon - Basic Ability: Boosted Evolution As long as this Pokémon is in the Active Spot, it can evolve during your first turn or the turn you play it. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/173"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "water",
+      "lightning"
+     ],
+     "damage": "200",
+     "name": "Coruscating Quartz"
+    }
+   ],
+   "has_ability": true,
+   "hp": 200,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Eevee ex",
+   "name_id": "eevee_ex",
+   "number": "174",
+   "ptype": "colorless",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "75dee13738574ea7fa5a124d81d9c89389373b0c55259abbb5496f9390a5a16e",
+   "text": "Eevee ex - Colorless - 200 HP Pokémon - Basic Tera As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent’s) . Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/174"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "160",
+     "name": "Psych Out"
+    },
+    {
+     "cost": [
+      "grass",
+      "psychic",
+      "darkness"
+     ],
+     "damage": "",
+     "name": "Amazez"
+    }
+   ],
+   "has_ability": false,
+   "hp": 270,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Espeon ex",
+   "name_id": "espeon_ex",
+   "number": "175",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "76e8b52901dad0007921c4f4dc80651f472e831256a18d37bd979ea84338cfe2",
+   "text": "Espeon ex - Psychic - 270 HP Pokémon - Stage 1 - Evolves from Eevee Tera As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent’s) . Weakness: Darkness Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/SVP/175"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "160",
+     "name": "Moon Mirage"
+    },
+    {
+     "cost": [
+      "lightning",
+      "psychic",
+      "darkness"
+     ],
+     "damage": "",
+     "name": "Onyx"
+    }
+   ],
+   "has_ability": false,
+   "hp": 280,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Umbreon ex",
+   "name_id": "umbreon_ex",
+   "number": "176",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "7159cd29d640cca6b1497728e6d6f70c711f3df1f286511513b3ba6ca53c0326",
+   "text": "Umbreon ex - Darkness - 280 HP Pokémon - Stage 1 - Evolves from Eevee Tera As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent’s) . Weakness: Grass Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Eevee",
+   "url": "https://limitlesstcg.com/cards/SVP/176"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "240",
+     "name": "Blood Moon"
+    }
+   ],
+   "has_ability": true,
+   "hp": 260,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Bloodmoon Ursaluna ex",
+   "name_id": "bloodmoon_ursaluna_ex",
+   "number": "177",
+   "ptype": "colorless",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "26511932e7e7103d206c0df6cf7fa49c94f1f3ef7da0180748bf0e0657400c7f",
+   "text": "Bloodmoon Ursaluna ex - Colorless - 260 HP Pokémon - Basic Ability: Seasoned Skill Blood Moon used by this Pokémon costs [ C ] less for each Prize card your opponent has taken. Weakness: Fighting Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/177"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "water",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "80",
+     "name": "Winding Waves"
+    },
+    {
+     "cost": [
+      "water",
+      "water",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "230",
+     "name": "Tidal Surge"
+    }
+   ],
+   "has_ability": false,
+   "hp": 230,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Kyogre ex",
+   "name_id": "kyogre_ex",
+   "number": "178",
+   "ptype": "water",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "179701133b89c4e276c9ab8633e391999e86765580ac79e3cfece690ab3754e3",
+   "text": "Kyogre ex - Water - 230 HP Pokémon - Basic WCC Winding Waves 80 You may switch out your opponent's Active Pokémon to the Bench. (Your opponent chooses the new Active Pokémon.) Weakness: Lightning Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/178"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "colorless"
+     ],
+     "damage": "50",
+     "name": "Aurora Beam"
+    },
+    {
+     "cost": [
+      "psychic",
+      "psychic",
+      "colorless"
+     ],
+     "damage": "120+",
+     "name": "Rising Horns"
+    }
+   ],
+   "has_ability": false,
+   "hp": 210,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Xerneas ex",
+   "name_id": "xerneas_ex",
+   "number": "179",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "cfee7cc57f5fd9010402032cbb40400de696e285ffbd58db8b8cb638719ea606",
+   "text": "Xerneas ex - Psychic - 210 HP Pokémon - Basic PC Aurora Beam 50 Weakness: Metal Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/179"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "metal"
+     ],
+     "damage": "20",
+     "name": "Time Bellow"
+    },
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "100+",
+     "name": "Metal Blast"
+    }
+   ],
+   "has_ability": false,
+   "hp": 220,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Dialga ex",
+   "name_id": "dialga_ex",
+   "number": "180",
+   "ptype": "metal",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "39f1cba5c0745f53c7249295c8dfa75169d3ef35dbed770a1b616e9b203ee5e4",
+   "text": "Dialga ex - Metal - 220 HP Pokémon - Basic M Time Bellow 20 Draw a card. Weakness: Fire Resistance: Grass Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/180"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "30×",
+     "name": "Back Draft"
+    },
+    {
+     "cost": [
+      "fire",
+      "fire",
+      "colorless"
+     ],
+     "damage": "90",
+     "name": "Flamebody Cannon"
+    }
+   ],
+   "has_ability": false,
+   "hp": 140,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "N's Darmanitan",
+   "name_id": "ns_darmanitan",
+   "number": "181",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "e0a0bcb57705a9ddc23521ce007addfb69f8b05934315d3cedc8c709846a9a39",
+   "text": "N's Darmanitan - Fire - 140 HP Pokémon - Stage 1 - Evolves from N's Darumaka CC Back Draft 30× This attack does 30 damage for each Basic Energy card in your opponent's discard pile. Weakness: Water Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Stage 1 - Evolves from N's Darumaka",
+   "url": "https://limitlesstcg.com/cards/SVP/181"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "lightning",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "70",
+     "name": "Mach Bolt"
+    }
+   ],
+   "has_ability": true,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Iono's Kilowattrel",
+   "name_id": "ionos_kilowattrel",
+   "number": "182",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "fbe907d852baac6ff523c11bedb9f48d9dfd5b2b7d806e8812dea6fb1f9e104d",
+   "text": "Iono's Kilowattrel - Lightning - 120 HP Pokémon - Stage 1 - Evolves from Iono's Wattrel Ability: Flashing Draw You must discard a Basic [ L ] Energy from this Pokémon in order to use this Ability. Once during your turn, you may draw cards until you have 6 cards in your hand. Weakness: Lightning Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Iono's Wattrel",
+   "url": "https://limitlesstcg.com/cards/SVP/182"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic"
+     ],
+     "damage": "50",
+     "name": "Magical Shot"
+    }
+   ],
+   "has_ability": true,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Lillie's Ribombee",
+   "name_id": "lillies_ribombee",
+   "number": "183",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "35937b5e4395ff3c287a84be7037489c8294f351a3278bf488d715af9337c9c8",
+   "text": "Lillie's Ribombee - Psychic - 70 HP Pokémon - Stage 1 - Evolves from Lillie's Cutiefly Ability: Inviting Wink When you play this Pokémon from your hand to evolve 1 of your Pokémon during your turn, you may have your opponent reveal their hand and you put any number of Basic Pokémon you find there onto their Bench. Weakness: Metal Resistance: none Retreat: 0",
+   "typeline": "Pokémon - Stage 1 - Evolves from Lillie's Cutiefly",
+   "url": "https://limitlesstcg.com/cards/SVP/183"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "140",
+     "name": "Dynamic Press"
+    }
+   ],
+   "has_ability": true,
+   "hp": 150,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Hop's Snorlax",
+   "name_id": "hops_snorlax",
+   "number": "184",
+   "ptype": "colorless",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "2ae9e37e181b1f47ce1d58fee41f3e6fa1969dd322474a4c8269c3d39e4f5b0e",
+   "text": "Hop's Snorlax - Colorless - 150 HP Pokémon - Basic Ability: Extra Helpings Attacks used by your Hop's Pokémon do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance) . The effect of Extra Helpings doesn't stack. Weakness: Fighting Resistance: none Retreat: 4",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/184"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "colorless"
+     ],
+     "damage": "20",
+     "name": "Silent Wing"
+    }
+   ],
+   "has_ability": false,
+   "hp": 60,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Yanma",
+   "name_id": "yanma",
+   "number": "185",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "3bf1678ee412870c6513b525c263cc0abd91d3869a2b9bd267d103fbcef91466",
+   "text": "Yanma - Grass - 60 HP Pokémon - Basic GC Silent Wing 20 Your opponent reveals their hand. Weakness: Lightning Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/185"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness"
+     ],
+     "damage": "30",
+     "name": "Kick Shot"
+    }
+   ],
+   "has_ability": false,
+   "hp": 60,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Scraggy",
+   "name_id": "scraggy",
+   "number": "186",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "639ac53386ad3bb5c20d03ff9c545627d067b53fe46c455e983e605e2f66988e",
+   "text": "Scraggy - Darkness - 60 HP Pokémon - Basic D Kick Shot 30 Flip a coin. If tails, this attack does nothing. Weakness: Grass Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/186"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass",
+      "grass",
+      "colorless"
+     ],
+     "damage": "110",
+     "name": "Gyro Shockwave"
+    }
+   ],
+   "has_ability": false,
+   "hp": 130,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Yanmega",
+   "name_id": "yanmega",
+   "number": "187",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "9a1279263d9c47f0a6b1739af67908d5d124af61af8b0f4d59995f2a697324b0",
+   "text": "Yanmega - Grass - 130 HP Pokémon - Stage 1 - Evolves from Yanma GGC Gyro Shockwave 110 Switch this Pokémon with 1 of your Benched Pokémon. Weakness: Lightning Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Yanma",
+   "url": "https://limitlesstcg.com/cards/SVP/187"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Nab 'n' Dash"
+    },
+    {
+     "cost": [
+      "darkness",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "100",
+     "name": "High Jump Kick"
+    }
+   ],
+   "has_ability": false,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Scrafty",
+   "name_id": "scrafty",
+   "number": "188",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "141abea596b041da5a38a64079b0a77db569f7bd7d2f7c4caba35ab26aeb2c47",
+   "text": "Scrafty - Darkness - 120 HP Pokémon - Stage 1 - Evolves from Scraggy C Nab 'n' Dash Search your deck for a number of cards up to the number of your Benched Pokémon and put them into your hand. Then, shuffle your deck. Weakness: Grass Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Scraggy",
+   "url": "https://limitlesstcg.com/cards/SVP/188"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness"
+     ],
+     "damage": "20",
+     "name": "Scratch"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "N's Zorua",
+   "name_id": "ns_zorua",
+   "number": "189",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "6afcb399aef2cb80a7921bfdeaa16b773ea6df90b72cad78c2c75b021d7ee297",
+   "text": "N's Zorua - Darkness - 70 HP Pokémon - Basic D Scratch 20 Weakness: Grass Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/189"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "30",
+     "name": "Insta-Strike"
+    },
+    {
+     "cost": [
+      "metal",
+      "metal",
+      "metal",
+      "colorless"
+     ],
+     "damage": "240",
+     "name": "Brave Slash"
+    }
+   ],
+   "has_ability": false,
+   "hp": 230,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Hop's Zacian ex",
+   "name_id": "hops_zacian_ex",
+   "number": "193",
+   "ptype": "metal",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "c17c545f61d4809b713673d22f816ede025a14a61ed8b1e9009f1676a9c108b8",
+   "text": "Hop's Zacian ex - Metal - 230 HP Pokémon - Basic C Insta-Strike 30 This attack also does 30 damage to 1 of your opponent's Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.) Weakness: Fire Resistance: Grass Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/193"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "lightning",
+      "lightning",
+      "lightning",
+      "colorless"
+     ],
+     "damage": "230",
+     "name": "Thunderous Bolt"
+    }
+   ],
+   "has_ability": true,
+   "hp": 280,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Iono's Bellibolt ex",
+   "name_id": "ionos_bellibolt_ex",
+   "number": "194",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "89e73b47111f0cc0eb9e1acf1ea005378c871148811e00fbc0338f65130d34c8",
+   "text": "Iono's Bellibolt ex - Lightning - 280 HP Pokémon - Stage 1 - Evolves from Iono's Tadbulb Ability: Electric Streamer As often as you like during your turn, you may attach a Basic [ L ] Energy card from your hand to 1 of your Iono's Pokémon. Weakness: Fighting Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Iono's Tadbulb",
+   "url": "https://limitlesstcg.com/cards/SVP/194"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "colorless"
+     ],
+     "damage": "20+",
+     "name": "Full Moon Rondo"
+    }
+   ],
+   "has_ability": true,
+   "hp": 190,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Lillie's Clefairy ex",
+   "name_id": "lillies_clefairy_ex",
+   "number": "195",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "bc1ee271f5798477045901bb849010514c6ba74a76b100d3551c01a98c31a906",
+   "text": "Lillie's Clefairy ex - Psychic - 190 HP Pokémon - Basic Ability: Fairy Zone The Weakness of each of your opponent's [ N ] Pokémon in play is now [ P ] . (Apply Weakness as ×2.) Weakness: Metal Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/195"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire"
+     ],
+     "damage": "180+",
+     "name": "Burning Darkness"
+    }
+   ],
+   "has_ability": true,
+   "hp": 330,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Charizard ex",
+   "name_id": "charizard_ex",
+   "number": "196",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "78131e7276cf23933b67725789d4fb65a757ccdbadc2394a9511ae275d10e09e",
+   "text": "Charizard ex - Darkness - 330 HP Pokémon - Stage 2 - Evolves from Charmeleon Tera As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent’s) . Weakness: Grass Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Charmeleon",
+   "url": "https://limitlesstcg.com/cards/SVP/196"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting",
+      "colorless"
+     ],
+     "damage": "50",
+     "name": "Claw Slash"
+    },
+    {
+     "cost": [
+      "fighting",
+      "fighting",
+      "colorless"
+     ],
+     "damage": "100+",
+     "name": "Revenge Buster"
+    }
+   ],
+   "has_ability": false,
+   "hp": 230,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Koraidon ex",
+   "name_id": "koraidon_ex",
+   "number": "197",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "2809e15194cae237cfaff45e64a9e1587eab6c490bcdc29a515274284230e6e2",
+   "text": "Koraidon ex - Fighting - 230 HP Pokémon - Basic FC Claw Slash 50 Weakness: Psychic Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/197"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "20",
+     "name": "Steel Armament"
+    },
+    {
+     "cost": [
+      "metal",
+      "metal",
+      "colorless"
+     ],
+     "damage": "210",
+     "name": "Slashing Strike"
+    }
+   ],
+   "has_ability": false,
+   "hp": 220,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Zacian ex",
+   "name_id": "zacian_ex",
+   "number": "198",
+   "ptype": "metal",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "909dbd4d4ccc4c9d3121dde2719a42b788f2fd7472d2fa4f116f9ebdeabe8a56",
+   "text": "Zacian ex - Metal - 220 HP Pokémon - Basic C Steel Armament 20 Search your deck for a Basic [ M ] Energy card and attach it to this Pokémon. Then, shuffle your deck. Weakness: Fire Resistance: Grass Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/198"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "grass"
+     ],
+     "damage": "",
+     "name": "Pluck Off"
+    },
+    {
+     "cost": [
+      "grass",
+      "grass",
+      "grass"
+     ],
+     "damage": "130",
+     "name": "Hammer Whip"
+    }
+   ],
+   "has_ability": false,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Zarude",
+   "name_id": "zarude",
+   "number": "199",
+   "ptype": "grass",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "76ccbaacd7acf4e566ac7afe09cc37817776df866c6a6722ee00106df3b3f03e",
+   "text": "Zarude - Grass - 120 HP Pokémon - Basic G Pluck Off Search your deck for up to 3 Basic [ G ] Energy cards, reveal them, and put them into your hand. Then, shuffle your deck. Weakness: Fire Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/199"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Call for Family"
+    },
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "20",
+     "name": "Gnaw"
+    }
+   ],
+   "has_ability": false,
+   "hp": 60,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Eevee",
+   "name_id": "eevee",
+   "number": "200",
+   "ptype": "colorless",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "10f00f10566b74f7bab79c68c090d7005be8f9bdd07d390e47d77189166a6330",
+   "text": "Eevee - Colorless - 60 HP Pokémon - Basic C Call for Family Search your deck for a Basic Pokémon and put it onto your Bench. Then, shuffle your deck. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/200"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Full Speed"
+    },
+    {
+     "cost": [
+      "lightning",
+      "colorless"
+     ],
+     "damage": "70",
+     "name": "Head Bolt"
+    }
+   ],
+   "has_ability": false,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Zebstrika",
+   "name_id": "zebstrika",
+   "number": "201",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "21010e01a9188f0d76762047e1244058767f4f6f8c8f6210806a08c26a13f719",
+   "text": "Zebstrika - Lightning - 120 HP Pokémon - Stage 1 - Evolves from Blitzle C Full Speed Discard your hand and draw 6 cards. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Stage 1 - Evolves from Blitzle",
+   "url": "https://limitlesstcg.com/cards/SVP/201"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Call for Family"
+    },
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "100",
+     "name": "Mega Punch"
+    }
+   ],
+   "has_ability": false,
+   "hp": 130,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Kangaskhan",
+   "name_id": "kangaskhan",
+   "number": "202",
+   "ptype": "colorless",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "53ac4a38a4fdaf0d58844bddb1a85c8d4036393cf04d005347d3dc9e65f40e42",
+   "text": "Kangaskhan - Colorless - 130 HP Pokémon - Basic C Call for Family Search your deck for a Basic Pokémon and put it onto your Bench. Then, shuffle your deck. Weakness: Fighting Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/202"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Rocket Mirror"
+    },
+    {
+     "cost": [
+      "psychic",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "70",
+     "name": "Headbutt Bounce"
+    }
+   ],
+   "has_ability": false,
+   "hp": 110,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Team Rocket's Wobbuffet",
+   "name_id": "team_rockets_wobbuffet",
+   "number": "203",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "a5fa5fe1dfa148c02eecf3d6d9bc383ce58676104dc9d4deffdbcca12a8a58ef",
+   "text": "Team Rocket's Wobbuffet - Psychic - 110 HP Pokémon - Basic PC Rocket Mirror Move all damage counters from 1 of your Benched Team Rocket's Pokémon to your opponent's Active Pokémon. Weakness: Darkness Resistance: Fighting Retreat: 2",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/203"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fighting"
+     ],
+     "damage": "100",
+     "name": "Corkscrew Dive"
+    },
+    {
+     "cost": [
+      "fighting",
+      "fighting"
+     ],
+     "damage": "260",
+     "name": "Draconic Buster"
+    }
+   ],
+   "has_ability": false,
+   "hp": 330,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Cynthia's Garchomp ex",
+   "name_id": "cynthias_garchomp_ex",
+   "number": "204",
+   "ptype": "fighting",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "e1704f568d17cba1a8e632c08b4b73a63b7d038c1e262dc2b7e4fd1aa6e54560",
+   "text": "Cynthia's Garchomp ex - Fighting - 330 HP Pokémon - Stage 2 - Evolves from Cynthia's Gabite F Corkscrew Dive 100 You may draw cards until you have 6 cards in your hand. Weakness: Grass Resistance: none Retreat: 0",
+   "typeline": "Pokémon - Stage 2 - Evolves from Cynthia's Gabite",
+   "url": "https://limitlesstcg.com/cards/SVP/204"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "psychic",
+      "colorless"
+     ],
+     "damage": "160+",
+     "name": "Erasure Ball"
+    }
+   ],
+   "has_ability": true,
+   "hp": 280,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Team Rocket's Mewtwo ex",
+   "name_id": "team_rockets_mewtwo_ex",
+   "number": "205",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "7ec61a113b011a181da6d6e0f8572fdc168049c167269aec1879f15a3ed10db8",
+   "text": "Team Rocket's Mewtwo ex - Psychic - 280 HP Pokémon - Basic Ability: Power Saver This Pokémon can't attack unless you have 4 or more Team Rocket's Pokémon in play. Weakness: Darkness Resistance: Fighting Retreat: 3",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/205"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "20+",
+     "name": "Spiky Wheel"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Marnie's Morpeko",
+   "name_id": "marnies_morpeko",
+   "number": "206",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "9073b088804cbd8dd5d205d3572f3acdc147c953a283e56b2ca15e6750998056",
+   "text": "Marnie's Morpeko - Darkness - 70 HP Pokémon - Basic CCC Spiky Wheel 20+ This attack does 40 more damage for each [ D ] Energy attached to this Pokémon. Weakness: Grass Resistance: none Retreat: 0",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/206"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "metal",
+      "colorless"
+     ],
+     "damage": "30",
+     "name": "Ram"
+    }
+   ],
+   "has_ability": false,
+   "hp": 70,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Steven's Beldum",
+   "name_id": "stevens_beldum",
+   "number": "207",
+   "ptype": "metal",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "64fefb23ef8a646176ed9f1a95c2b5b5de1cb648d8cf1be8a12db5ef6f57bb3d",
+   "text": "Steven's Beldum - Metal - 70 HP Pokémon - Basic MC Ram 30 Weakness: Fire Resistance: Grass Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/207"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "fire",
+      "fire"
+     ],
+     "damage": "120",
+     "name": "V-Force"
+    }
+   ],
+   "has_ability": false,
+   "hp": 80,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Victini",
+   "name_id": "victini",
+   "number": "208",
+   "ptype": "fire",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "b27a0bd948729f958538020e7d674e7718770edf6da9a15971d2d2d466d4adc0",
+   "text": "Victini - Fire - 80 HP Pokémon - Basic RR V-Force 120 If you have 4 or fewer Benched Pokémon, this attack does nothing. Weakness: Water Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/208"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Charge"
+    },
+    {
+     "cost": [
+      "lightning",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "110",
+     "name": "Disaster Volt"
+    }
+   ],
+   "has_ability": false,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Thundurus",
+   "name_id": "thundurus",
+   "number": "209",
+   "ptype": "lightning",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "9336fa8515df7be05fba52804221120cd485e997640ea54720da387909cab469",
+   "text": "Thundurus - Lightning - 120 HP Pokémon - Basic C Charge Search your deck for a Basic [ L ] Energy card and attach it to this Pokémon. Then, shuffle your deck. Weakness: Fighting Resistance: none Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/209"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Wrapped in Wind"
+    },
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "100",
+     "name": "Hurricane"
+    }
+   ],
+   "has_ability": false,
+   "hp": 120,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Tornadus",
+   "name_id": "tornadus",
+   "number": "210",
+   "ptype": "colorless",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "472091edf5ad299809afb3b383a2654fa27b5782929dff1df070400b9a2058d4",
+   "text": "Tornadus - Colorless - 120 HP Pokémon - Basic C Wrapped in Wind Attach a Basic Energy card from your hand to this Pokémon. Weakness: Lightning Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/210"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "colorless"
+     ],
+     "damage": "90+",
+     "name": "Synchro Shot"
+    }
+   ],
+   "has_ability": true,
+   "hp": 150,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Gothitelle",
+   "name_id": "gothitelle",
+   "number": "211",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "57b95930649477450332e3353c0a0f694199a76bd18df618a55774c355014ec7",
+   "text": "Gothitelle - Psychic - 150 HP Pokémon - Stage 2 - Evolves from Gothorita Ability: Distorted Future Once during your turn, if this Pokémon is in the Active Spot, you may have your opponent shuffle their hand into their deck and draw 3 cards. Weakness: Darkness Resistance: Fighting Retreat: 2",
+   "typeline": "Pokémon - Stage 2 - Evolves from Gothorita",
+   "url": "https://limitlesstcg.com/cards/SVP/211"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Cellular Ascension"
+    },
+    {
+     "cost": [
+      "colorless"
+     ],
+     "damage": "40+",
+     "name": "Evo-Lariat"
+    }
+   ],
+   "has_ability": false,
+   "hp": 140,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Reuniclus",
+   "name_id": "reuniclus",
+   "number": "212",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "847636e31cf69a2084078d4014e5cfff1a724cf5f5db3053d237f32743b0a42a",
+   "text": "Reuniclus - Psychic - 140 HP Pokémon - Stage 2 - Evolves from Duosion C Cellular Ascension For each of your Benched Pokémon, search your deck for a card that evolves from that Pokémon and put it onto that Pokémon to evolve it. Then, shuffle your deck. Weakness: Darkness Resistance: Fighting Retreat: 1",
+   "typeline": "Pokémon - Stage 2 - Evolves from Duosion",
+   "url": "https://limitlesstcg.com/cards/SVP/212"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "psychic",
+      "psychic",
+      "colorless"
+     ],
+     "damage": "160+",
+     "name": "Erasure Ball"
+    }
+   ],
+   "has_ability": true,
+   "hp": 280,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Team Rocket's Mewtwo ex",
+   "name_id": "team_rockets_mewtwo_ex",
+   "number": "216",
+   "ptype": "psychic",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "944267d81c75795bb8670fb4b50dff9ab7fec520fc770c144a5a94254b4d67db",
+   "text": "Team Rocket's Mewtwo ex - Psychic - 280 HP Pokémon - Basic Ability: Power Saver This Pokémon can't attack unless you have 4 or more Team Rocket's Pokémon in play. Weakness: Darkness Resistance: Fighting Retreat: 3",
+   "typeline": "Pokémon - Basic",
+   "url": "https://limitlesstcg.com/cards/SVP/216"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "darkness",
+      "darkness",
+      "colorless"
+     ],
+     "damage": "100",
+     "name": "Tainted Horn"
+    },
+    {
+     "cost": [
+      "darkness",
+      "darkness",
+      "darkness",
+      "colorless"
+     ],
+     "damage": "240",
+     "name": "Kingly Impact"
+    }
+   ],
+   "has_ability": false,
+   "hp": 330,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Team Rocket's Nidoking ex",
+   "name_id": "team_rockets_nidoking_ex",
+   "number": "217",
+   "ptype": "darkness",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "95550cb735f5becde4437b78a3533fe621e91a2562be98e3e036e3384367ac20",
+   "text": "Team Rocket's Nidoking ex - Darkness - 330 HP Pokémon - Stage 2 - Evolves from Team Rocket's Nidorino DDC Tainted Horn 100 Your opponent's Active Pokémon is now Poisoned. During Pokémon Checkup, put 8 damage counters on that Pokémon instead of 1. Weakness: Fighting Resistance: none Retreat: 3",
+   "typeline": "Pokémon - Stage 2 - Evolves from Team Rocket's Nidorino",
+   "url": "https://limitlesstcg.com/cards/SVP/217"
+  },
+  {
+   "attacks": [
+    {
+     "cost": [
+      "colorless",
+      "colorless"
+     ],
+     "damage": "",
+     "name": "Haughty Order"
+    },
+    {
+     "cost": [
+      "colorless",
+      "colorless",
+      "colorless"
+     ],
+     "damage": "140",
+     "name": "Cruel Slash"
+    }
+   ],
+   "has_ability": false,
+   "hp": 260,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Team Rocket's Persian ex",
+   "name_id": "team_rockets_persian_ex",
+   "number": "218",
+   "ptype": "colorless",
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "c10085c5fefeb7f267a1f9fd37b7f0ef117db8f82a1f1e8896f9ac65a981dbbe",
+   "text": "Team Rocket's Persian ex - Colorless - 260 HP Pokémon - Stage 1 - Evolves from Team Rocket's Meowth CC Haughty Order Reveal the top 10 cards of your opponent's deck. You may choose an attack from a Pokémon you find there and use it as this attack. Shuffle the revealed cards into your opponent's deck. Weakness: Fighting Resistance: none Retreat: 2",
+   "typeline": "Pokémon - Stage 1 - Evolves from Team Rocket's Meowth",
+   "url": "https://limitlesstcg.com/cards/SVP/218"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Black Belt's Training",
+   "name_id": "black_belts_training",
+   "number": "219",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "ff2ef6b7fd77d58b5a3ca81ad8592cb2ccb6399057b75dd5621ddc7eb4ac1e78",
+   "text": "Black Belt's Training Trainer - Supporter During this turn, attacks used by your Pokémon do 40 more damage to your opponent's Active Pokémon ex (before applying Weakness and Resistance) .",
+   "typeline": "Trainer - Supporter",
+   "url": "https://limitlesstcg.com/cards/SVP/219"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": "H",
+   "name": "Black Belt's Training",
+   "name_id": "black_belts_training",
+   "number": "220",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "0b359d63bb09a6790b1fe142024cdc2ad28d067bd42526269bf4715d0321fb8e",
+   "text": "Black Belt's Training Trainer - Supporter During this turn, attacks used by your Pokémon do 40 more damage to your opponent's Active Pokémon ex (before applying Weakness and Resistance) .",
+   "typeline": "Trainer - Supporter",
+   "url": "https://limitlesstcg.com/cards/SVP/220"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Professor's Research",
+   "name_id": "professors_research",
+   "number": "221",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "5715d1ef71cd74dd94c8218b37207ad7491f9a07363941fbad081e7951010ff0",
+   "text": "Professor's Research Trainer - Supporter Discard your hand and draw 7 cards.",
+   "typeline": "Trainer - Supporter",
+   "url": "https://limitlesstcg.com/cards/SVP/221"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Professor's Research",
+   "name_id": "professors_research",
+   "number": "222",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "989036a950df2c81376792e54a03dac746d5ba9a1ac9f8afcf5df91a30bf38ed",
+   "text": "Professor's Research Trainer - Supporter Discard your hand and draw 7 cards.",
+   "typeline": "Trainer - Supporter",
+   "url": "https://limitlesstcg.com/cards/SVP/222"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "not legal",
+   "mark": "G",
+   "name": "Professor's Research",
+   "name_id": "professors_research",
+   "number": "223",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "b6f3a0920a8fe063d065426518e0dadec64d09fc962f6f11b90201bf4a64742a",
+   "text": "Professor's Research Trainer - Supporter Discard your hand and draw 7 cards.",
+   "typeline": "Trainer - Supporter",
+   "url": "https://limitlesstcg.com/cards/SVP/223"
+  },
+  {
+   "attacks": [],
+   "has_ability": false,
+   "hp": null,
+   "limitless_standard": "legal",
+   "mark": "I",
+   "name": "Paradise Resort",
+   "name_id": "paradise_resort",
+   "number": "224",
+   "ptype": null,
+   "retrieved": "2026-11-29",
+   "set": "SVP",
+   "sha256": "65fdebd2e61918b4cc1c8c7a105f71d4b9e65f41540848d0d6e75aefb4325789",
+   "text": "Paradise Resort Trainer - Stadium The Retreat Cost of each Psyduck in play (both yours and your opponent's) is [ C ] less.",
+   "typeline": "Trainer - Stadium",
+   "url": "https://limitlesstcg.com/cards/SVP/224"
+  }
+ ],
+ "retrieved": "2026-11-29",
+ "source": "https://limitlesstcg.com"
+}

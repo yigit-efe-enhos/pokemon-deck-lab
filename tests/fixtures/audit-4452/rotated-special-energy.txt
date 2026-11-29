@@ -1,0 +1,6 @@
+1 Dreepy TWM 128
+1 Jet Energy PAL 190
+1 Jet Energy SSP 252
+1 Luminous Energy PAL 191
+1 Luminous Energy TWM 226
+55 Basic Fire Energy SVE 2

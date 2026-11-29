@@ -40,7 +40,10 @@
 (define (name-lookup s)
   (define tbl (or (hash-ref lookup-cache (current-catalog) #f)
                   (let ([t (build-name-table)]) (hash-set! lookup-cache (current-catalog) t) t)))
-  (hash-ref tbl (normalize-name s) #f))
+  (or (hash-ref tbl (normalize-name s) #f)
+      ;; "Boss's Orders (Ghetsis)": a printing label after the card name is not part of the name
+      (let ([m (regexp-match #px"^(.*\\S)\\s*\\([^)]*\\)\\s*$" s)])
+        (and m (hash-ref tbl (normalize-name (cadr m)) #f)))))
 
 ;; suggestions for an unknown name: names that contain, or are contained in, the typed text,
 ;; else the closest by edit distance
@@ -75,9 +78,13 @@
 (define (cand-text name-id)
   (printing-candidates name-id))
 
-;; -> (values deck notes) ; notes is a list of strings
+;; Import a decklist. Every row is resolved independently: all failing rows are reported
+;; together (a pasted list can have several), and nothing is bound unless every row is
+;; accepted. An explicitly named printing is never replaced by another one. Rows naming
+;; an ineligible printing are rejected before they reach the draft.
 (define (import-deck-text name text source #:notes [notes-box #f])
   (define notes '())
+  (define errors '())
   (define (note! ln fmt . args)
     (set! notes (cons (format "~a:~a: note: ~a" source ln (apply format fmt args)) notes)))
   (define d
@@ -86,76 +93,81 @@
       (define l (string-trim line))
       (define (fail fmt . args)
         (pdl-fail "~a:~a: `~a`: ~a" source ln l (apply format fmt args)))
-      (cond
-        [(or (string=? l "") (regexp-match? #rx"^(#|//)" l)) d]
-        [(regexp-match? header-rx (string-normalize-nfc l)) d]
-        [else
-         (define m (regexp-match #px"^([0-9]+)\\s+(.+)$" l))
-         (unless m (fail "cannot read this row. Fix: write it as `quantity name SET number`, e.g. `4 Dreepy TWM 128`"))
-         (define qty (string->number (cadr m)))
-         (when (< qty 1) (fail "quantity must be at least 1"))
-         (define toks (string-split (caddr m)))
-         ;; trailing "CODE NUMBER"?
-         (define has-pair?
-           (and (>= (length toks) 3)
-                (regexp-match? code-rx (list-ref toks (- (length toks) 2)))
-                (regexp-match? num-rx (list-ref toks (- (length toks) 1)))))
-         (define name-part (if has-pair? (string-join (take toks (- (length toks) 2)) " ") (string-join toks " ")))
-         (define code (and has-pair? (list-ref toks (- (length toks) 2))))
-         (define num (and has-pair? (list-ref toks (- (length toks) 1))))
-         (define name-id (name-lookup name-part))
-         (define whole-id (and has-pair? (name-lookup (caddr m))))
-         (define pid
-           (cond
-             [(and has-pair? (pair? (find-by-code-number code num)))
-              (define keys (find-by-code-number code num))
-              (define hits (if name-id (filter (lambda (k) (eq? (card-name-id (card-or-fail k)) name-id)) keys) '()))
-              (cond
-                [(= 1 (length hits)) (car hits)]
-                [(> (length hits) 1) (fail "~a ~a matches several printings (~a). Fix: report this row's set/number" code num (string-join (map symbol->string hits) ", "))]
-                [name-id (fail "~a ~a is ~a, not ~a. Fix: correct the set code/number, or drop them to use the bare name"
-                               code num (string-join (map (lambda (k) (card-name (card-or-fail k))) keys) " / ") name-part)]
-                [(= 1 (length keys))
-                 (note! ln "name `~a` is unknown, but ~a ~a identifies exactly one printing: using ~a" name-part code num
-                        (card-name (card-or-fail (car keys))))
-                 (car keys)]
-                [else (fail "~a ~a is ambiguous and `~a` is not a known card name. Fix: check the name spelling" code num name-part)])]
-             [(and has-pair? name-id (eq? (card-subcategory (lookup-name name-id)) 'basic-energy))
-              ;; Basic Energy printings are interchangeable; the snapshot may not list this set
-              (define dp (designated-printing name-id))
-              (note! ln "~a ~a is not in the catalog snapshot; Basic Energy is the same in play, so using ~a (~a)"
-                     code num dp (card-printing (card-or-fail dp)))
-              dp]
-             [(and has-pair? name-id)
-              (fail "~a ~a is not in the ~a catalog snapshot (the code may be wrong, or the set is one the source data lacks: known gaps are MEE and MEP). Fix: check the code/number, or give a known printing of ~a: ~a"
-                    code num catalog-date (card-name (lookup-name name-id)) (cand-text name-id))]
-             [else
-              (define nid (or (and has-pair? whole-id) name-id (name-lookup (string-join toks " "))))
-              (unless nid
-                (define sug (suggest (if has-pair? (caddr m) name-part)))
-                (fail "unknown card name~a. Fix: check the spelling~a"
-                      (if has-pair? (format " (and ~a ~a is not a known printing)" code num) "")
-                      (if (null? sug) "" (format " (did you mean: ~a?)" (string-join sug ", ")))))
-              (define ps (name-printings nid))
-              (define legal (filter (lambda (p) (card-legal? (card-or-fail p))) ps))
-              (cond
-                [(= 1 (length ps)) (car ps)]
-                [(eq? (card-subcategory (lookup-name nid)) 'basic-energy)
-                 (define dp (designated-printing nid))
-                 (note! ln "bare Basic Energy name: using ~a (~a); printings are interchangeable" dp (card-printing (card-or-fail dp)))
-                 dp]
-                [(= 1 (length legal))
-                 (note! ln "`~a` has ~a printings but only ~a is Standard-legal; using it" (card-name (lookup-name nid)) (length ps) (car legal))
-                 (car legal)]
-                [else
-                 (fail "ambiguous card name ~a: ~a printings exist: ~a. Fix: add the set code and number, e.g. `~a ~a ~a ~a`"
-                       (card-name (lookup-name nid)) (length ps) (cand-text nid)
-                       qty (card-name (lookup-name nid))
-                       (let ([c (lookup-name nid)]) (or (card-set-code c) "SET")) (let ([c (lookup-name nid)]) (or (card-number c) "NUMBER")))])]))
-         (with-handlers ([exn:pdl? (lambda (e) (fail "~a" (exn-message e)))])
-           (deck-add d qty pid))])))
+      (with-handlers ([exn:pdl? (lambda (e) (set! errors (cons (exn-message e) errors)) d)])
+        (cond
+          [(or (string=? l "") (regexp-match? #rx"^(#|//)" l)) d]
+          [(regexp-match? header-rx (string-normalize-nfc l)) d]
+          [else
+           (define m (regexp-match #px"^([0-9]+)\\s+(.+)$" l))
+           (unless m (fail "cannot read this row. Fix: write it as `quantity name SET number`, e.g. `4 Dreepy TWM 128`"))
+           (define qty (string->number (cadr m)))
+           (when (< qty 1) (fail "quantity must be at least 1"))
+           (define toks (string-split (caddr m)))
+           (define has-pair?
+             (and (>= (length toks) 3)
+                  (regexp-match? code-rx (list-ref toks (- (length toks) 2)))
+                  (regexp-match? num-rx (list-ref toks (- (length toks) 1)))))
+           (define name-part (if has-pair? (string-join (take toks (- (length toks) 2)) " ") (string-join toks " ")))
+           (define code (and has-pair? (list-ref toks (- (length toks) 2))))
+           (define num (and has-pair? (list-ref toks (- (length toks) 1))))
+           (define name-id (name-lookup name-part))
+           (define whole-id (and has-pair? (name-lookup (caddr m))))
+           (define pid
+             (cond
+               [(and has-pair? (pair? (find-by-code-number code num)))
+                (define keys (find-by-code-number code num))
+                (define hits (if name-id (filter (lambda (k) (eq? (card-name-id (card-or-fail k)) name-id)) keys) '()))
+                (cond
+                  [(= 1 (length hits)) (car hits)]
+                  [(> (length hits) 1) (fail "~a ~a matches several printings (~a). Fix: report this row's set/number" code num (string-join (map symbol->string hits) ", "))]
+                  [name-id (fail "~a ~a is ~a, not ~a. Fix: correct the set code/number, or drop them to use the bare name"
+                                 code num (string-join (map (lambda (k) (card-name (card-or-fail k))) keys) " / ") name-part)]
+                  [(= 1 (length keys))
+                   (note! ln "name `~a` is unknown, but ~a ~a identifies exactly one printing: using ~a" name-part code num
+                          (card-name (card-or-fail (car keys))))
+                   (car keys)]
+                  [else (fail "~a ~a is ambiguous and `~a` is not a known card name. Fix: check the name spelling" code num name-part)])]
+               [has-pair?
+                ;; explicit printing the catalog does not hold: say which part is unknown; never substitute
+                (cond
+                  [(not (known-set-code? code))
+                   (fail "unknown set code ~a: it is not a set in the ~a catalog. Fix: check the code (PTCGL codes such as TWM, MEG, ASC, PR-SV)" code catalog-date)]
+                  [else
+                   (fail "unknown printing: ~a has no card numbered ~a in the ~a catalog snapshot or its verified supplement, so its eligibility is unknown (the printing may be a promo the sources lack). Fix: check the number~a"
+                         code num catalog-date
+                         (if name-id (format ", or give an eligible printing of ~a: ~a" (card-name (lookup-name name-id)) (cand-text name-id)) ""))])]
+               [else
+                (define nid (or name-id (name-lookup (string-join toks " "))))
+                (unless nid
+                  (define sug (suggest name-part))
+                  (fail "unknown card name. Fix: check the spelling~a"
+                        (if (null? sug) "" (format " (did you mean: ~a?)" (string-join sug ", ")))))
+                (define ps (name-printings nid))
+                (define legal (filter (lambda (p) (card-legal? (card-or-fail p))) ps))
+                (cond
+                  [(= 1 (length ps)) (car ps)]
+                  [(and (eq? (card-subcategory (lookup-name nid)) 'basic-energy) (pair? legal))
+                   ;; a bare Basic Energy name names no printing; the designated eligible one is used and said so
+                   (define dp (designated-printing nid))
+                   (note! ln "bare Basic Energy name: using ~a (~a); name a set and number to choose another" dp (card-printing (card-or-fail dp)))
+                   dp]
+                  [(= 1 (length legal))
+                   (note! ln "`~a` has ~a printings but only ~a is Standard-eligible; using it" (card-name (lookup-name nid)) (length ps) (car legal))
+                   (car legal)]
+                  [else
+                   (fail "ambiguous card name ~a: ~a printings exist: ~a. Fix: add the set code and number, e.g. `~a ~a ~a ~a`"
+                         (card-name (lookup-name nid)) (length ps) (cand-text nid)
+                         qty (card-name (lookup-name nid))
+                         (let ([c (lookup-name nid)]) (or (card-set-code c) "SET")) (let ([c (lookup-name nid)]) (or (card-number c) "NUMBER")))])]))
+           (with-handlers ([exn:pdl? (lambda (e) (fail "~a" (exn-message e)))])
+             (deck-add d qty pid))]))))
   (when notes-box (set-box! notes-box (reverse notes)))
-  d)
+  (cond
+    [(null? errors) d]
+    [(null? (cdr errors)) (raise (exn:pdl (car errors) (current-continuation-marks)))]
+    [else (raise (exn:pdl (format "~a rows failed; nothing was imported:\n  ~a" (length errors)
+                                  (string-join (reverse errors) "\n  "))
+                          (current-continuation-marks)))]))
 
 (define (import-deck-file name path #:notes [notes-box #f] #:label [label #f])
   (unless (file-exists? path) (pdl-fail "import: file ~a not found; give a path relative to where you run pdl, or an absolute one" path))

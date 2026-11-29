@@ -26,17 +26,18 @@
    (check-equal? (g 'date) "2026-11-28")
    (check-equal? (g 'commit) "90f27d0e14cefe48ccb2b8922a7a356b2fcf0072")
    (check-equal? (g 'source) "https://github.com/PokemonTCG/pokemon-tcg-data")
-   (check-equal? (length (catalog-cards)) 20776)
-   (check-equal? (length (primary-cards)) 4463)
+   (check-equal? (length (catalog-cards)) 20961)       ; 20776 dataset printings + 185 supplement printings
+   (check-equal? (length (primary-cards)) 4460)
    (define by (for/fold ([h (hasheq)]) ([c (catalog-cards)]) (hash-update h (card-legality c) add1 0)))
-   (check-equal? (hash-ref by 'legal) 3219)
-   (check-equal? (hash-ref by 'legal-reprint) 256)
-   (check-equal? (hash-ref by 'legal-basic-energy) 183)
-   (check-equal? (hash-ref by 'not-legal) 17118)
+   (check-equal? (hash-ref by 'legal) 3379)
+   (check-equal? (hash-ref by 'legal-reprint) 113)
+   (check-equal? (hash-ref by 'legal-basic-energy) 194)
+   (check-equal? (hash-ref by 'unverified) 134)
+   (check-equal? (hash-ref by 'not-legal) 17141)
    (define report (file->string (build-path root "data" "catalog" "COVERAGE.md")))
-   (has #rx"printings legal by regulation mark \\(H and later\\) \\| 3219" report)
-   (has #rx"printings legal as eligible reprints \\| 256" report)
-   (has #rx"No Standard banned list is encoded" report)))
+   (has #rx"eligible: regulation mark H or later \\| 3379" report)
+   (has #rx"eligible: verified reprints \\| 113" report)
+   (has #rx"Ban status is unresolved" report)))
 
 (test-case "canonical names, printings and legality are separate things"
   (in-std
@@ -54,7 +55,7 @@
    (check-equal? (card-legality (card-or-fail 'rcl_154)) 'legal-reprint)
    ;; no mark and no legal reprint
    (check-equal? (card-legality (card-or-fail 'aor_1)) 'not-legal)
-   (check-regexp-match #rx"NOT Standard-legal: regulation mark G has rotated"
+   (check-regexp-match #rx"NOT Standard-legal: regulation mark G is not legal on 2026-11-28"
                        (legality-note (let ([c (for/first ([c (catalog-cards)] #:when (equal? (card-mark c) "G")
                                                                               #:unless (card-legal? c)) c)]) c)))
    ;; slice names still resolve to the same canonical ids
@@ -72,10 +73,11 @@
    (check-equal? (deck-count d 'twm_128) 4)
    (check-equal? (deck-count d 'asc_16) 2)
    (check-equal? (deck-count d 'por_81) 4)
-   ;; MEE basic Energy is not in the source data: a documented gap, handled with a visible note
-   (check-equal? (length (unbox notes)) 3)
-   (for ([n (unbox notes)]) (has #rx"MEE (10|13|15) is not in the catalog snapshot; Basic Energy is the same in play" n))
-   (check-true (zero? (deck-count d 'mee_10)))))
+   ;; the MEE basic Energy printings are in the verified supplement: resolved as named, ids preserved
+   (check-equal? (unbox notes) '())
+   (check-equal? (deck-count d 'mee_10) 3)
+   (check-equal? (deck-count d 'mee_13) 3)
+   (check-equal? (deck-count d 'mee_15) 3)))
 
 ;; ---- import: explicit printings, ambiguity, row errors with fixes ----------------------
 (test-case "explicit printings across two printings of one name: 2+2 accepted, fifth rejected at its row"
@@ -86,7 +88,7 @@
                    (lambda () (imp "2 Dreepy TWM 128\n2 Dreepy ASC 158\n1 Dreepy PRE 71\n"))))
 
 (test-case "a bare name that is ambiguous lists the candidates and says how to fix the row"
-  (check-pdl-error #rx"list.txt:1: `4 Dreepy`: ambiguous card name Dreepy: [0-9]+ printings exist: .*twm_128 \\(TWM 128\\).*fst_128 \\(FST 128; not Standard-legal\\).*Fix: add the set code and number, e.g. `4 Dreepy [A-Z0-9]+ [0-9]+`"
+  (check-pdl-error #rx"list.txt:1: `4 Dreepy`: ambiguous card name Dreepy: [0-9]+ printings exist: .*twm_128 \\(TWM 128\\).*fst_128 \\(FST 128; not Standard-eligible\\).*Fix: add the set code and number, e.g. `4 Dreepy [A-Z0-9]+ [0-9]+`"
                    (lambda () (imp "4 Dreepy\n")))
   ;; a name with exactly one legal printing among several resolves, with a visible note
   (define found
@@ -101,12 +103,12 @@
   (define notes (box '()))
   (define d (in-std (import-deck-text 'x (format "1 ~a\n" (in-std (card-name (lookup-name nid)))) "l.txt" #:notes notes)))
   (in-std (check-equal? (deck-count d only) 1))
-  (check-regexp-match #rx"only .* is Standard-legal; using it" (car (unbox notes))))
+  (check-regexp-match #rx"only .* is Standard-eligible; using it" (car (unbox notes))))
 
 (test-case "row failures name the row and explain the fix"
   (check-pdl-error #rx"list.txt:1: `4 Dreepy TWM 129`: TWM 129 is Drakloak, not Dreepy\\. Fix: correct the set code/number"
                    (lambda () (imp "4 Dreepy TWM 129\n")))
-  (check-pdl-error #rx"list.txt:1: `1 Dreepy ZZZ 5`: ZZZ 5 is not in the 2026-11-28 catalog snapshot .*known gaps are MEE and MEP.*Fix: check the code/number"
+  (check-pdl-error #rx"list.txt:1: `1 Dreepy ZZZ 5`: unknown set code ZZZ: it is not a set in the 2026-11-28 catalog\\. Fix: check the code"
                    (lambda () (imp "1 Dreepy ZZZ 5\n")))
   (check-pdl-error #rx"list.txt:2: `1 Dragapoult ex`: unknown card name\\. Fix: check the spelling \\(did you mean: Dragapult ex,"
                    (lambda () (imp "4 Dreepy TWM 128\n1 Dragapoult ex\n")))
@@ -115,19 +117,16 @@
   (check-pdl-error #rx"list.txt:1: `0 Dreepy TWM 128`: quantity must be at least 1"
                    (lambda () (imp "0 Dreepy TWM 128\n"))))
 
-(test-case "PTCGL promo spellings and known source gaps"
+(test-case "PTCGL promo spellings; promos the sources lack are unknown, not silently accepted"
   (define d (imp "1 Pecharunt SVP 149\n"))                               ; SVP is PR-SV in the data
   (in-std (check-equal? (deck-count d 'prsv_149) 1))
-  (check-pdl-error #rx"`3 Grookey MEP 52`: MEP 52 is not in the 2026-11-28 catalog snapshot .*known gaps are MEE and MEP"
-                   (lambda () (imp "3 Grookey MEP 52\n"))))
+  (check-pdl-error #rx"`1 Pikachu SVP 190`: unknown printing: SVP has no card numbered 190 .*eligibility is unknown"
+                   (lambda () (imp "1 Pikachu SVP 190\n"))))
 
-(test-case "a not-legal printing imports into a draft but cannot be finalized"
+(test-case "an ineligible printing is rejected at import (the accepted draft invariant)"
   (define text (string-replace riley-text "4 Dreepy TWM 128" "4 Dreepy FST 128"))
-  (define d (imp text))
-  (in-std
-   (check-equal? (map card-id (deck-illegal-printings d)) '(fst_128))
-   (check-pdl-error #rx"cannot finalize x: 1 printing\\(s\\) are not Standard-legal on 2026-11-28: Dreepy FST 128 \\(NOT Standard-legal: regulation mark E has rotated\\)\\. Fix: swap each for a legal printing"
-                    (lambda () (deck-finalize d)))))
+  (check-pdl-error #rx"list.txt:[0-9]+: `4 Dreepy FST 128`: row `add 4 fst_128` rejected: Dreepy FST 128 is not Standard-eligible on 2026-11-28: a different card that shares the name of eligible"
+                   (lambda () (imp text))))
 
 (test-case "only one ACE SPEC per deck, whatever the names"
   (in-std

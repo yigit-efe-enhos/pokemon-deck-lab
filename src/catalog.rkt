@@ -15,7 +15,7 @@
          test-only-printing test-only-conditional-energy
          catalog-cards primary-cards lookup-card card-or-fail lookup-name name-printings
          catalog-names catalog-meta card-legal? legality-note designated-printing
-         find-by-code-number
+         find-by-code-number known-set-code? legality-class
          basic-pokemon? basic-energy? copy-limit
          riley-rows)
 
@@ -27,10 +27,14 @@
 ;; tags: effect categories used only for honest "excluded effects" reporting.
 ;; Standard-catalog fields: set-code/number (PTCGL style, e.g. "ASC" "16"), mark
 ;; (regulation mark or #f), legality ('legal | 'legal-basic-energy | 'legal-reprint |
-;; 'not-legal), limits (e.g. ("ACE SPEC")), fid (functional signature), reldate.
+;; 'unverified | 'not-legal), limits (e.g. ("ACE SPEC")), fid (functional signature),
+;; reldate, and the eligibility record: basis (why), eligible-from (first date eligible, or #f
+;; when unknown) and source.  'unverified means equivalence to an eligible card could not be
+;; established; it is not eligible, but it is not claimed to be known-ineligible either.
 (struct card (id name-id name category stage subcategory printing provenance effect
                  hp rulebox evolves-from attacks energy-type energy-effect tags
-                 set-code number mark legality limits fid reldate)
+                 set-code number mark legality limits fid reldate
+                 basis eligible-from source)
   #:transparent)
 
 (define catalog-date "2026-11-28")
@@ -44,7 +48,8 @@
         (let ([m (regexp-match #rx"^([^ ]+) (.+)$" printing)]) (values (cadr m) (caddr m)))
         (values #f #f)))
   (card id id name cat stage sub printing catalog-source 'unmodeled
-        hp rb from atk et #f tags code num #f 'legal '() #f #f))
+        hp rb from atk et #f tags code num #f 'legal '() #f #f
+        "Riley slice printing (every slice card is treated as eligible)" #f "MASTER_PROPOSAL.md section 3"))
 
 (define base-cards
   (list
@@ -78,7 +83,7 @@
 ;; by-id: printing id -> card.  by-name: name-id -> list of printing ids (stable order).
 ;; reps: name-id -> the designated printing used for name-level attributes.
 ;; by-code: "CODE NUMBER" -> printing ids.  meta: provenance association list.
-(struct cat (cards by-id by-name reps primary by-code meta))
+(struct cat (cards by-id by-name reps primary by-code meta codes))
 
 (define (legal-rank c) (if (memq (card-legality c) '(legal legal-basic-energy legal-reprint)) 0 1))
 
@@ -105,7 +110,9 @@
   (define by-code (make-hash))
   (for ([c (in-list sorted)] #:when (card-set-code c))
     (hash-update! by-code (code-key (card-set-code c) (card-number c)) (lambda (l) (append l (list (card-id c)))) '()))
-  (cat sorted by-id by-name reps primary by-code meta))
+  (define codes (make-hash))
+  (for ([c (in-list sorted)] #:when (card-set-code c)) (hash-set! codes (string-upcase (card-set-code c)) #t))
+  (cat sorted by-id by-name reps primary by-code meta codes))
 
 (define (norm-number n)   ; "016" == "16"; letters kept
   (define s (string-upcase n))
@@ -113,6 +120,11 @@
 (define (code-key code num) (string-append (string-upcase code) " " (norm-number num)))
 ;; PTCGL/Limitless set codes that the source data spells differently.
 (define code-aliases '(("SVP" . "PR-SV") ("SWSHP" . "PR-SW") ("SMP" . "PR-SM") ("XYP" . "PR-XY")))
+;; Is CODE a set code this catalog knows (directly or through a PTCGL alias)?
+(define (known-set-code? code)
+  (define h (cat-codes (current-catalog)))
+  (or (hash-ref h (string-upcase code) #f)
+      (let ([a (assoc (string-upcase code) code-aliases)]) (and a (hash-ref h (cdr a) #f)))))
 (define (find-by-code-number code num)
   (define h (cat-by-code (current-catalog)))
   (define direct (hash-ref h (code-key code num) '()))
@@ -138,7 +150,7 @@
   (card 'test_conditional_energy 'test_conditional_energy "TEST-ONLY Conditional Energy"
         'energy #f 'special-energy "TEST-ONLY"
         "TEST-ONLY card, not a real card" 'unmodeled #f #f #f '() #f 'conditional '()
-        #f #f #f 'legal '() #f #f))
+        #f #f #f 'legal '() #f #f "TEST-ONLY" #f "TEST-ONLY"))
 
 (define (catalog-cards) (cat-cards (current-catalog)))
 (define (catalog-meta) (cat-meta (current-catalog)))
@@ -157,14 +169,20 @@
 (define (designated-printing name-id) (let ([c (lookup-name name-id)]) (and c (card-id c))))
 
 (define (card-legal? c) (and (memq (card-legality c) '(legal legal-basic-energy legal-reprint)) #t))
-(define (legality-note c)
+;; 'eligible | 'unverified | 'ineligible
+(define (legality-class c)
   (case (card-legality c)
-    [(legal) (format "legal (regulation mark ~a)" (or (card-mark c) "?"))]
-    [(legal-basic-energy) "legal (Basic Energy)"]
-    [(legal-reprint) "legal (eligible reprint)"]
-    [else (if (card-mark c)
-              (format "NOT Standard-legal: regulation mark ~a has rotated" (card-mark c))
-              "NOT Standard-legal: no regulation mark and no identical legal printing")]))
+    [(legal legal-basic-energy legal-reprint) 'eligible]
+    [(unverified) 'unverified]
+    [else 'ineligible]))
+(define (legality-note c)
+  (define b (or (card-basis c) ""))
+  (case (card-legality c)
+    [(legal) (format "legal (~a)" (if (string=? b "") (format "regulation mark ~a" (or (card-mark c) "?")) b))]
+    [(legal-basic-energy) "legal (Basic Energy of a current type)"]
+    [(legal-reprint) (format "legal (eligible reprint: ~a)" b)]
+    [(unverified) (format "UNVERIFIED, not shown eligible: ~a" b)]
+    [else (format "NOT Standard-legal: ~a" (if (string=? b "") "not eligible" b))]))
 
 (define (basic-pokemon? c)
   (and (eq? (card-category c) 'pokemon) (eq? (card-stage c) 'basic)))

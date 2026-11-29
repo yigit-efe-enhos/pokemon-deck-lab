@@ -49,6 +49,10 @@
       (begin
         (printf "  NOT Standard-legal: ~a printing(s)\n" (length bad))
         (for ([c (in-list bad)]) (printf "    ~a ~a: ~a\n" (card-name c) (or (card-printing c) (card-id c)) (legality-note c)))))
+  (let ([b (assq 'ban-list (catalog-meta))])
+    (when (and b (equal? (cdr b) "unverified"))
+      (printf "  Banned list: NOT checked. Ban status for ~a is unverified (no ban data in the sources); see data/catalog/COVERAGE.md\n"
+              (let ([m (assq 'date (catalog-meta))]) (if m (cdr m) catalog-date)))))
   (define bs (basics-of d))
   (printf "  Basic Pokémon (~a): ~a\n" (for/sum ([b bs]) (cdr b))
           (string-join (for/list ([b bs]) (format "~a x~a" (card-name (lookup-name (car b))) (cdr b))) ", "))

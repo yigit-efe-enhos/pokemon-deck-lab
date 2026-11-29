@@ -58,6 +58,13 @@
   (unless c
     (pdl-fail "~a rejected: ~a is not in the ~a catalog slice (unknown to our catalog)"
               what id catalog-date))
+  ;; eligibility first: an ineligible printing never enters a draft
+  (unless (card-legal? c)
+    (pdl-fail "~a rejected: ~a ~a is ~a on ~a: ~a. Fix: use an eligible printing of the card (list them with printings(~a))"
+              what (card-name c) (or (card-printing c) id)
+              (if (eq? (legality-class c) 'unverified) "UNVERIFIED (not shown to be Standard-eligible)" "not Standard-eligible")
+              (let ([m (assq 'date (catalog-meta))]) (if m (cdr m) catalog-date))
+              (or (card-basis c) "no recorded basis") (card-name-id c)))
   (define prev-printing (deck-count d id))
   (define prev (deck-name-count d (card-name-id c)))  ; shared-name limit
   (define limit (copy-limit c))
@@ -96,7 +103,7 @@
     (for/list ([pid (in-list (if (> (length ps) cap) (take ps cap) ps))])
       (define pc (card-or-fail pid))
       (format "~a (~a~a)" pid (or (card-printing pc) "no set/number pinned")
-              (if (card-legal? pc) "" "; not Standard-legal"))))
+              (if (card-legal? pc) "" "; not Standard-eligible"))))
   (string-join (if (> (length ps) cap)
                    (append shown (list (format "... and ~a more: list them with printings(~a)" (- (length ps) cap) name-id)))
                    shown)

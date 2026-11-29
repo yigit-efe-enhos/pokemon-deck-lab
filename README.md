@@ -5,18 +5,20 @@ play after my first turn, and how much of that is the fourth Lillie's
 Determination?" Written in Racket (tested with v9.3 CS). No network, no keys.
 
     make          # build
-    make test     # 105 tests (about two minutes)
+    make test     # 126 tests (about two minutes)
     make demo     # the whole tour, ~15 s
     ./bin/pdl repl                        # type queries yourself
     ./bin/pdl run examples/accepted.pdl   # the five accepted examples
 
 ## Your own Standard deck
 
-The default catalog is a dated English Standard snapshot (20,776 printings, 4,463
-card names, legality as of 2026-11-28; provenance in `data/catalog/COVERAGE.md`).
-It is read from a committed file: no network at build or query time.
+The default catalog is a dated English Standard snapshot (20,961 printings, 4,460 card
+names, eligibility as of 2026-11-28; provenance and gaps in `data/catalog/COVERAGE.md`).
+It is read from committed files: no network at build or query time. Sources: a pinned
+PokemonTCG/pokemon-tcg-data commit plus a verified supplement (Limitless card pages) for
+printings that dataset lacks (MEE Basic Energy, MEP and SVP promos).
 
-    ./bin/pdl check MYDECK.txt                 # import, finalize, legality, Basics and their opening odds
+    ./bin/pdl check MYDECK.txt                 # import, finalize, eligibility, Basics and their opening odds
     ./bin/pdl repl --import MYDECK.txt=mine    # same, then keep asking questions about `mine`
     ./bin/pdl repl --catalog slice             # the 24-card Riley slice instead
 
@@ -24,7 +26,7 @@ It is read from a committed file: no network at build or query time.
 
     4 Dreepy TWM 128
     3 Boss's Orders MEG 114
-    9 Fire Energy MEE 10          % Basic Energy printings are interchangeable
+    8 Darkness Energy MEE 15
 
 Inside the REPL (`paste(mine).` then the lines, then `end.`, also works):
 
@@ -32,14 +34,22 @@ Inside the REPL (`paste(mine).` then the lines, then `end.`, also works):
     basic(C), in_deck(mine, C).                          % your Basics
     prob(mine, kept_seven, in_hand(budew), P).
     coverage(mine, on_the_draw, reach_basic(budew)).     % what the pilot can execute, and what is merely legal
-    printings(dreepy).                                   % every printing and whether it is Standard-legal
+    printings(dreepy).                                   % every printing and whether it is Standard-eligible
     catalog_info.
 
-A bare name with several printings is an error that lists the candidates; add
-`SET number`. Every failing row is reported with its line, the reason and the fix.
-Not-legal printings import into a draft but `finalize` refuses them. Known gaps:
-the source lacks the `MEE` (Mega Evolution Energy) and `MEP` (Mega promo) sets, and
-no banned list is encoded.
+Eligibility is per printing and every record carries its basis, first-eligible date and
+source: a regulation mark of H or later; a Basic Energy of one of the eight current types;
+or a *verified reprint* (same name, identical gameplay fields and deck restrictions such as
+ACE SPEC, identical normalized rules text). A printing whose data matches but whose wording
+differs without a verified erratum is **unverified**: refused, but not claimed ineligible.
+Basic Fairy Energy is not eligible. `add` and `import` refuse an ineligible printing before it
+enters a draft, an explicitly named printing is never replaced by another, and a pasted list
+reports every failing row at once. A bare name with several printings is an error that lists
+the candidates; add `SET number`. Unknown set codes, unknown numbers and promos the sources
+lack each get a specific error.
+
+**Ban status is unverified.** No banned list is encoded; the sources carry none, and the live
+Play! Pokémon list for 2026-11-28 was not independently checked (`describe` repeats this).
 
 Every statement ends in `.`; variables start with a capital letter (Prolog style).
 Card names are lowercase with underscores (`bosss_orders`, `lillies_determination`).

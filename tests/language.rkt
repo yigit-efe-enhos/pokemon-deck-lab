@@ -201,7 +201,7 @@
   (define (imp text) (import-deck-text 'x text "list.txt"))
   (check-exn #rx"list.txt:2: .*Budew would have 5 copies" (lambda () (imp "4 Budew\n1 Budew\n")))
   (check-exn #rx"list.txt:1: `1 Pikachu`: unknown card name" (lambda () (imp "1 Pikachu\n")))
-  (check-exn #rx"list.txt:1: `1 Budew XYZ 9`: XYZ 9 is not in the 2026-11-28 catalog snapshot" (lambda () (imp "1 Budew XYZ 9\n")))
+  (check-exn #rx"list.txt:1: `1 Budew XYZ 9`: unknown set code XYZ" (lambda () (imp "1 Budew XYZ 9\n")))
   (check-exn #rx"list.txt:1: `four Budew`: cannot read this row" (lambda () (imp "four Budew\n"))))
 
 (define test-catalog (extend-catalog base-catalog (list (test-only-printing 'budew 'budew_alt))))
