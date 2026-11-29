@@ -1,0 +1,55 @@
+% pokemon-deck-dsl: the strongest verified player session.  Run with `make demo`.
+% Everything below is ordinary player source; edit it and run again with
+%   ./bin/pdl run examples/demo.pdl        (or paste lines into ./bin/pdl repl)
+
+% ===== 1. Load Riley's list, fork it, substitute, compare policies ==============
+import(riley_file, 'data/riley.txt').
+finalize(riley_file).
+copy(riley, more_boss).
+remove(more_boss, 1, crushing_hammer).
+add(more_boss, 1, bosss_orders).
+finalize(more_boss).
+metric(boss_access, prob(raw_seven, in_hand(bosss_orders))).
+metric(hammer_access, prob(raw_seven, in_hand(crushing_hammer))).
+policy(disruption_balance,
+  clause(boss_30, value(boss_access) >= 30/100),
+  clause(hammer_35, value(hammer_access) >= 35/100)).
+compare(riley, more_boss, disruption_balance).
+% a fifth same-name copy fails at the offending edit and the draft is untouched
+copy(riley, five_hammers).
+remove(five_hammers, 1, bosss_orders).
+add(five_hammers, 1, crushing_hammer).
+in_deck(five_hammers, crushing_hammer, N).
+
+% ===== 2. Budew in play going second; which routes explain the difference? =====
+copy(riley, three_lillie).
+remove(three_lillie, 1, lillies_determination).
+add(three_lillie, 1, bosss_orders).
+finalize(three_lillie).
+prob(riley, kept_seven, in_hand(budew), K1), prob(three_lillie, kept_seven, in_hand(budew), K2).
+report(riley, on_the_draw, in_play(budew), reach_basic(budew)).
+report(three_lillie, on_the_draw, in_play(budew), reach_basic(budew)).
+prob(riley, on_the_play, in_play(budew), reach_basic(budew), A), prob(three_lillie, on_the_play, in_play(budew), reach_basic(budew), B).
+prob(riley, on_the_draw_pad, in_play(budew), reach_basic_with_pad(budew), A), prob(three_lillie, on_the_draw_pad, in_play(budew), reach_basic_with_pad(budew), B).
+% same operators, a different target: no evaluator change
+prob(riley, on_the_draw_pad, in_play(dreepy), reach_basic_with_pad(dreepy), P).
+
+% ===== 3. Dragapult ex in play by each of my first three turns =================
+% ESTIMATES from a seeded simulation (trials, seed and 95% intervals printed).
+simulate_compare(riley, dragapult_by_three, in_play(dragapult_ex),
+  dragapult_with_recon, dragapult_recon_unused, 20000, 2026).
+
+% ===== 4. Deck discovery: best among the evaluated candidates ===================
+% Core fixed, Lillie and Poffin counts varied, Darkness Energy fills to 60.
+% Substitutions and route deltas are shown against the three-Lillie fork.
+discover(lp,
+  core(dreepy, 4), core(drakloak, 4), core(dragapult_ex, 3), core(munkidori, 2),
+  core(budew, 2), core(dunsparce, 1), core(dudunsparce, 1), core(meowth_ex, 1),
+  core(fezandipiti_ex, 1), core(bosss_orders, 3), core(crispin, 2),
+  core(rosas_encouragement, 1), core(judge, 1), core(poke_pad, 4),
+  core(crushing_hammer, 4), core(ultra_ball, 3), core(night_stretcher, 3),
+  core(unfair_stamp, 1), core(risky_ruins, 2), core(fire_energy, 3), core(psychic_energy, 3),
+  candidate(lillies_determination, 2, 4), candidate(buddy_buddy_poffin, 2, 4),
+  fill(darkness_energy),
+  objective(opening(on_the_draw, in_play(budew), reach_basic(budew))),
+  baseline(three_lillie), top(4)).

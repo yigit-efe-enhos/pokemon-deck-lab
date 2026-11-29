@@ -4,7 +4,7 @@
 ;; decks, and (via engine.rkt) opening-turn queries under player-authored pilots.
 (require racket/list racket/string racket/port racket/runtime-path
          "errors.rkt" "catalog.rkt" "deck.rkt" "partial.rkt" "prob.rkt"
-         "parse.rkt" "expr.rkt" "importer.rkt" "report.rkt" "engine-goals.rkt")
+         "parse.rkt" "expr.rkt" "importer.rkt" "report.rkt" "engine-goals.rkt" "discover.rkt" "engine.rkt")
 (provide (struct-out pval) make-session run-repl run-script run-query-string session-env session-eng)
 
 (define-runtime-path project-root "..")
@@ -156,6 +156,7 @@
         (hash-set! (session-env sess) name (deck-finalize d))
         (list s)]
        [((prob 4)) (solve-prob sess args s)]
+       [((discover_baseline 1)) (pdl-fail "use discover(Name, ..., baseline(Deck))")]
        [((eval 3))
         (define d (final-deck sess (ground-atom (arg 0) s "deck") "evaluating"))
         (define t (resolve (arg 1) s))
@@ -192,12 +193,45 @@
        [else
         (cond
           [(eq? f 'partial) (solve-partial sess args s)]
+          [(eq? f 'discover) (solve-discover sess args s) (list s)]
           [(eq? f 'policy) (define-policy! sess args s) (list s)]
           [(memq f '(> >= < =< =:=)) (if (= n 2) (solve-compare f args s) (pdl-fail "unknown predicate ~a/~a" f n))]
           [(engine-goal? f n) (solve-engine-goal (session-eng sess) f (map (lambda (a) (resolve a s)) args) s
                                                   (lambda (name) (final-deck sess name "an opening-turn query"))
                                                   (lambda (v) (unify (list-ref args (sub1 n)) v s)))]
           [else (pdl-fail "unknown predicate ~a/~a" f n)])])]))
+
+;; ---- deck discovery -----------------------------------------------------
+(define (solve-discover sess args s)
+  (when (null? args) (pdl-fail "discover needs a name"))
+  (define name (ground-atom (car args) s "discover name"))
+  (define rest0 (map (lambda (a) (resolve a s)) (cdr args)))
+  ;; baseline(Deck) is optional: substitutions and route deltas are shown against it
+  (define-values (bl others)
+    (partition (lambda (a) (and (cmp? a) (eq? (cmp-f a) 'baseline))) rest0))
+  (define baseline-name (and (pair? bl) (car (cmp-args (car bl)))))
+  (define baseline-deck (and baseline-name (final-deck sess baseline-name "discovery baseline")))
+  (define obj (let ([o (findf (lambda (a) (and (cmp? a) (eq? (cmp-f a) 'objective))) others)])
+                (and o (car (cmp-args o)))))
+  (let ([k (or (let ([tp (findf (lambda (a) (and (cmp? a) (eq? (cmp-f a) 'top))) others)])
+                 (and tp (car (cmp-args tp)))) 5)])
+    (for ([i (in-range 1 (add1 (if (exact-integer? k) k 5)))])
+      (fresh-name! sess (string->symbol (format "~a_~a" name i)))))
+  (define (eval-obj d)
+    (cond
+      [(and (cmp? obj) (eq? (cmp-f obj) 'opening) (= 3 (length (cmp-args obj))))
+       (define-values (res cp sc)
+         (est-run-exact (session-eng sess) d (car (cmp-args obj)) (cadr (cmp-args obj)) (caddr (cmp-args obj))))
+       (cons (xres-prob res) (xres-routes res))]
+      [else
+       (check-expr obj (session-metrics sess))
+       (cons (unwrap-num (eval-expr obj (ctx-for sess d))) #f)]))
+  (define (register! nm rows)
+    (fresh-name! sess nm)
+    (hash-set! (session-env sess) nm (build-deck nm rows)))
+  (run-discover name others eval-obj register!
+                (and baseline-deck (for/list ([e (deck-name-entries baseline-deck)]) e))
+                baseline-name))
 
 ;; ---- definitions --------------------------------------------------------
 (define (define-metric! sess head body)

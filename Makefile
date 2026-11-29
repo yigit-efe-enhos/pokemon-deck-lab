@@ -1,7 +1,7 @@
 # Default target compiles the entry point; bin/pdl runs it.
 RACO ?= raco
 
-.PHONY: all test demo clean
+.PHONY: all test demo accepted repl verify-python clean
 all:
 	$(RACO) make src/main.rkt
 
@@ -9,8 +9,20 @@ test: all
 	$(RACO) make tests/*.rkt
 	$(RACO) test tests
 
+# The strongest verified player session (about 15 seconds).
 demo: all
-	./bin/pdl repl < examples/session1.in
+	./bin/pdl run examples/demo.pdl
+
+# The five accepted examples as ordinary player programs.
+accepted: all
+	./bin/pdl run examples/accepted.pdl
+
+repl: all
+	./bin/pdl repl
+
+# Optional: independent Python derivation of the exact opening results.
+verify-python:
+	python3 tests/independent/real.py
 
 clean:
 	find . -name compiled -type d -prune -exec rm -rf {} +
