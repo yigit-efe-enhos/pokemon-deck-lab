@@ -78,8 +78,8 @@
   (for-each atom-idx (cond-atoms ev))
   (define preds (map filter->pred atoms))
   (define cls-hash (make-hash))
-  (for ([e (in-list (deck-name-entries deck))])
-    (define c (lookup-name (car e)))
+  (for ([e (in-list (deck-printing-entries deck))])
+    (define c (card-or-fail (car e)))
     (define sig (map (lambda (p) (and (p c) #t)) preds))
     (hash-update! cls-hash sig (lambda (v) (cons (+ (car v) (cdr e)) (cons (car e) (cdr v)))) (cons 0 '())))
   (define cls-list
@@ -197,7 +197,7 @@
   ;; not a plain card name the eligibility predicate was added as an atom, so
   ;; classes are uniform; for plain names the class is that single name.
   (define (class-eligible? c pred)
-    (for/and ([nm (in-list (list-ref class-names c))]) (pred (lookup-name nm))))
+    (for/and ([pid (in-list (list-ref class-names c))]) (pred (card-or-fail pid))))
   (define (candidates prefs elig-filter)
     (define pred (filter->pred elig-filter))
     (remove-duplicates

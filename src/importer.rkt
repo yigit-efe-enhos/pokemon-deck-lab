@@ -1,8 +1,11 @@
 #lang racket/base
-;; Import familiar "quantity name [SET NUMBER]" rows into a draft.
+;; Import tournament-style decklists: "quantity name [SET NUMBER]" rows (the format
+;; Limitless and the Pokémon TCG Live export use). Printings are resolved
+;; explicitly from set code + collector number; bare names are accepted only when
+;; they are unambiguous; every failure names the row and says how to fix it.
 (require racket/list racket/string racket/file
          "errors.rkt" "catalog.rkt" "deck.rkt")
-(provide import-deck-file import-deck-text normalize-name)
+(provide import-deck-file import-deck-text normalize-name name-lookup)
 
 (define (normalize-name s)
   (define nfd (string-normalize-nfd s))
@@ -12,48 +15,148 @@
                           (or (char-alphabetic? ch) (char-numeric? ch))))
      (char-downcase ch))))
 
-(define (printing-choices name-id)
-  (string-join
-   (for/list ([pid (in-list (name-printings name-id))])
-     (format "~a (~a)" pid (or (card-printing (card-or-fail pid)) "no set/number pinned")))
-   ", "))
+;; normalized display name -> name-id, for the CURRENT catalog; cached per catalog value
+(define lookup-cache (make-weak-hasheq))
+(define energy-letters '(("grass" . "g") ("fire" . "r") ("water" . "w") ("lightning" . "l")
+                         ("psychic" . "p") ("fighting" . "f") ("darkness" . "d") ("metal" . "m")))
 
-(define (import-deck-text name text source)
-  (define by-norm
-    (for/hash ([c (in-list (primary-cards))]) (values (normalize-name (card-name c)) (card-name-id c))))
-  (for/fold ([d (empty-draft name)])
-            ([line (in-list (string-split text "\n"))] [ln (in-naturals 1)])
-    (define l (string-trim line))
-    (define (fail fmt . args)
-      (pdl-fail "~a:~a: ~a" source ln (apply format fmt args)))
-    (cond
-      [(or (string=? l "") (regexp-match? #rx"^(#|//)" l)) d]
-      [(regexp-match? #px"^(?i:pok[eé]mon|trainers?|energy)\\b[^0-9]*[:(]?\\s*[0-9]*\\)?\\s*$" (string-normalize-nfc l)) d]
-      [else
-       (define m (regexp-match #px"^([0-9]+)\\s+(.+?)(?:\\s+([A-Z][A-Z0-9-]{1,5})\\s+([0-9]+))?$" l))
-       (unless m (fail "cannot read row `~a` (expected `quantity name [SET NUMBER]`)" l))
-       (define qty (string->number (cadr m)))
-       (define nm (caddr m))
-       (define setcode (list-ref m 3))
-       (define num (list-ref m 4))
-       (define name-id (hash-ref by-norm (normalize-name nm) #f))
-       (unless name-id (fail "card `~a` is unknown to our ~a catalog slice" nm catalog-date))
-       (define pid
-         (cond
-           [setcode
-            (define want (format "~a ~a" setcode num))
-            (or (for/first ([p (in-list (name-printings name-id))]
-                            #:when (equal? (card-printing (card-or-fail p)) want))
-                  p)
-                (fail "no printing ~a of ~a in the catalog slice; known: ~a" want nm (printing-choices name-id)))]
-           [else
-            (define ps (name-printings name-id))
-            (when (> (length ps) 1)
-              (fail "ambiguous card name ~a: candidate printings: ~a; add `SET NUMBER` to the row" nm (printing-choices name-id)))
-            (car ps)]))
-       (with-handlers ([exn:pdl? (lambda (e) (fail "~a" (exn-message e)))])
-         (deck-add d qty pid))])))
+(define (build-name-table)
+  (define h (make-hash))
+  (define (put! key nid [prefer? #f])
+    (define old (hash-ref h key #f))
+    (when (or (not old) prefer?) (hash-set! h key nid)))
+  ;; names of legal cards win a normalization collision (e.g. "Absol ex" vs "Absol-EX")
+  (for ([c (in-list (primary-cards))])
+    (put! (normalize-name (card-name c)) (card-name-id c) (card-legal? c)))
+  ;; Basic Energy aliases: "Fire Energy", "Basic Fire Energy", "Basic {R} Energy"
+  (for ([c (in-list (primary-cards))] #:when (and (basic-energy? c) (card-energy-type c)))
+    (define ty (symbol->string (card-energy-type c)))
+    (define letter (cdr (or (assoc ty energy-letters) (cons ty ty))))
+    (for ([alias (list (format "~a energy" ty) (format "basic ~a energy" ty)
+                       (format "basic ~a energy" letter) (format "~a energy" letter))])
+      (put! (normalize-name alias) (card-name-id c))))
+  h)
 
-(define (import-deck-file name path)
-  (unless (file-exists? path) (pdl-fail "import: file ~a not found" path))
-  (import-deck-text name (file->string path) path))
+(define (name-lookup s)
+  (define tbl (or (hash-ref lookup-cache (current-catalog) #f)
+                  (let ([t (build-name-table)]) (hash-set! lookup-cache (current-catalog) t) t)))
+  (hash-ref tbl (normalize-name s) #f))
+
+;; suggestions for an unknown name: names that contain, or are contained in, the typed text,
+;; else the closest by edit distance
+(define (levenshtein a b)
+  (define la (string-length a)) (define lb (string-length b))
+  (define prev (build-vector (add1 lb) values))
+  (for ([i (in-range 1 (add1 la))])
+    (define cur (make-vector (add1 lb) i))
+    (for ([j (in-range 1 (add1 lb))])
+      (vector-set! cur j (min (add1 (vector-ref prev j)) (add1 (vector-ref cur (sub1 j)))
+                              (+ (vector-ref prev (sub1 j)) (if (char=? (string-ref a (sub1 i)) (string-ref b (sub1 j))) 0 1)))))
+    (set! prev cur))
+  (vector-ref prev lb))
+(define (suggest s)
+  (define k (normalize-name s))
+  (define scored
+    (for/list ([c (in-list (primary-cards))])
+      (define n (normalize-name (card-name c)))
+      (cons (cond [(and (> (string-length k) 3) (or (string-contains? n k) (string-contains? k n))) 0]
+                  [else (levenshtein k n)])
+            (card-name c))))
+  (define best (sort scored < #:key car))
+  (for/list ([b (in-list (take best (min 3 (length best))))]
+             #:when (<= (car b) (max 1 (quotient (string-length k) 4)))
+             #:when (> (string-length (normalize-name (cdr b))) 3))
+    (cdr b)))
+
+(define code-rx #px"^[A-Z0-9][A-Z0-9-]{1,7}$")
+(define num-rx #px"^[A-Za-z]{0,5}[0-9]+[A-Za-z]?$")
+(define header-rx #px"^(?i:pok[eé]mon|trainers?|energy|total cards)\\b[^0-9]*[:(]?\\s*[0-9]*\\)?\\s*$")
+
+(define (cand-text name-id)
+  (printing-candidates name-id))
+
+;; -> (values deck notes) ; notes is a list of strings
+(define (import-deck-text name text source #:notes [notes-box #f])
+  (define notes '())
+  (define (note! ln fmt . args)
+    (set! notes (cons (format "~a:~a: note: ~a" source ln (apply format fmt args)) notes)))
+  (define d
+    (for/fold ([d (empty-draft name)])
+              ([line (in-list (string-split text "\n"))] [ln (in-naturals 1)])
+      (define l (string-trim line))
+      (define (fail fmt . args)
+        (pdl-fail "~a:~a: `~a`: ~a" source ln l (apply format fmt args)))
+      (cond
+        [(or (string=? l "") (regexp-match? #rx"^(#|//)" l)) d]
+        [(regexp-match? header-rx (string-normalize-nfc l)) d]
+        [else
+         (define m (regexp-match #px"^([0-9]+)\\s+(.+)$" l))
+         (unless m (fail "cannot read this row. Fix: write it as `quantity name SET number`, e.g. `4 Dreepy TWM 128`"))
+         (define qty (string->number (cadr m)))
+         (when (< qty 1) (fail "quantity must be at least 1"))
+         (define toks (string-split (caddr m)))
+         ;; trailing "CODE NUMBER"?
+         (define has-pair?
+           (and (>= (length toks) 3)
+                (regexp-match? code-rx (list-ref toks (- (length toks) 2)))
+                (regexp-match? num-rx (list-ref toks (- (length toks) 1)))))
+         (define name-part (if has-pair? (string-join (take toks (- (length toks) 2)) " ") (string-join toks " ")))
+         (define code (and has-pair? (list-ref toks (- (length toks) 2))))
+         (define num (and has-pair? (list-ref toks (- (length toks) 1))))
+         (define name-id (name-lookup name-part))
+         (define whole-id (and has-pair? (name-lookup (caddr m))))
+         (define pid
+           (cond
+             [(and has-pair? (pair? (find-by-code-number code num)))
+              (define keys (find-by-code-number code num))
+              (define hits (if name-id (filter (lambda (k) (eq? (card-name-id (card-or-fail k)) name-id)) keys) '()))
+              (cond
+                [(= 1 (length hits)) (car hits)]
+                [(> (length hits) 1) (fail "~a ~a matches several printings (~a). Fix: report this row's set/number" code num (string-join (map symbol->string hits) ", "))]
+                [name-id (fail "~a ~a is ~a, not ~a. Fix: correct the set code/number, or drop them to use the bare name"
+                               code num (string-join (map (lambda (k) (card-name (card-or-fail k))) keys) " / ") name-part)]
+                [(= 1 (length keys))
+                 (note! ln "name `~a` is unknown, but ~a ~a identifies exactly one printing: using ~a" name-part code num
+                        (card-name (card-or-fail (car keys))))
+                 (car keys)]
+                [else (fail "~a ~a is ambiguous and `~a` is not a known card name. Fix: check the name spelling" code num name-part)])]
+             [(and has-pair? name-id (eq? (card-subcategory (lookup-name name-id)) 'basic-energy))
+              ;; Basic Energy printings are interchangeable; the snapshot may not list this set
+              (define dp (designated-printing name-id))
+              (note! ln "~a ~a is not in the catalog snapshot; Basic Energy is the same in play, so using ~a (~a)"
+                     code num dp (card-printing (card-or-fail dp)))
+              dp]
+             [(and has-pair? name-id)
+              (fail "~a ~a is not in the ~a catalog snapshot (the code may be wrong, or the set is one the source data lacks: known gaps are MEE and MEP). Fix: check the code/number, or give a known printing of ~a: ~a"
+                    code num catalog-date (card-name (lookup-name name-id)) (cand-text name-id))]
+             [else
+              (define nid (or (and has-pair? whole-id) name-id (name-lookup (string-join toks " "))))
+              (unless nid
+                (define sug (suggest (if has-pair? (caddr m) name-part)))
+                (fail "unknown card name~a. Fix: check the spelling~a"
+                      (if has-pair? (format " (and ~a ~a is not a known printing)" code num) "")
+                      (if (null? sug) "" (format " (did you mean: ~a?)" (string-join sug ", ")))))
+              (define ps (name-printings nid))
+              (define legal (filter (lambda (p) (card-legal? (card-or-fail p))) ps))
+              (cond
+                [(= 1 (length ps)) (car ps)]
+                [(eq? (card-subcategory (lookup-name nid)) 'basic-energy)
+                 (define dp (designated-printing nid))
+                 (note! ln "bare Basic Energy name: using ~a (~a); printings are interchangeable" dp (card-printing (card-or-fail dp)))
+                 dp]
+                [(= 1 (length legal))
+                 (note! ln "`~a` has ~a printings but only ~a is Standard-legal; using it" (card-name (lookup-name nid)) (length ps) (car legal))
+                 (car legal)]
+                [else
+                 (fail "ambiguous card name ~a: ~a printings exist: ~a. Fix: add the set code and number, e.g. `~a ~a ~a ~a`"
+                       (card-name (lookup-name nid)) (length ps) (cand-text nid)
+                       qty (card-name (lookup-name nid))
+                       (let ([c (lookup-name nid)]) (or (card-set-code c) "SET")) (let ([c (lookup-name nid)]) (or (card-number c) "NUMBER")))])]))
+         (with-handlers ([exn:pdl? (lambda (e) (fail "~a" (exn-message e)))])
+           (deck-add d qty pid))])))
+  (when notes-box (set-box! notes-box (reverse notes)))
+  d)
+
+(define (import-deck-file name path #:notes [notes-box #f] #:label [label #f])
+  (unless (file-exists? path) (pdl-fail "import: file ~a not found; give a path relative to where you run pdl, or an absolute one" path))
+  (import-deck-text name (file->string path) (or label path) #:notes notes-box))

@@ -4,8 +4,10 @@
 ;; decks, and (via engine.rkt) opening-turn queries under player-authored pilots.
 (require racket/list racket/string racket/port racket/runtime-path
          "errors.rkt" "catalog.rkt" "deck.rkt" "partial.rkt" "prob.rkt"
-         "parse.rkt" "expr.rkt" "importer.rkt" "report.rkt" "engine-goals.rkt" "discover.rkt" "engine.rkt")
-(provide (struct-out pval) make-session run-repl run-script run-query-string session-env session-eng)
+         "parse.rkt" "expr.rkt" "importer.rkt" "report.rkt" "engine-goals.rkt" "discover.rkt" "engine.rkt"
+         "pilot.rkt" "tools-goals.rkt" "catalog-data.rkt")
+(provide (struct-out pval) make-session run-repl run-script run-query-string session-env session-eng
+         session-import! session-summary)
 
 (define-runtime-path project-root "..")
 
@@ -15,7 +17,10 @@
 
 (define (make-session #:load-lib? [load-lib? #t])
   (define env (make-hasheq))
-  (hash-set! env 'riley (build-deck 'riley riley-rows))
+  (hash-set! env 'riley
+             (if (andmap (lambda (r) (lookup-card (car r))) riley-rows)
+                 (build-deck 'riley riley-rows)
+                 (deck-finalize (import-deck-file 'riley (build-path project-root "data" "riley.txt")))))
   (define s (session env (make-hasheq) (make-hasheq) (make-engine-state)))
   (when load-lib?
     (define lib (build-path project-root "lib" "pilots.pdl"))
@@ -86,10 +91,29 @@
 
 (define (ctx-for sess d) (ctx d (session-metrics sess)))
 
+;; Import a decklist file into the session as a draft named `name` (used by the CLI).
+;; Returns the list of notes.
+(define (session-import! sess name path)
+  (define notes (box '()))
+  (define d (import-deck-file name path #:notes notes))
+  (hash-set! (session-env sess) name d)
+  (unbox notes))
+
+;; Run finalize + describe for a session deck; returns #t on success.
+(define (session-summary sess name)
+  (define d (hash-ref (session-env sess) name))
+  (define ok?
+    (with-handlers ([exn:pdl? (lambda (e) (printf "error: ~a\n" (exn-message e)) #f)])
+      (hash-set! (session-env sess) name (deck-finalize d))
+      #t))
+  (print-describe (hash-ref (session-env sess) name) (session-metrics sess))
+  ok?)
+
 ;; ---- goals --------------------------------------------------------------
 ;; solve : session goal subst -> list of subst
 (define (solve sess g s)
   (cond
+    [(and (symbol? g) (memq g '(catalog_info))) (solve sess (cmp g '()) s)]
     [(symbol? g) (pdl-fail "unknown predicate ~a/0" g)]
     [(not (cmp? g)) (pdl-fail "not a goal: ~a" g)]
     [else
@@ -100,7 +124,7 @@
      (case (list f n)
        [((basic 1))
         (filter values (for/list ([c (in-list (primary-cards))] #:when (basic-pokemon? c))
-                         (unify (arg 0) (card-id c) s)))]
+                         (unify (arg 0) (card-name-id c) s)))]
        [((card 1))
         (filter values (for/list ([c (in-list (primary-cards))]) (unify (arg 0) (card-id c) s)))]
        [((in_deck 2) (in_deck 3))
@@ -131,7 +155,43 @@
         (define path (ground-atom (arg 1) s "import path"))
         (define p1 (symbol->string path))
         (define full (if (file-exists? p1) p1 (path->string (build-path project-root p1))))
-        (hash-set! (session-env sess) name (import-deck-file name full))
+        (define notes (box '()))
+        (hash-set! (session-env sess) name (import-deck-file name full #:notes notes #:label p1))
+        (for ([n (in-list (unbox notes))]) (displayln n))
+        (list s)]
+       [((paste 1))
+        ;; read the following lines, up to a line `end.`, as a pasted decklist
+        (define name (ground-atom (arg 0) s "paste name"))
+        (fresh-name! sess name)
+        (define in (current-input-port))
+        (define lines
+          (let loop ([acc '()])
+            (define l (read-line in))
+            (cond [(eof-object? l) (reverse acc)]
+                  [(regexp-match? #px"^\\s*end\\s*\\.\\s*$" l) (reverse acc)]
+                  [else (loop (cons l acc))])))
+        (define notes (box '()))
+        (hash-set! (session-env sess) name
+                   (import-deck-text name (string-join lines "\n") "pasted list" #:notes notes))
+        (for ([n (in-list (unbox notes))]) (displayln n))
+        (list s)]
+       [((printings 1)) (print-printings (ground-atom (arg 0) s "card name")) (list s)]
+       [((catalog_info 0)) (print-catalog-info) (list s)]
+       [((describe 1))
+        (define name (ground-atom (arg 0) s "deck"))
+        (define d (lookup sess name))
+        (unless (deck? d) (pdl-fail "~a is a partial deck; describe needs a full deck" name))
+        (print-describe d (session-metrics sess))
+        (list s)]
+       [((coverage 1) (coverage 3))
+        (define name (ground-atom (arg 0) s "deck"))
+        (define d (lookup sess name))
+        (unless (deck? d) (pdl-fail "~a is a partial deck; coverage needs a full deck" name))
+        (cond
+          [(= n 1) (print-coverage d #f #f)]
+          [else
+           (define-values (sc cp) (est-scenario+pilot (session-eng sess) (ground-atom (arg 1) s "scenario") (resolve (arg 2) s)))
+           (print-coverage d sc cp)])
         (list s)]
        [((copy 2))
         (define src (lookup sess (ground-atom (arg 0) s "copy source")))
@@ -145,7 +205,7 @@
         (define d (lookup sess name))
         (unless (deck? d) (pdl-fail "~a is a partial deck; add/remove edit full decks" name))
         (define k (ground-int (arg 1) s "quantity"))
-        (define ref (resolve-edit-card (edit-card-ref (arg 2) s)))
+        (define ref (resolve-edit-card (edit-card-ref (arg 2) s) d))
         (hash-set! (session-env sess) name
                    ((if (eq? f 'add) deck-add deck-remove) d k ref))
         (list s)]
@@ -228,7 +288,7 @@
        (cons (unwrap-num (eval-expr obj (ctx-for sess d))) #f)]))
   (define (register! nm rows)
     (fresh-name! sess nm)
-    (hash-set! (session-env sess) nm (build-deck nm rows)))
+    (hash-set! (session-env sess) nm (build-deck nm (rows->printing-rows rows))))
   (run-discover name others eval-obj register!
                 (and baseline-deck (for/list ([e (deck-name-entries baseline-deck)]) e))
                 baseline-name))

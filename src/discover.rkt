@@ -6,9 +6,15 @@
 ;; about matchups or tournament results.
 (require racket/list racket/string
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "prob.rkt")
-(provide run-discover)
+(provide run-discover rows->printing-rows)
 
 (define MAX-EVALUATIONS 400)
+
+;; Rows here are (name-id . count). Decks are built from the name's designated
+;; printing (a legal, newest printing; in the Riley slice, its only printing).
+(define (rows->printing-rows rows)
+  (for/list ([r (in-list rows)])
+    (cons (or (designated-printing (car r)) (car r)) (cdr r))))
 
 (define (card-label id) (card-name (lookup-name id)))
 
@@ -70,7 +76,7 @@
         [else
          (define rows (filter (lambda (r) (> (cdr r) 0)) (append core asg (list (cons fill filler)))))
          (define d (with-handlers ([exn:pdl? (lambda (e) #f)])
-                     (build-deck 'candidate rows)))
+                     (build-deck 'candidate (rows->printing-rows rows))))
          (cond [(not d) (set! illegal (add1 illegal)) acc]
                [else (define r (eval-obj d))
                      (cons (list rows (car r) (cdr r) asg) acc)])])))
@@ -94,7 +100,7 @@
     (register-deck! (string->symbol (format "~a_~a" name i)) (car r)))
   (printf "Decks registered as ~a_1 .. ~a_~a; query them like any deck.\n" name name (min top (length ranked)))
   (define best (car ranked))
-  (define base-eval (and baseline-rows (eval-obj (build-deck 'baseline baseline-rows))))
+  (define base-eval (and baseline-rows (eval-obj (build-deck 'baseline (rows->printing-rows baseline-rows)))))
   (when (and (caddr best) base-eval (cdr base-eval))
     (printf "Routes, #1 vs baseline (share of kept games; +/- percentage points):\n")
     (for ([r (in-list (caddr best))])

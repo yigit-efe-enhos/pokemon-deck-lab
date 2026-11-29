@@ -1,7 +1,7 @@
 # Default target compiles the entry point; bin/pdl runs it.
 RACO ?= raco
 
-.PHONY: all test demo accepted repl verify-python clean
+.PHONY: all test demo accepted repl verify-python catalog clean
 all:
 	$(RACO) make src/main.rkt
 
@@ -23,6 +23,11 @@ repl: all
 # Optional: independent Python derivation of the exact opening results.
 verify-python:
 	python3 tests/independent/real.py
+
+# Regenerate the Standard catalog from the pinned public dataset (needs network once;
+# normal builds and queries are offline and read the committed data/catalog file).
+catalog:
+	python3 tools/build_catalog.py
 
 clean:
 	find . -name compiled -type d -prune -exec rm -rf {} +

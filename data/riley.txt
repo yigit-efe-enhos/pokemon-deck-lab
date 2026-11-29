@@ -1,28 +1,31 @@
-# Riley McKay, Louisville Regional, October 2026 (from MASTER_PROPOSAL.md section 3)
+# Riley McKay, 1st, Regional Louisville KY, October 2026 ("Dragapult")
+# Source: https://limitlesstcg.com/tournaments/581/decklists (printings as exported there)
 Pokémon: 19
-4 Dreepy
-4 Drakloak
-3 Dragapult ex
-2 Munkidori
+4 Dreepy TWM 128
+4 Drakloak TWM 129
+3 Dragapult ex TWM 130
+2 Munkidori TWM 95
 2 Budew ASC 16
-1 Dunsparce
-1 Dudunsparce
+1 Dunsparce TEF 128
+1 Dudunsparce TEF 129
 1 Meowth ex POR 62
-1 Fezandipiti ex
+1 Fezandipiti ex ASC 142
+
 Trainer: 32
 4 Lillie's Determination MEG 119
-3 Boss's Orders
-2 Crispin
-1 Rosa's Encouragement
-1 Judge
+3 Boss's Orders MEG 114
+2 Crispin SCR 133
+1 Rosa's Encouragement POR 84
+1 Judge POR 76
 4 Buddy-Buddy Poffin TEF 144
 4 Poké Pad POR 81
-4 Crushing Hammer
+4 Crushing Hammer POR 71
 3 Ultra Ball MEG 131
-3 Night Stretcher
-1 Unfair Stamp
-2 Risky Ruins
+3 Night Stretcher ASC 196
+1 Unfair Stamp TWM 165
+2 Risky Ruins MEG 127
+
 Energy: 9
-3 Basic Fire Energy
-3 Basic Psychic Energy
-3 Basic Darkness Energy
+3 Fire Energy MEE 10
+3 Psychic Energy MEE 13
+3 Darkness Energy MEE 15

@@ -126,8 +126,10 @@
   (define preds (map filter->pred atoms))
   ;; classes: names with identical membership across all atoms
   (define classes (make-hash))
-  (for ([e (in-list (deck-name-entries deck))])
-    (define c (lookup-name (car e)))
+  ;; classes are built per PRINTING, so two printings of one name that differ
+  ;; functionally (HP, attacks, Rule Box) land in different classes when it matters
+  (for ([e (in-list (deck-printing-entries deck))])
+    (define c (card-or-fail (car e)))
     (define sig (map (lambda (p) (and (p c) #t)) preds))
     (hash-update! classes sig (lambda (n) (+ n (cdr e))) 0))
   (define cl (sort (hash->list classes) > #:key cdr))
@@ -217,8 +219,7 @@
      (case (cmp-f t)
        [(count) (arity 1) (deck-count-matching d (car a))]
        [(distinct) (arity 1)
-                   (let ([p (filter->pred (car a))])
-                     (for/sum ([e (in-list (deck-name-entries d))]) (if (p (lookup-name (car e))) 1 0)))]
+                   (length (matching-names d (car a)))]
        [(prob) (arity 2) (pval (event-prob d (car a) (cadr a)))]
        [(value) (arity 1) (eval-metric (car a) c)]
        [(compatible_energy) (arity 2) (compatible-energy d (car a) (cadr a))]
@@ -241,13 +242,20 @@
        [(all some)
         (arity 3)
         (unless (var? (car a)) (pdl-fail "`~a` needs a variable as its first argument" (cmp-f t)))
-        (define p (filter->pred (cadr a)))
-        (define names (for/list ([e (in-list (deck-name-entries d))] #:when (p (lookup-name (car e)))) (car e)))
+        (define names (matching-names d (cadr a)))
         (define (holds? nm)
           (bool-of (ev (subst-term (caddr a) (hash (var-name (car a)) nm))) (caddr a)))
         (if (eq? (cmp-f t) 'all) (andmap holds? names) (ormap holds? names))]
        [else (pdl-fail "unknown function `~a/~a` in expression `~a`" (cmp-f t) (length a) (term->string t))])]
     [else (pdl-fail "cannot evaluate `~a`" t)]))
+
+;; distinct card names in the deck with at least one printing matching the filter
+(define (matching-names d f)
+  (define p (filter->pred f))
+  (sort (remove-duplicates
+         (for/list ([e (in-list (deck-printing-entries d))] #:when (p (card-or-fail (car e))))
+           (card-name-id (card-or-fail (car e)))))
+        symbol<?))
 
 (define (eval-metric m c)
   (define-values (name args)

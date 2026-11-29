@@ -40,7 +40,7 @@
 
 ;; ---- deterministic fixtures (no shuffles involved) ----------------------------------
 (define serial 0)
-(define (inst name) (set! serial (add1 serial)) (ci name serial))
+(define (inst name) (set! serial (add1 serial)) (ci name serial name))
 (define (order . groups)  ; hand(7) prizes(6) deck... as lists of names
   (map inst (append* groups)))
 (define fillers (list 'judge 'crispin 'night_stretcher 'ultra_ball 'unfair_stamp 'risky_ruins 'rosas_encouragement 'bosss_orders))

@@ -200,9 +200,9 @@
 (test-case "import errors carry file:line; fifth copy rejected at the offending row"
   (define (imp text) (import-deck-text 'x text "list.txt"))
   (check-exn #rx"list.txt:2: .*Budew would have 5 copies" (lambda () (imp "4 Budew\n1 Budew\n")))
-  (check-exn #rx"list.txt:1: card `Pikachu` is unknown to our" (lambda () (imp "1 Pikachu\n")))
-  (check-exn #rx"list.txt:1: no printing XYZ 9 of Budew" (lambda () (imp "1 Budew XYZ 9\n")))
-  (check-exn #rx"list.txt:1: cannot read row" (lambda () (imp "four Budew\n"))))
+  (check-exn #rx"list.txt:1: `1 Pikachu`: unknown card name" (lambda () (imp "1 Pikachu\n")))
+  (check-exn #rx"list.txt:1: `1 Budew XYZ 9`: XYZ 9 is not in the 2026-11-28 catalog snapshot" (lambda () (imp "1 Budew XYZ 9\n")))
+  (check-exn #rx"list.txt:1: `four Budew`: cannot read this row" (lambda () (imp "four Budew\n"))))
 
 (define test-catalog (extend-catalog base-catalog (list (test-only-printing 'budew 'budew_alt))))
 
@@ -220,7 +220,7 @@
 
 (test-case "import with an ambiguous name lists candidates; SET NUMBER chooses"
   (parameterize ([current-catalog test-catalog])
-    (check-exn #rx"ambiguous card name Budew: candidate printings: budew \\(ASC 16\\), budew_alt \\(TEST 1\\)"
+    (check-exn #rx"ambiguous card name Budew: 2 printings exist: budew \\(ASC 16\\), budew_alt \\(TEST 1\\)\\. Fix: add the set code"
                (lambda () (import-deck-text 'x "2 Budew\n" "l.txt")))
     (check-equal? (deck-count (import-deck-text 'x "2 Budew ASC 16\n" "l.txt") 'budew) 2)
     (check-equal? (deck-count (import-deck-text 'x "2 Budew TEST 1\n" "l.txt") 'budew_alt) 2)))

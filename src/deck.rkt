@@ -3,7 +3,7 @@
 ;; touch the original, and a failed edit leaves its input untouched.
 (require racket/list racket/string "errors.rkt" "catalog.rkt")
 (provide (struct-out deck)
-         deck-size deck-count deck-name-count deck-basic-count deck-entries deck-name-entries
+         deck-size deck-count deck-name-count deck-basic-count deck-entries deck-name-entries deck-printing-entries deck-illegal-printings
          empty-draft deck-add deck-remove deck-finalize deck-copy
          build-deck deck-limit resolve-edit-card)
 
@@ -28,6 +28,14 @@
       (define k (card-name-id (card-or-fail id)))
       (hash-set h k (+ n (hash-ref h k 0)))))
   (sort (hash->list agg) symbol<? #:key car))
+;; One entry per printing (printing-id . copies), sorted by printing id.
+(define (deck-printing-entries d)
+  (sort (hash->list (deck-rows d)) symbol<? #:key car))
+;; Printings in the deck that are not Standard-legal in the current catalog.
+(define (deck-illegal-printings d)
+  (for/list ([e (in-list (deck-printing-entries d))]
+             #:unless (card-legal? (card-or-fail (car e))))
+    (card-or-fail (car e))))
 ;; Sorted by printing id, so enumeration order is stable.
 (define (deck-entries d)
   (sort (hash->list (deck-rows d)) symbol<? #:key car))
@@ -56,6 +64,19 @@
   (when (> (+ prev n) limit)
     (pdl-fail "~a rejected in deck ~a: ~a would have ~a copies (previous ~a, adding ~a); limit is ~a per card name"
               what (deck-name d) (card-name c) (+ prev n) prev n limit))
+  ;; one ACE SPEC and one Radiant Pokémon per deck, whatever their names
+  (for ([lim (in-list (card-limits c))])
+    (define others
+      (for/sum ([(rid rn) (in-hash (deck-rows d))])
+        (define rc (card-or-fail rid))
+        (if (and (member lim (card-limits rc)) (not (eq? (card-name-id rc) (card-name-id c)))) rn 0)))
+    (when (> (+ others prev n) 1)
+      (pdl-fail "~a rejected in deck ~a: a deck may hold only one ~a card, and it already holds ~a"
+                what (deck-name d) lim
+                (string-join (for/list ([(rid rn) (in-hash (deck-rows d))]
+                                        #:when (member lim (card-limits (card-or-fail rid))))
+                               (card-name (card-or-fail rid)))
+                             ", "))))
   (define total (deck-size d))
   (when (> (+ total n) deck-limit)
     (pdl-fail "~a rejected in deck ~a: deck would have ~a cards (previous ~a, adding ~a); limit is ~a"
@@ -63,23 +84,46 @@
   (check-editable d what)
   (deck (deck-name d) 'draft (hash-set (deck-rows d) id (+ prev-printing n))))
 
-;; A bare card name with several printings is ambiguous in an edit: report the
-;; candidate printing ids. `printing(Id)` (parsed upstream) names one explicitly.
-(define (resolve-edit-card ref)
-  (define (printing-list name-id)
-    (for/list ([pid (in-list (name-printings name-id))])
+;; Candidate printings of a name, legal ones first, as "id (SET NUM[; not Standard-legal])".
+(provide printing-candidates)
+(define (printing-candidates name-id [cap 10])
+  (define ps (sort (name-printings name-id)
+                   (lambda (a b)
+                     (define ca (card-or-fail a)) (define cb (card-or-fail b))
+                     (cond [(not (eq? (card-legal? ca) (card-legal? cb))) (card-legal? ca)]
+                           [else (symbol<? a b)]))))
+  (define shown
+    (for/list ([pid (in-list (if (> (length ps) cap) (take ps cap) ps))])
       (define pc (card-or-fail pid))
-      (format "~a (~a)" pid (or (card-printing pc) "no set/number pinned"))))
-  (define id (if (and (pair? ref) (eq? (car ref) 'printing)) (cadr ref) ref))
-  (define explicit? (pair? ref))
-  (define c (lookup-card id))
-  (unless c
-    (pdl-fail "~a is not in the ~a catalog slice (unknown to our catalog)" id catalog-date))
-  (define ps (name-printings (card-name-id c)))
-  (when (and (not explicit?) (eq? id (card-name-id c)) (> (length ps) 1))
-    (pdl-fail "ambiguous card name ~a: ~a printings exist: ~a; choose one with printing(<id>)"
-              id (length ps) (string-join (printing-list id) ", ")))
-  id)
+      (format "~a (~a~a)" pid (or (card-printing pc) "no set/number pinned")
+              (if (card-legal? pc) "" "; not Standard-legal"))))
+  (string-join (if (> (length ps) cap)
+                   (append shown (list (format "... and ~a more: list them with printings(~a)" (- (length ps) cap) name-id)))
+                   shown)
+               ", "))
+
+;; Resolve a card reference in an edit to a printing id. `printing(Id)` is explicit.
+;; A bare name with one printing resolves to it; with several, to the printing this
+;; deck already holds if that is unambiguous, else the edit is ambiguous and the
+;; candidates are listed.
+(define (resolve-edit-card ref [d #f])
+  (define explicit? (and (pair? ref) (eq? (car ref) 'printing)))
+  (define a (if explicit? (cadr ref) ref))
+  (define ps (name-printings a))
+  (cond
+    [(and explicit? (lookup-card a)) a]
+    [explicit? (pdl-fail "printing(~a): no such printing in the ~a catalog slice; list them with printings(CardName)" a catalog-date)]
+    [(pair? ps)
+     (cond
+       [(= 1 (length ps)) (car ps)]
+       [else
+        (define held (if d (filter (lambda (p) (> (deck-count d p) 0)) ps) '()))
+        (cond
+          [(= 1 (length held)) (car held)]
+          [else (pdl-fail "ambiguous card name ~a: ~a printings exist: ~a; choose one with printing(<id>)"
+                          a (length ps) (printing-candidates a))])])]
+    [(lookup-card a) a]
+    [else (pdl-fail "~a is not in the ~a catalog slice (unknown to our catalog)" a catalog-date)]))
 
 (define (deck-remove d n id)
   (define what (format "row `remove ~a ~a`" n id))
@@ -102,6 +146,13 @@
     (pdl-fail "cannot finalize ~a: ~a cards, need exactly ~a" (deck-name d) total deck-limit))
   (when (zero? (deck-basic-count d))
     (pdl-fail "cannot finalize ~a: no Basic Pokémon" (deck-name d)))
+  (define bad (deck-illegal-printings d))
+  (unless (null? bad)
+    (pdl-fail "cannot finalize ~a: ~a printing(s) are not Standard-legal on ~a: ~a. Fix: swap each for a legal printing of the same card (see `printings(CardName)` in the REPL) or remove it"
+              (deck-name d) (length bad) (let ([m (assq 'date (catalog-meta))]) (if m (cdr m) catalog-date))
+              (string-join (for/list ([c (in-list bad)])
+                             (format "~a ~a (~a)" (card-name c) (or (card-printing c) (card-id c)) (legality-note c)))
+                           "; ")))
   (deck (deck-name d) 'final (deck-rows d)))
 
 ;; A copy is always a fresh draft, even from a final deck.

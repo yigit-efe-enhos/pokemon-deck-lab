@@ -5,14 +5,45 @@ play after my first turn, and how much of that is the fourth Lillie's
 Determination?" Written in Racket (tested with v9.3 CS). No network, no keys.
 
     make          # build
-    make test     # 76 tests
+    make test     # 96 tests (about two minutes)
     make demo     # the whole tour, ~15 s
     ./bin/pdl repl                        # type queries yourself
     ./bin/pdl run examples/accepted.pdl   # the five accepted examples
 
+## Your own Standard deck
+
+The default catalog is a dated English Standard snapshot (20,776 printings, 4,463
+card names, legality as of 2026-11-28; provenance in `data/catalog/COVERAGE.md`).
+It is read from a committed file: no network at build or query time.
+
+    ./bin/pdl check MYDECK.txt                 # import, finalize, legality, Basics and their opening odds
+    ./bin/pdl repl --import MYDECK.txt=mine    # same, then keep asking questions about `mine`
+    ./bin/pdl repl --catalog slice             # the 24-card Riley slice instead
+
+`MYDECK.txt` is a normal tournament export, one row per card:
+
+    4 Dreepy TWM 128
+    3 Boss's Orders MEG 114
+    9 Fire Energy MEE 10          % Basic Energy printings are interchangeable
+
+Inside the REPL (`paste(mine).` then the lines, then `end.`, also works):
+
+    import(mine, 'MYDECK.txt').   finalize(mine).   describe(mine).
+    basic(C), in_deck(mine, C).                          % your Basics
+    prob(mine, kept_seven, in_hand(budew), P).
+    coverage(mine, on_the_draw, reach_basic(budew)).     % what the pilot can execute, and what is merely legal
+    printings(dreepy).                                   % every printing and whether it is Standard-legal
+    catalog_info.
+
+A bare name with several printings is an error that lists the candidates; add
+`SET number`. Every failing row is reported with its line, the reason and the fix.
+Not-legal printings import into a draft but `finalize` refuses them. Known gaps:
+the source lacks the `MEE` (Mega Evolution Energy) and `MEP` (Mega promo) sets, and
+no banned list is encoded.
+
 Every statement ends in `.`; variables start with a capital letter (Prolog style).
 Card names are lowercase with underscores (`bosss_orders`, `lillies_determination`).
-`riley` is preloaded (Riley McKay's Louisville list, `data/riley.txt`).
+`riley` is preloaded (Riley McKay's Louisville list, `data/riley.txt`, with its real printings).
 
 ## Lists
 
@@ -81,7 +112,7 @@ Exact: raw/kept hands, Boolean events over card filters, and own-turn-1 play
 with bench placement, Buddy-Buddy Poffin, Poké Pad and Lillie's Determination.
 Estimated: multi-turn play with evolution and Recon Directive. Not modeled:
 Ultra Ball, Meowth ex, Judge, attacks, an acting opponent; the reports list
-them. The catalog is the Riley slice (24 cards, dated 2026-11-28), NOT full
-Standard. HP/attack/evolution data was typed from memory, not checked against
-printed cards; only Poffin eligibility (HP 70 or less), Rule Box status, the
-Dreepy line and Dragapult ex's attack costs matter to results.
+them. A card can be legal and searchable while its effect is unmodeled; `coverage`
+says which. The 24-card Riley slice (`--catalog slice`) is NOT Standard coverage; its
+HP/attack data was checked against the Standard snapshot (one correction: Dunsparce
+HP 60, no result changes).

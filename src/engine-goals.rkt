@@ -3,7 +3,7 @@
 (require racket/list racket/string
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "expr.rkt" "prob.rkt"
          "pilot.rkt" "engine.rkt" "sim.rkt")
-(provide make-engine-state engine-goal? solve-engine-goal est-run-exact est-scenario! est-compile)
+(provide make-engine-state engine-goal? solve-engine-goal est-run-exact est-scenario! est-compile est-scenario+pilot)
 
 (struct est (scenarios pilots procs))
 (define (make-engine-state) (est (make-hasheq) (make-hasheq) (make-hasheq)))
@@ -95,6 +95,10 @@
   (printf "Engine: ~a classes, ~a states explored, ~a ms\n" (xres-classes res) (xres-states res)
           (inexact->exact (round (xres-ms res)))))
 
+(define (est-scenario+pilot st sc-name inst)
+  (define sc (hash-ref (est-scenarios st) sc-name
+                       (lambda () (pdl-fail "unknown scenario ~a" sc-name))))
+  (values sc (compile-pilot (est-pilots st) (est-procs st) inst)))
 (define (est-compile st inst) (compile-pilot (est-pilots st) (est-procs st) inst))
 (define (est-scenario! st sc) (hash-set! (est-scenarios st) (scenario-name sc) sc))
 

@@ -11,7 +11,7 @@
          simulate-trials run-one-trial run-trial wilson-interval paired-interval instances-of
          make-gs gs-top-names)
 
-(struct ci (name serial) #:transparent)                    ; card instance
+(struct ci (name serial pid) #:transparent)                ; card instance: name-id, serial, printing id
 (struct slot (stack changed recon) #:mutable #:transparent) ; stack: top-first
 (struct gs (deck hand discard slots supp turn prizes) #:mutable #:transparent)
 
@@ -30,7 +30,7 @@
     (vector-set! v j t))
   (vector->list v))
 
-(define (card-of c) (lookup-name (ci-name c)))
+(define (card-of c) (card-or-fail (ci-pid c)))
 
 ;; filter predicates over card instances, cached per filter term
 (define pred-cache (make-parameter #f))
@@ -212,10 +212,10 @@
 
 (define (instances-of deck)
   (define n 0)
-  (for*/list ([e (in-list (sort (hash->list (deck-rows deck)) symbol<? #:key car))]
+  (for*/list ([e (in-list (deck-printing-entries deck))]
               [i (in-range (cdr e))])
     (set! n (add1 n))
-    (ci (card-name-id (card-or-fail (car e))) n)))
+    (ci (card-name-id (card-or-fail (car e))) n (car e))))
 
 ;; ---- many trials -----------------------------------------------------------------------
 ;; Returns simres; trial seeds are derived from (seed, trial index), so a given
