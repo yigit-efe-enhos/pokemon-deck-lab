@@ -1,8 +1,9 @@
 import Lean.Data.Json
 import Pokemon.Request
 
-/-! Standalone JSON input for the proof executable. The theorem starts after
-this parser, at the typed request. Each array row supplies a distinct printing. -/
+/-! JSON input for the proof executable. The theorem starts at the typed request.
+For the workspace protocol, the reply serializes that request together with the
+decoded names and printing IDs. -/
 
 namespace Pokemon.EvalInput
 
@@ -55,7 +56,15 @@ private def parsePrinting (m : Nat) (j : Json) : Except String (Nat × Array Boo
     throw "selector flags must contain only 0 and 1"
   return (q, bits.map (· == '1'))
 
-/-- Parse one JSON request. Selector labels, if meaningful to the caller, are opaque here. -/
+private def requestOfRows (m : Nat) (rows : Array (Nat × Array Bool))
+    (obs : Observation m) (event : Event m) : Request m where
+  printings := Finset.range rows.size
+  quantity := fun i => (rows[i]?.getD (0, #[])).1
+  flags := fun i atom => (rows[i]?.getD (0, #[])).2[atom.val]?.getD false
+  event := event
+  observation := obs
+
+/-- Parse one standalone JSON request. Selector labels are opaque here. -/
 def parse (input : String) : Except String (Σ m, Request m) := do
   let j ← Json.parse input
   let atoms ← (← j.getObjVal? "atoms").getArr?
@@ -63,11 +72,75 @@ def parse (input : String) : Except String (Σ m, Request m) := do
   let rows ← (← (← j.getObjVal? "printings").getArr?).mapM (parsePrinting m)
   let obs ← parseObservation m (← j.getObjVal? "observation")
   let event ← parseEvent m 256 (← j.getObjVal? "event")
-  return ⟨m, {
-    printings := Finset.range rows.size
-    quantity := fun i => (rows[i]?.getD (0, #[])).1
-    flags := fun i atom => (rows[i]?.getD (0, #[])).2[atom.val]?.getD false
-    event := event
-    observation := obs }⟩
+  return ⟨m, requestOfRows m rows obs event⟩
+
+/-- Names and printing IDs retain the order of the workspace request. Selector
+labels are metadata. Repeated labels can still identify distinct indices. -/
+structure WorkspaceRequest where
+  atoms : Array String
+  printingIds : Array String
+  request : Request atoms.size
+  printingRange : request.printings = Finset.range printingIds.size
+
+/-- The workspace boundary supplies a string label for every selector and a
+distinct printing ID for each row. The evaluator indexes them by ordinal. -/
+def parseWorkspace (input : String) : Except String WorkspaceRequest := do
+  let j ← Json.parse input
+  let atoms ← (← (← j.getObjVal? "atoms").getArr?).mapM Json.getStr?
+  let m := atoms.size
+  let rows ← (← (← j.getObjVal? "printings").getArr?).mapM fun row => do
+    let id ← (← row.getObjVal? "id").getStr?
+    let counts ← parsePrinting m row
+    return (id, counts)
+  let ids := rows.map Prod.fst
+  unless ids.toList.eraseDups.length == ids.size do
+    throw "printing IDs must be distinct"
+  let obs ← parseObservation m (← j.getObjVal? "observation")
+  let event ← parseEvent m (input.length + 1) (← j.getObjVal? "event")
+  return ⟨atoms, ids, requestOfRows m (rows.map Prod.snd) obs event,
+    by simp [requestOfRows, ids]⟩
+
+private def eventObject (op : String) (fields : List (String × Json) := []) : Json :=
+  Json.mkObj (("op", toJson op) :: fields)
+
+private def thresholdJson (op : String) (threshold : Nat) (atom : Fin m) : Json :=
+  eventObject op [("k", toJson threshold), ("atom", toJson atom.val)]
+
+private def eventJson : Event m → Json
+  | .truth => eventObject "true"
+  | .falsity => eventObject "false"
+  | .atLeast k a => thresholdJson "atLeast" k a
+  | .atMost k a => thresholdJson "atMost" k a
+  | .exactly k a => thresholdJson "exactly" k a
+  | .and left right => eventObject "and" [("args", Json.arr #[eventJson left, eventJson right])]
+  | .or left right => eventObject "or" [("args", Json.arr #[eventJson left, eventJson right])]
+  | .not event => eventObject "not" [("event", eventJson event)]
+
+private def observationJson : Observation m → Json
+  | .rawSeven => Json.mkObj [("kind", toJson "raw_seven")]
+  | .draw k => Json.mkObj [("kind", toJson "draw"), ("k", toJson k)]
+  | .keptSeven basic => Json.mkObj [("kind", toJson "kept_seven"), ("basic", toJson basic.val)]
+
+private def resultJson : Result → Json
+  | .ok probability => Json.mkObj [
+    ("status", toJson "ok"), ("num", toJson (toString probability.num)),
+    ("den", toJson (toString probability.den))]
+  | .oversizedDraw => Json.mkObj [("status", toJson "oversizedDraw")]
+  | .zeroKeptMass => Json.mkObj [("status", toJson "zeroKeptMass")]
+
+/-- Reconstruct the wire request from the interpreted data, including the binary
+tree resulting from parsing any left-associated operators. -/
+def WorkspaceRequest.requestJson (decoded : WorkspaceRequest) : Json :=
+  let req := decoded.request
+  let rows := decoded.printingIds.mapIdx fun i name =>
+    let flags := String.ofList (List.ofFn fun atom : Fin decoded.atoms.size =>
+      if req.flags i atom then '1' else '0')
+    Json.mkObj [("id", toJson name), ("qty", toJson (req.quantity i)), ("flags", toJson flags)]
+  Json.mkObj [("atoms", toJson decoded.atoms), ("printings", Json.arr rows),
+    ("observation", observationJson req.observation), ("event", eventJson req.event)]
+
+def WorkspaceRequest.response (decoded : WorkspaceRequest) (result : Result) : Json :=
+  Json.mkObj [("protocol", toJson (1 : Nat)), ("request", decoded.requestJson),
+    ("result", resultJson result)]
 
 end Pokemon.EvalInput

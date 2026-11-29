@@ -43,6 +43,16 @@ def main (args : List String) : IO UInt32 := do
           IO.eprintln err
           pure 1
       | .ok ⟨_, req⟩ => printResult (run req)
+  | ["workspace-json"] =>
+      let stdin ← IO.getStdin
+      let line ← stdin.getLine
+      match Pokemon.EvalInput.parseWorkspace line with
+      | .error err => do
+          IO.eprintln err
+          pure 1
+      | .ok decoded => do
+          IO.println (decoded.response (run decoded.request)).compress
+          pure 0
   | _ =>
-      IO.eprintln "usage: opening-eval riley|overlap|partial-overlap|json"
+      IO.eprintln "usage: opening-eval riley|overlap|partial-overlap|json|workspace-json"
       pure 2

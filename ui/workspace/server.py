@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Local server for the Deck Lab workspace.
 
-Serves the static page and two JSON endpoints. Every probability comes from the Racket engine
-(`bin/pdl repl`, run as a subprocess); this file only (1) maps the editor text to the engine's
-import format, (2) reads the query's structure to write its English, and (3) formats the engine's
-own output. The one piece of arithmetic here, the binomial expression for hand queries, is a
-displayed explanation that is checked against the engine's fraction and withheld if it disagrees.
+Serves the static page and the JSON workspace API. Normal queries and edits use
+`bin/pdl explain`, which evaluates the query and supplies any Lean check metadata.
+The legacy Why? view uses the REPL and compares its display-only binomial
+explanation with the Racket result.
 """
 import hashlib, json, os, re, subprocess, sys, tempfile, time
 from fractions import Fraction
@@ -276,7 +275,7 @@ def api_explain(body):
         return {"ok": False, "stage": "syntax", "message": "Type a query first."}
     if not re.match(rf"^{ATOM}$", name):
         return {"ok": False, "stage": "deck", "message": "The list name must start with a lowercase letter and use only lowercase letters, digits and underscores."}
-    req = {"query": q, "deck": {"name": name, "text": text}}
+    req = {"query": q, "deck": {"name": name, "text": text}, "checkOpening": True}
     if isinstance(body.get("edits"), list):
         req["edits"] = body["edits"]
     t0 = time.time()

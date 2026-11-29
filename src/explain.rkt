@@ -18,7 +18,7 @@
 ;; every solution; after an engine error the phrase is "undefined".
 (require racket/list racket/string racket/port json
          "errors.rkt" "parse.rkt" "catalog.rkt" "deck.rkt" "expr.rkt" "importer.rkt"
-         "repl.rkt" "engine-goals.rkt" "engine.rkt" "pilot.rkt")
+         "repl.rkt" "engine-goals.rkt" "engine.rkt" "pilot.rkt" "lean-check.rkt")
 (provide explain-request explain-main describe-query)
 
 ;; ---------------------------------------------------------------------------------------
@@ -632,7 +632,7 @@
     (values (cond [(null? sols) 'false] [(null? vars) 'true] [else 'values]) vars sols (get-output-string out) #f)))
 
 ;; Explain and evaluate one query in a session.
-(define (explain-query sess src)
+(define (explain-query sess src #:check-opening? [check-opening? #f])
   (define goals
     (with-handlers ([exn:pdl? (lambda (e) e)]) (parse-query/nodes src)))
   (cond
@@ -642,21 +642,52 @@
      ;; legal alternatives come from the session as it was before this query ran
      (define-values (pre-terms _pre) (describe-nodes sess src goals #f #f))
      (define options (for/hash ([t (with-option-phrases sess src pre-terms)]) (values (hash-ref t 'id) (hash-ref t 'edits))))
-     (define-values (status vars sols output message) (evaluate sess (map node-term goals)))
+     (define checks '())
+     (define checked-requests (make-hash))
+     (define (record-opening! request racket-answer)
+       (hash-ref! checked-requests (cons request racket-answer)
+                  (lambda ()
+                    (define id (hash-count checked-requests))
+                    (define check (compare-opening-check request racket-answer))
+                    (set! checks
+                          (cons (hash-set* check
+                                           'id id
+                                           'scope "opening_probability"
+                                           'observation (hash-ref request 'observation)
+                                           'event (hash-ref request 'event)
+                                           'atoms (hash-ref request 'atoms))
+                                checks))
+                    id)))
+     (define-values (status vars sols output message)
+       (parameterize ([current-opening-check (and check-opening? record-opening!)])
+         (evaluate sess (map node-term goals))))
      (define sol (and (eq? status 'values) (= 1 (length sols)) (car sols)))
      (define-values (terms sentence) (describe-nodes sess src goals sol (eq? status 'error)))
+     (define result
+       (hasheq 'status (symbol->string status)
+               'vars vars
+               'rows (for/list ([s sols])
+                       (for/list ([v vars])
+                         (define x (hash-ref s v))
+                         (define binding
+                           (hasheq 'var v 'display (value-display x)
+                                   'exact (value-exact x) 'kind (value-kind x)))
+                         (if (opening-pval? x)
+                             (hash-set binding 'openingCheck (opening-pval-check-id x))
+                             binding)))
+               'output output
+               'estimate (regexp-match? #rx"^ESTIMATE" output)
+               'message (or message (json-null))))
      (hasheq 'ok #t 'query src
              'terms (for/list ([t terms]) (hash-set t 'edits (hash-ref options (hash-ref t 'id) '())))
              'sentence sentence
-             'result (hasheq 'status (symbol->string status)
-                             'vars vars
-                             'rows (for/list ([s sols])
-                                     (for/list ([v vars])
-                                       (define x (hash-ref s v))
-                                       (hasheq 'var v 'display (value-display x) 'exact (value-exact x) 'kind (value-kind x))))
-                             'output output
-                             'estimate (regexp-match? #rx"^ESTIMATE" output)
-                             'message (or message (json-null))))]))
+             'result (if check-opening?
+                         (hash-set result 'openingChecks
+                                   (if (null? checks)
+                                       (list (hasheq 'scope "query" 'status "unsupported"
+                                                     'reason "no-checkable-opening-probability"))
+                                       (reverse checks)))
+                         result))]))
 
 ;; Request: {query, deck?: {name, text}, edit?: {term, slot, text}, edits?: [{term, slot, text}, ...]}
 (define (explain-request req)
@@ -682,7 +713,7 @@
                  (for/fold ([q q0]) ([ed eds]) (apply-edit sess q ed))))
      (if (exn? q)
          (hasheq 'ok #f 'stage "edit" 'query q0 'message (exn-message q))
-         (explain-query sess q))]))
+         (explain-query sess q #:check-opening? (eq? (hash-ref req 'checkOpening #f) #t)))]))
 
 ;; `pdl explain`: one JSON request on stdin, one JSON reply on stdout.
 (define (explain-main)

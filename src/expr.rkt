@@ -4,12 +4,17 @@
 ;; finite quantifiers, named metrics. Everything is exact rational arithmetic.
 (require racket/list racket/string
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "prob.rkt")
-(provide (struct-out pval) (struct-out ctx)
+(provide (struct-out pval) (struct-out opening-pval) (struct-out ctx)
          filter->pred deck-count-matching eval-expr check-expr
-         event-prob subst-term draw-count-of-observation unwrap-num)
+         event-prob event-pval current-opening-check
+         subst-term draw-count-of-observation unwrap-num)
 
 ;; A probability result, so the REPL can show exact fraction + rounded percent.
 (struct pval (q) #:transparent)
+(struct opening-pval pval (check-id) #:transparent)
+;; When enabled for a query, receives the resolved wire request and Racket outcome.
+;; The callback returns the ID to attach to the probability value.
+(define current-opening-check (make-parameter #f))
 ;; deck: the FinalDeck being evaluated; metrics: hasheq name -> (list params body)
 (struct ctx (deck metrics))
 
@@ -85,7 +90,7 @@
          k]
         [else (pdl-fail "unknown observation `~a`; supported: raw_seven, kept_seven, draw(K)" (term->string obs))]))
 
-;; compile an event term to (values atoms evaluator); atoms: list of filter terms
+;; Compile the evaluator and wire event together, sharing a single atom index.
 (define (compile-event ev)
   (define atoms '())
   (define (atom-index f)
@@ -95,55 +100,99 @@
     (unless (and (exact-integer? k) (>= k 0))
       (pdl-fail "event `~a` rejected: threshold must be a nonnegative integer, got ~a" (term->string ev) (term->string k)))
     k)
+  (define (test-threshold op compare k filter)
+    (define i (atom-index filter))
+    (values (lambda (tot) (compare (vector-ref tot i) k))
+            (hasheq 'op op 'k k 'atom i)))
   (define (comp e)
     (cond
-      [(eq? e 'true) (lambda (tot) #t)]
-      [(eq? e 'false) (lambda (tot) #f)]
+      [(eq? e 'true) (values (lambda (tot) #t) (hasheq 'op "true"))]
+      [(eq? e 'false) (values (lambda (tot) #f) (hasheq 'op "false"))]
       [(cmp? e)
        (define a (cmp-args e))
        (case (cmp-f e)
          [(in_hand) (unless (= 1 (length a)) (pdl-fail "in_hand takes one filter"))
-                    (let ([i (atom-index (car a))]) (lambda (tot) (>= (vector-ref tot i) 1)))]
-         [(at_least) (unless (= 2 (length a)) (pdl-fail "at_least takes (K, Filter)"))
-                     (let ([k (threshold (car a) e)] [i (atom-index (cadr a))])
-                       (lambda (tot) (>= (vector-ref tot i) k)))]
-         [(at_most) (unless (= 2 (length a)) (pdl-fail "at_most takes (K, Filter)"))
-                    (let ([k (threshold (car a) e)] [i (atom-index (cadr a))])
-                      (lambda (tot) (<= (vector-ref tot i) k)))]
-         [(exactly) (unless (= 2 (length a)) (pdl-fail "exactly takes (K, Filter)"))
-                    (let ([k (threshold (car a) e)] [i (atom-index (cadr a))])
-                      (lambda (tot) (= (vector-ref tot i) k)))]
-         [(and) (let ([fs (map comp a)]) (lambda (tot) (andmap (lambda (f) (f tot)) fs)))]
-         [(or) (let ([fs (map comp a)]) (lambda (tot) (ormap (lambda (f) (f tot)) fs)))]
+                    (test-threshold "atLeast" >= 1 (car a))]
+         [(at_least at_most exactly)
+          (define op (cmp-f e))
+          (unless (= 2 (length a)) (pdl-fail "~a takes (K, Filter)" op))
+          (define k (threshold (car a) e))
+          (case op
+            [(at_least) (test-threshold "atLeast" >= k (cadr a))]
+            [(at_most) (test-threshold "atMost" <= k (cadr a))]
+            [(exactly) (test-threshold "exactly" = k (cadr a))])]
+         [(and or)
+          (define and? (eq? (cmp-f e) 'and))
+          (define combine (if and? andmap ormap))
+          (define op (if and? "and" "or"))
+          (define-values (fs wires)
+            (for/lists (fs wires) ([operand (in-list a)]) (comp operand)))
+          (values (lambda (tot) (combine (lambda (f) (f tot)) fs))
+                  (if (null? wires)
+                      (hasheq 'op (if and? "true" "false"))
+                      (for/fold ([left (car wires)]) ([right (in-list (cdr wires))])
+                        (hasheq 'op op 'args (list left right)))))]
          [(not) (unless (= 1 (length a)) (pdl-fail "not takes one event"))
-                (let ([f (comp (car a))]) (lambda (tot) (not (f tot))))]
+                (define-values (f wire) (comp (car a)))
+                (values (lambda (tot) (not (f tot))) (hasheq 'op "not" 'event wire))]
          [else (pdl-fail "unsupported hand event `~a`; use in_hand, at_least, at_most, exactly, and, or, not" (term->string e))])]
       [else (pdl-fail "unsupported hand event `~a`" (term->string e))]))
-  (define f (comp ev))
-  (values atoms f))
+  (define-values (f wire) (comp ev))
+  (values atoms f wire))
 
-;; P(event | observation) for a finalized deck. obs: raw_seven | kept_seven | draw(K)
-(define (event-prob deck obs ev)
-  (define N (deck-size deck))
-  (define K (draw-count-of-observation obs N))
+(define (resolve-event deck obs ev capture?)
   (define kept? (eq? obs 'kept_seven))
-  (define-values (atoms0 f) (compile-event ev))
+  (define-values (atoms0 f wire) (compile-event ev))
   (define atoms (if kept? (append atoms0 (list 'basic)) atoms0))
   (define keep-idx (and kept? (length atoms0)))
   (define preds (map filter->pred atoms))
-  ;; classes: names with identical membership across all atoms
+  ;; Each class groups printings with identical membership across all atoms.
   (define classes (make-hash))
-  ;; classes are built per PRINTING, so two printings of one name that differ
-  ;; functionally (HP, attacks, Rule Box) land in different classes when it matters
-  (for ([e (in-list (deck-printing-entries deck))])
-    (define c (card-or-fail (car e)))
-    (define sig (map (lambda (p) (and (p c) #t)) preds))
-    (hash-update! classes sig (lambda (n) (+ n (cdr e))) 0))
+  (define wire-rows
+    (for/fold ([rows '()]) ([e (in-list (deck-printing-entries deck))])
+      (define id (car e))
+      (define qty (cdr e))
+      (define c (card-or-fail id))
+      (define sig (map (lambda (p) (and (p c) #t)) preds))
+      (hash-update! classes sig (lambda (n) (+ n qty)) 0)
+      (if capture?
+          (cons (hasheq 'id (symbol->string id)
+                        'qty qty
+                        'flags (list->string (map (lambda (hit?) (if hit? #\1 #\0)) sig)))
+                rows)
+          rows)))
+  (define request
+    (and capture?
+         (hasheq 'atoms (map term->string atoms)
+                 'printings (reverse wire-rows)
+                 'observation
+                 (cond [kept? (hasheq 'kind "kept_seven" 'basic keep-idx)]
+                       [(eq? obs 'raw_seven) (hasheq 'kind "raw_seven")]
+                       [else (hasheq 'kind "draw" 'k (car (cmp-args obs)))])
+                 'event wire)))
+  (values classes f (length atoms) keep-idx request))
+
+;; Draw validation precedes event compilation. Optionally check a resolved
+;; oversized draw while keeping its public diagnostic even if capture fails.
+(define (capture-oversized-draw deck obs ev size check)
+  (when (and check (cmp? obs) (eq? (cmp-f obs) 'draw)
+             (= 1 (length (cmp-args obs)))
+             (exact-integer? (car (cmp-args obs))) (> (car (cmp-args obs)) size))
+    (with-handlers ([exn:fail? void])
+      (define-values (_classes _f _na _keep-idx request) (resolve-event deck obs ev #t))
+      (check request (hasheq 'status "oversizedDraw")))))
+
+;; P(event | observation) for a finalized deck. obs: raw_seven | kept_seven | draw(K)
+(define (run-event-prob deck obs ev check)
+  (define N (deck-size deck))
+  (capture-oversized-draw deck obs ev N check)
+  (define K (draw-count-of-observation obs N))
+  (define kept? (eq? obs 'kept_seven))
+  (define-values (classes f na keep-idx request) (resolve-event deck obs ev check))
   (define cl (sort (hash->list classes) > #:key cdr))
   (define n (length cl))
   (define sizes (list->vector (map cdr cl)))
   (define sigs (list->vector (map (lambda (e) (list->vector (car e))) cl)))
-  (define na (length atoms))
   (define tot (make-vector na 0))
   (define num 0) (define keep 0)
   (define (walk i r w)
@@ -166,12 +215,19 @@
            (walk (add1 i) (- r x) (* w (choose sz x)))
            (for ([a (in-range na)]) (when (vector-ref sg a) (vector-set! tot a (- (vector-ref tot a) x))))))]))
   (walk 0 K 1)
-  (cond
-    [kept?
-     (when (zero? keep)
-       (pdl-fail "keep condition has probability 0: the deck has no Basic Pokémon, so every opening seven is a mulligan and the conditional probability is undefined"))
-     (/ num keep)]
-    [else (/ num (choose N K))]))
+  (when (and kept? (zero? keep))
+    (when check (check request (hasheq 'status "zeroKeptMass")))
+    (pdl-fail "keep condition has probability 0: the deck has no Basic Pokémon, so every opening seven is a mulligan and the conditional probability is undefined"))
+  (define q (/ num (if kept? keep (choose N K))))
+  (values q (and check (check request (hasheq 'status "ok" 'fraction (number->string q))))))
+
+(define (event-prob deck obs ev)
+  (define-values (q _id) (run-event-prob deck obs ev #f))
+  q)
+
+(define (event-pval deck obs ev)
+  (define-values (q id) (run-event-prob deck obs ev (current-opening-check)))
+  (if id (opening-pval q id) (pval q)))
 
 ;; ---- attack / Energy primitives ------------------------------------------
 (define (find-attack cname aname)
@@ -227,7 +283,7 @@
        [(count) (arity 1) (deck-count-matching d (car a))]
        [(distinct) (arity 1)
                    (length (matching-names d (car a)))]
-       [(prob) (arity 2) (pval (event-prob d (car a) (cadr a)))]
+       [(prob) (arity 2) (event-pval d (car a) (cadr a))]
        [(value) (arity 1) (eval-metric (car a) c)]
        [(compatible_energy) (arity 2) (compatible-energy d (car a) (cadr a))]
        [(attack_cost) (arity 2) (length (find-attack (car a) (cadr a)))]

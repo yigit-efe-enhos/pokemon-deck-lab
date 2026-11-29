@@ -48,6 +48,7 @@
   (define w (walk t s))
   (cond [(var? w) (if (equal? (var-name w) "_") s (hash-set s (var-name w) v))]
         [(and (pval? v) (number? w)) (and (= w (pval-q v)) s)]
+        [(and (pval? v) (pval? w)) (and (equal? (pval-q v) (pval-q w)) s)]
         [else (and (equal? w v) s)]))
 
 (define (ground-atom t s what)
@@ -395,8 +396,7 @@
          (pdl-fail "~a must be bound (events and directives need ground arguments), found variable ~a"
                    (if (and (cmp? ev) (eq? (cmp-f ev) 'in_hand)) "in_hand card" "event argument")
                    (var-name v))))
-     (define q (event-prob subject kind ev))
-     (define s1 (unify (cadddr args) (pval q) s))
+     (define s1 (unify (cadddr args) (event-pval subject kind ev) s))
      (if s1 (list s1) '())]
     [else (solve-prob-partial subject name kind ev (cadddr args) s)]))
 
