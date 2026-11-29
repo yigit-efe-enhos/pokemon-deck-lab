@@ -147,10 +147,10 @@
 (test-case "Recon enabled vs deliberately unused, paired on the same deals"
   (define out (session-output "simulate_compare(riley, dragapult_by_three, in_play(dragapult_ex), dragapult_with_recon, dragapult_recon_unused, 20000, 4242).\n"))
   (has #rx"paired by trial" out)
-  (has #rx"A - B  ever reached by turn 3: -?[0-9.]+ points  \\(\\+/- [0-9.]+, 95% on the paired difference\\)" out)
-  (define m (regexp-match #rx"A - B  at end of turn 3: (-?[0-9.]+) points  \\(\\+/- ([0-9.]+)" out))
-  (define d (string->number (cadr m))) (define hw (string->number (caddr m)))
-  (check-true (> (- d hw) 0) (format "Recon should help by turn 3: diff ~a +/- ~a" d hw)))
+  (has #rx"A - B  ever reached by turn 3: -?[0-9.]+ points  \\(95% interval \\[-?[0-9.]+, -?[0-9.]+\\] points; exact Clopper-Pearson" out)
+  (define m (regexp-match #rx"A - B  at end of turn 3: (-?[0-9.]+) points  \\(95% interval \\[(-?[0-9.]+), (-?[0-9.]+)\\]" out))
+  (define d (string->number (cadr m))) (define lo (string->number (caddr m)))
+  (check-true (> lo 0) (format "Recon should help by turn 3: diff ~a, interval lower bound ~a" d lo)))
 
 (test-case "evolve and recon are simulator-only; scenarios must enable them"
   (define out (session-output

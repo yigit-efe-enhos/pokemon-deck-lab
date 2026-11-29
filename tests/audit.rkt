@@ -106,25 +106,7 @@
 
 (define (fake-res n pairs) ; pairs: list of end-of-turn booleans for a single turn
   (simres n 1 (vector 0) (vector 0) (list->vector (map vector pairs)) (list->vector (map vector pairs)) 0))
-(test-case "finding 3: the large-sample paired calculation is preserved (Wald when n >= 30 and >= 10 discordant pairs)"
-  ;; 40 trials: A succeeds alone in 16, B alone in 4, both in 8, neither in 12
-  (define pairs (append (for/list ([i 16]) '(#t . #f)) (for/list ([i 4]) '(#f . #t)) (for/list ([i 8]) '(#t . #t)) (for/list ([i 12]) '(#f . #f))))
-  (define (mk sel) (simres 40 1 (vector 0) (vector 0) (list->vector (map (lambda (p) (vector (sel p))) pairs)) (list->vector (map (lambda (p) (vector (sel p))) pairs)) 0))
-  (define-values (d hw method lo hi) (paired-interval (mk car) (mk cdr) 0))
-  (check-equal? method 'wald)
-  (check-equal? d 0.3)                                   ; (16 - 4) / 40
-  ;; sample variance of the differences (16 ones, 4 minus-ones, 20 zeros), half-width 1.96*sqrt(var/n)
-  (define m 3/10)
-  (define var (/ (+ (* 16 (expt (- 1 m) 2)) (* 4 (expt (- -1 m) 2)) (* 20 (expt (- 0 m) 2))) 39))
-  (check-true (< (abs (- hw (* 1.96 (sqrt (exact->inexact (/ var 40)))))) 1e-12)))
-
-(test-case "finding 3: one trial is unavailable; sparse or identical-pilot data get an adjusted, non-zero-width interval"
-  (define (mk n sel pairs) (simres n 1 (vector 0) (vector 0) (list->vector (map (lambda (p) (vector (sel p))) pairs)) (list->vector (map (lambda (p) (vector (sel p))) pairs)) 0))
-  (define-values (d1 hw1 m1 lo1 hi1) (paired-interval (mk 1 car '((#t . #f))) (mk 1 cdr '((#t . #f))) 0))
-  (check-equal? d1 1.0) (check-equal? m1 'unavailable) (check-false hw1)
-  (define same (for/list ([i 40]) '(#f . #f)))
-  (define-values (d2 hw2 m2 lo2 hi2) (paired-interval (mk 40 car same) (mk 40 cdr same) 0))
-  (check-equal? d2 0.0) (check-equal? m2 'adjusted) (check-true (> hw2 0.0)))
+;; (finding 3 is now covered by tests/interval.rkt: Clopper-Pearson paired intervals)
 
 ;; ---- 4. "at end of turn n" and "ever reached by turn n" are different measures -----------------
 (test-case "finding 4: a starting Dreepy that later evolves stays ever-reached while end-of-turn occupancy falls"
@@ -139,7 +121,7 @@
   (define (rate rx) (string->number (cadr (regexp-match rx out))))
   (check-true (< (rate #rx"at end of turn 2: ([0-9.]+)%") 100.0))
   (check-true (< (rate #rx"at end of turn 3: ([0-9.]+)%") (rate #rx"at end of turn 1: ([0-9.]+)%")))
-  (has #rx"`ever reached by turn n` = it held at some moment up to then" out))
+  (has #rx"`ever reached by turn n` = it held at some observed moment up to then\\. Observed moments: after setup, after each own-turn draw, after each completed action, after each individual Recon activation, and at turn end\\." out))
 
 (define sess (make-session))
 (define (compile inst) (est-compile (session-eng sess) (car (parse-query (string-append inst ".")))))

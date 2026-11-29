@@ -8,7 +8,7 @@
 (require racket/list racket/math racket/string
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "expr.rkt" "pilot.rkt")
 (provide (struct-out ci) (struct-out slot) (struct-out gs) (struct-out simres)
-         simulate-trials run-one-trial run-trial run-trial/ever wilson-interval paired-interval instances-of
+         simulate-trials run-one-trial run-trial run-trial/ever wilson-interval paired-interval clopper-pearson instances-of
          make-gs gs-top-names)
 
 (struct ci (name serial pid) #:transparent)                ; card instance: name-id, serial, printing id
@@ -273,38 +273,88 @@
   (define half (/ (* z (sqrt (+ (/ (* p (- 1 p)) n) (/ (* z z) (* 4 n n))))) denom))
   (values (exact->inexact p) (- center half) (+ center half)))
 
-;; Paired difference A - B over the same trials. Returns
-;;   (values mean half-width method lo hi)   with method 'wald | 'adjusted | 'unavailable.
-;; Each trial's difference is -1, 0 or 1, so the data are a 2x2 table of paired outcomes with b
-;; trials only A succeeded and c trials only B did (the discordant pairs). The usual normal
-;; (Wald) interval needs enough discordant pairs: with few it can be 0 +/- 0 even though the
-;; true difference is not 0. So:
-;;   * Wald (the verified large-sample calculation, unchanged) when n >= 30 and b + c >= 10;
-;;   * otherwise the Agresti-Min adjusted interval (add 1/2 to each of the four cells), which
-;;     never collapses to zero width and is labeled as adjusted;
-;;   * fewer than 2 trials: unavailable.
-;; kind: 'end (event at the end of turn k) or 'ever (held at some point by turn k).
-(define (paired-interval ra rb turn-index [z 1.96] #:kind [kind 'end])
+;; ---- uncertainty of the paired gain ------------------------------------------------------------------
+;; Over matched trials let b = trials where only A succeeded, c = trials where only B did, n = trials.
+;; The point estimate is the raw paired gain (b - c) / n. For n >= 2 the interval for E[A - B] is
+;;     [ Lb - Uc , Ub - Lc ]
+;; where [Lb, Ub] and [Lc, Uc] are exact two-sided 97.5% Clopper-Pearson intervals for b/n and c/n
+;; (1.25% in each tail; an all-failure count has lower bound 0 and an all-success count upper bound 1).
+;; Why this covers at least 95%, pointwise, for a fixed checkpoint when the trial pairs are independent:
+;; b ~ Binomial(n, p+) and c ~ Binomial(n, p-) (p+ = P(only A), p- = P(only B)), and E[A - B] = p+ - p-.
+;; Each Clopper-Pearson interval contains its true probability with probability at least 97.5%, so each
+;; misses with probability at most 2.5%. If p+ is in [Lb, Ub] and p- is in [Lc, Uc] then
+;; p+ - p- is in [Lb - Uc, Ub - Lc]. By the union bound the chance that EITHER marginal misses is at most
+;; 2.5% + 2.5% = 5%, so the difference interval covers with probability at least 95%. b and c are
+;; negatively dependent (they share n trials), and the union bound does not need independence.
+;; A single trial gives no usable uncertainty, so n = 1 is reported as unavailable.
+(define (log-gamma x)      ; Lanczos approximation, |error| < 1e-13 for x > 0
+  (define g 7)
+  (define cs '(0.99999999999980993 676.5203681218851 -1259.1392167224028 771.32342877765313
+               -176.61502916214059 12.507343278686905 -0.13857109526572012
+               9.9843695780195716e-6 1.5056327351493116e-7))
+  (define x* (- x 1.0))
+  (define a (for/fold ([a (car cs)]) ([c (in-list (cdr cs))] [i (in-naturals 1)]) (+ a (/ c (+ x* i)))))
+  (define tt (+ x* g 0.5))
+  (+ (* 0.5 (log (* 2 3.141592653589793))) (* (+ x* 0.5) (log tt)) (- tt) (log a)))
+
+;; regularized incomplete beta I_x(a, b), by Lentz's continued fraction
+(define (betai a b x)
+  (cond
+    [(<= x 0.0) 0.0]
+    [(>= x 1.0) 1.0]
+    [else
+     (define (cf a b x)
+       (define tiny 1e-300)
+       (let loop ([m 1] [c 1.0] [d (let ([d (- 1.0 (/ (* (+ a b) x) (+ a 1.0)))]) (/ 1.0 (if (< (abs d) tiny) tiny d)))] [h #f])
+         (define h0 (or h d))
+         (define m2 (* 2 m))
+         (define aa1 (/ (* m (- b m) x) (* (+ a m2 -1.0) (+ a m2))))
+         (define d1 (let ([v (+ 1.0 (* aa1 d))]) (/ 1.0 (if (< (abs v) tiny) tiny v))))
+         (define c1 (let ([v (+ 1.0 (/ aa1 c))]) (if (< (abs v) tiny) tiny v)))
+         (define h1 (* h0 d1 c1))
+         (define aa2 (/ (* (- (+ a m)) (+ a b m) x) (* (+ a m2) (+ a m2 1.0))))
+         (define d2 (let ([v (+ 1.0 (* aa2 d1))]) (/ 1.0 (if (< (abs v) tiny) tiny v))))
+         (define c2 (let ([v (+ 1.0 (/ aa2 c1))]) (if (< (abs v) tiny) tiny v)))
+         (define del (* d2 c2))
+         (define h2 (* h1 del))
+         (if (or (< (abs (- del 1.0)) 1e-15) (> m 5000)) h2 (loop (add1 m) c2 d2 h2))))
+     (define bt (exp (+ (- (log-gamma (+ a b)) (log-gamma a) (log-gamma b)) (* a (log x)) (* b (log (- 1.0 x))))))
+     (if (< x (/ (+ a 1.0) (+ a b 2.0)))
+         (/ (* bt (cf a b x)) a)
+         (- 1.0 (/ (* bt (cf b a (- 1.0 x))) b)))]))
+
+;; the p in [0,1] with I_p(a, b) = target (bisection; I is increasing in p)
+(define (beta-quantile target a b)
+  (let loop ([lo 0.0] [hi 1.0] [i 0])
+    (define mid (/ (+ lo hi) 2.0))
+    (cond [(or (> i 200) (< (- hi lo) 1e-15)) mid]
+          [(< (betai a b mid) target) (loop mid hi (add1 i))]
+          [else (loop lo mid (add1 i))])))
+
+;; exact two-sided 97.5% Clopper-Pearson interval for k successes in n trials (1.25% per tail).
+;; Widened by 1e-12 to keep the bounds conservative against floating-point error.
+(define (clopper-pearson k n)
+  (define tail 1/80)
+  (define lo (if (zero? k) 0.0 (beta-quantile tail (exact->inexact k) (exact->inexact (+ (- n k) 1)))))
+  (define hi (if (= k n) 1.0 (beta-quantile (- 1 tail) (exact->inexact (add1 k)) (exact->inexact (- n k)))))
+  (values (if (zero? k) 0.0 (max 0.0 (- lo 1e-12))) (if (= k n) 1.0 (min 1.0 (+ hi 1e-12)))))
+
+;; -> (values raw-gain half-width method lo hi); method is 'clopper-pearson or 'unavailable (n = 1).
+;; kind: 'end (event at the end of turn k) or 'ever (held at some observed moment by turn k).
+(define (paired-interval ra rb turn-index [z #f] #:kind [kind 'end])
   (define n (simres-n ra))
   (define va (if (eq? kind 'ever) (simres-ever-trials ra) (simres-trials ra)))
   (define vb (if (eq? kind 'ever) (simres-ever-trials rb) (simres-trials rb)))
   (define ds (for/list ([a (in-vector va)] [b (in-vector vb)])
                (- (if (vector-ref a turn-index) 1 0) (if (vector-ref b turn-index) 1 0))))
-  (define mean (/ (apply + ds) n))
   (define b (count (lambda (d) (= d 1)) ds))
   (define c (count (lambda (d) (= d -1)) ds))
+  (define gain (exact->inexact (/ (- b c) n)))
   (cond
-    [(< n 2) (values (exact->inexact mean) #f 'unavailable #f #f)]
-    [(and (>= n 30) (>= (+ b c) 10))
-     (define var (/ (for/sum ([d ds]) (let ([x (- d mean)]) (* x x))) (sub1 n)))
-     (define hw (* z (sqrt (/ (exact->inexact var) n))))
-     (values (exact->inexact mean) hw 'wald (- (exact->inexact mean) hw) (+ (exact->inexact mean) hw))]
+    [(< n 2) (values gain #f 'unavailable #f #f)]
     [else
-     ;; Agresti-Min: cells of the 2x2 table each get +1/2, n' = n + 2
-     (define n* (+ n 2))
-     (define b* (+ b 1/2)) (define c* (+ c 1/2))
-     (define d* (/ (- b* c*) n*))
-     (define var (/ (- (+ b* c*) (/ (* (- b* c*) (- b* c*)) n*)) (* n* n*)))
-     (define hw (* z (sqrt (exact->inexact var))))
-     (values (exact->inexact mean) hw 'adjusted
-             (max -1.0 (- (exact->inexact d*) hw)) (min 1.0 (+ (exact->inexact d*) hw)))]))
+     (define-values (lb ub) (clopper-pearson b n))
+     (define-values (lc uc) (clopper-pearson c n))
+     (define lo (max -1.0 (- lb uc)))
+     (define hi (min 1.0 (- ub lc)))
+     (values gain (/ (- hi lo) 2.0) 'clopper-pearson lo hi)]))

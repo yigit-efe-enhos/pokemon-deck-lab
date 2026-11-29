@@ -198,65 +198,7 @@
               want-broad)
   (check-case "pad named" pids "pad_named" '("in_hand(and(pikachu, not(hp_at_most(70))))") want-named))
 
-;; ---- 3. sparse paired uncertainty -------------------------------------------------------------------------
-(define (res n pairs) ; pairs: (a-success . b-success) for one turn
-  (simres n 1 (vector 0) (vector 0)
-          (list->vector (map (lambda (p) (vector (car p))) pairs)) (list->vector (map (lambda (p) (vector (car p))) pairs)) 0))
-(define (paired pairs)
-  (define n (length pairs))
-  (define ra (simres n 1 (vector 0) (vector 0) (list->vector (map (lambda (p) (vector (car p))) pairs)) (list->vector (map (lambda (p) (vector (car p))) pairs)) 0))
-  (define rb (simres n 1 (vector 0) (vector 0) (list->vector (map (lambda (p) (vector (cdr p))) pairs)) (list->vector (map (lambda (p) (vector (cdr p))) pairs)) 0))
-  (paired-interval ra rb 0))
-
-(test-case "finding 3: two concordant trials no longer print 0 +/- 0"
-  (define-values (d hw method lo hi) (paired '((#f . #f) (#f . #f))))
-  (check-equal? d 0.0) (check-equal? method 'adjusted)
-  (check-true (and (< lo -0.4) (> hi 0.4)))                   ; about [-0.49, 0.49] at n = 2
-  (define-values (d2 hw2 m2 lo2 hi2) (paired '((#t . #f) (#t . #f))))   ; both trials favor A
-  (check-equal? m2 'adjusted)
-  (check-true (> hw2 0.1))                                      ; not a zero-width interval
-  (define-values (d1 hw1 m1 lo1 hi1) (paired '((#t . #f))))
-  (check-equal? m1 'unavailable) (check-false hw1))
-
-(test-case "finding 3: the REPL says the interval is small-sample adjusted, and what the numbers are"
-  (define out (with-output-to-string (lambda ()
-    (parameterize ([current-input-port (open-input-file (build-path fx "one-pair.pdl"))] [current-catalog base-catalog])
-      (run-repl #:session (parameterize ([current-catalog base-catalog]) (make-session)))))))
-  (has #rx"uncertainty unavailable: a paired interval needs at least 2 trials" out)           ; the 1-trial run
-  (has #rx"A - B  at end of turn 1: 0.0 points  \\(95% interval \\[-49.0, 49.0\\] points; small-sample adjusted \\(Agresti-Min\\)" out)
-  (check-false (regexp-match? #rx"\\+/- 0.0" out)))
-
-(test-case "finding 3: the adjusted interval has near-nominal coverage on sparse paired data (seeded)"
-  ;; true difference p_A - p_B = 0.3 - 0.1 = 0.2, independent pairs, n = 12
-  (define g (make-pseudo-random-generator))
-  (parameterize ([current-pseudo-random-generator g])
-    (random-seed 99)
-    (define reps 4000)
-    (define covered
-      (for/sum ([r reps])
-        (define pairs (for/list ([i 12]) (cons (< (random) 0.3) (< (random) 0.1))))
-        (define-values (d hw method lo hi) (paired pairs))
-        (if (and (>= 0.2 lo) (<= 0.2 hi)) 1 0)))
-    (check-true (>= (/ covered reps) 0.90) (format "coverage ~a" (/ covered reps 1.0)))))
-
-(test-case "finding 3: the 20,000-trial comparison keeps the verified Wald calculation"
-  (in-std
-   (define s (make-session))
-   (define cpa (est-compile (session-eng s) (term "dragapult_with_recon")))
-   (define cpb (est-compile (session-eng s) (term "dragapult_recon_unused")))
-   (define ev (norm-cond (term "in_play(dragapult_ex)")))
-   (define d (hash-ref (session-env s) 'riley))
-   (define ra (simulate-trials d 'second 3 cpa ev 20000 2026))
-   (define rb (simulate-trials d 'second 3 cpb ev 20000 2026))
-   (define-values (mean hw method lo hi) (paired-interval ra rb 2))
-   (check-equal? method 'wald)
-   ;; recompute independently: sample variance of the per-trial differences
-   (define ds (for/list ([a (simres-trials ra)] [b (simres-trials rb)]) (- (if (vector-ref a 2) 1 0) (if (vector-ref b 2) 1 0))))
-   (define m (/ (apply + ds) 20000))
-   (define v (/ (for/sum ([x ds]) (* (- x m) (- x m))) 19999))
-   (check-true (< (abs (- hw (* 1.96 (sqrt (exact->inexact (/ v 20000)))))) 1e-12))
-   (check-true (< (abs (- mean (exact->inexact m))) 1e-12))
-   (check-true (> (- mean hw) 0))))                           ; Recon helps, interval excludes 0
+;; ---- 3. paired uncertainty: see tests/interval.rkt (Clopper-Pearson) ----
 
 ;; ---- 4. ever-reached sees every individual ability ----------------------------------------------------------------
 (test-case "finding 4: a state reached after the first Recon activation and lost after the second counts as ever-reached"

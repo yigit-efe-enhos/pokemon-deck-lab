@@ -1,0 +1,26 @@
+% Equal numbers of Basics with HP at most 70 and Basics with HP over 70.
+draft(boundary).
+add(boundary, 4, printing(twm_128)).
+add(boundary, 4, printing(asc_16)).
+add(boundary, 4, printing(por_46)).
+add(boundary, 4, printing(cri_20)).
+add(boundary, 4, printing(por_20)).
+add(boundary, 4, printing(asc_18)).
+add(boundary, 4, printing(pre_66)).
+add(boundary, 2, printing(asc_74)).
+add(boundary, 4, printing(twm_95)).
+add(boundary, 4, printing(sfa_38)).
+add(boundary, 4, printing(por_62)).
+add(boundary, 4, printing(sfa_39)).
+add(boundary, 4, printing(dlr_26)).
+add(boundary, 4, printing(dlr_84)).
+add(boundary, 4, printing(cri_31)).
+add(boundary, 2, printing(ssp_76)).
+finalize(boundary).
+pilot(add_low,
+  setup(active(prefer(and(basic, not(hp_at_most(70)))), otherwise(first_basic)), bench(none)),
+  turn(1, try(bench_from_hand(and(basic, hp_at_most(70)))))).
+pilot(keep_active,
+  setup(active(prefer(and(basic, not(hp_at_most(70)))), otherwise(first_basic)), bench(none)),
+  turn(1, finish)).
+simulate_compare(boundary, on_the_draw, and(in_play(and(basic, hp_at_most(70))), in_play(and(basic, not(hp_at_most(70))))), add_low, keep_active, 30, 2026).

@@ -116,7 +116,7 @@
                 (compiled-pilot-name cp) a (scenario-name sc)
                 (string-join (map symbol->string (scenario-effects sc)) ", ")))))
 
-(define (pct1 x) (format "~a%" (/ (round (* 100000.0 x)) 1000.0)))
+(define (pct1 x) (let ([v (/ (round (* 100000.0 x)) 1000.0)]) (format "~a%" (if (zero? v) 0.0 v))))
 
 (define (print-sim-header deck sc event inst cp trials seed)
   (printf "ESTIMATE (seeded simulation on labeled cards; not an exact value)\n")
@@ -197,19 +197,21 @@
      (print-sim-header deck sc event (car insts) (car cps) trials seed)
      (define (rate-line label what counts r k)
        (define-values (p lo hi) (wilson-interval (vector-ref counts k) trials))
-       (printf "    ~a~a ~a: ~a   [~a, ~a]\n" label what (add1 k) (pct1 p) (pct1 lo) (pct1 hi)))
+       (printf "    ~a~a ~a: ~a   [~a, ~a]\n" label what (add1 k) (pct1 p) (pct1 (max 0.0 lo)) (pct1 hi)))
      (define (row label r k)
        (rate-line label "at end of turn" (simres-counts r) r k)
        (rate-line label "ever reached by turn" (simres-ever-counts r) r k))
      (define (diff-line kind what k)
        (define-values (d hw method lo hi) (paired-interval (car rs) (cadr rs) k #:kind kind))
-       (define (pp x) (/ (round (* 100000.0 x)) 1000.0))
+       (define (pp x) (let ([v (/ (round (* 100000.0 x)) 1000.0)]) (if (zero? v) 0.0 v)))
+       ;; endpoints are rounded OUTWARD to 3 decimals so the displayed interval never shrinks
+       (define (out-lo x) (let ([v (/ (floor (* 100000.0 x)) 1000.0)]) (if (zero? v) 0.0 v)))
+       (define (out-hi x) (let ([v (/ (ceiling (* 100000.0 x)) 1000.0)]) (if (zero? v) 0.0 v)))
        (printf "    A - B  ~a ~a: ~a points  (~a)\n" what (add1 k) (pp d)
                (case method
-                 [(wald) (format "+/- ~a, 95% on the paired difference" (pp hw))]
-                 [(adjusted) (format "95% interval [~a, ~a] points; small-sample adjusted (Agresti-Min): too few discordant pairs for the normal interval" (pp lo) (pp hi))]
+                 [(clopper-pearson) (format "95% interval [~a, ~a] points; exact Clopper-Pearson on the A-only and B-only counts, combined" (out-lo lo) (out-hi hi))]
                  [else "uncertainty unavailable: a paired interval needs at least 2 trials"])))
-     (printf "Two measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some moment up to then (after setup, each draw, each action).\n")
+     (printf "Two measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some observed moment up to then. Observed moments: after setup, after each own-turn draw, after each completed action, after each individual Recon activation, and at turn end.\n")
      (cond
        [(not cmp?)
         (for ([k (in-range H)]) (row "" (car rs) k))]

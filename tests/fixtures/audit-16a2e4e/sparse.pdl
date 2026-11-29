@@ -1,0 +1,11 @@
+draft(sparse).
+add(sparse, 4, printing(pre_4)).
+add(sparse, 4, printing(twm_128)).
+add(sparse, 52, printing(mee_2)).
+finalize(sparse).
+scenario(sparse_s, seat(second), through(own_turn(1)), effects(bench_from_hand)).
+pilot(sparse_a, setup(active(prefer(budew), otherwise(first_basic)), bench(none)), turn(1, try(bench_from_hand(dreepy)))).
+pilot(sparse_b, setup(active(prefer(budew), otherwise(first_basic)), bench(none)), turn(1, finish)).
+prob(sparse, sparse_s, and(in_play(budew), in_play(dreepy)), sparse_a, P).
+prob(sparse, sparse_s, and(in_play(budew), in_play(dreepy)), sparse_b, P).
+simulate_compare(sparse, sparse_s, and(in_play(budew), in_play(dreepy)), sparse_a, sparse_b, 10, 38).

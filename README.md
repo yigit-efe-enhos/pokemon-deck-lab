@@ -5,7 +5,7 @@ play after my first turn, and how much of that is the fourth Lillie's
 Determination?" Written in Racket (tested with v9.3 CS). No network, no keys.
 
     make          # build
-    make test     # 162 tests (about two minutes)
+    make test     # 166 tests (about two minutes)
     make demo     # the whole tour, ~15 s
     ./bin/pdl repl                        # type queries yourself
     ./bin/pdl run examples/accepted.pdl   # the five accepted examples
@@ -111,9 +111,18 @@ action the scenario does not enable is an error.
     simulate_compare(riley, dragapult_by_three, in_play(dragapult_ex),
         dragapult_with_recon, dragapult_recon_unused, 20000, 2026).
 
-Seeded simulation; prints trials, seed and 95% intervals. The paired
-difference gets its own interval. Turn three is the earliest possible
-Dragapult ex, and the simulator enforces evolution timing.
+Seeded simulation; prints trials, seed and 95% Wilson intervals for each rate. Each turn gets two
+measures: `at end of turn n` (the event holds when turn n ends) and `ever reached by turn n` (it held at some
+observed moment up to then: after setup, after each own-turn draw, after each completed action, after each
+individual Recon activation, and at turn end).
+
+The paired difference reports the raw gain (b-c)/n (b = matched trials where only A succeeded, c = only B)
+with the interval [Lb-Uc, Ub-Lc] built from exact two-sided 97.5% Clopper-Pearson intervals for b/n and c/n,
+endpoints rounded outward. Each marginal interval misses with probability at most 2.5%, so the chance that
+either misses is at most 5%: at least 95% pointwise coverage for a fixed checkpoint under independent trial
+pairs (b and c need not be independent). One trial gives "uncertainty unavailable".
+
+Turn three is the earliest possible Dragapult ex, and the simulator enforces evolution timing.
 
 ## Deck discovery
 
