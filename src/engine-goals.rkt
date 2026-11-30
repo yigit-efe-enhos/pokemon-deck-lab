@@ -4,9 +4,28 @@
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "expr.rkt" "prob.rkt"
          "pilot.rkt" "engine.rkt" "sim.rkt" "tools-goals.rkt")
 (provide make-engine-state engine-goal? solve-engine-goal est-run-exact est-scenario! est-compile est-scenario+pilot
-         est-scenario-list est-pilot-list current-setup-coverage)
+         est-scenario-list est-pilot-list current-setup-coverage current-turn-report)
 
 (struct est (scenarios pilots procs))
+;; The byte range identifies this report's exact CLI output within a conjunction.
+(define current-turn-report (make-parameter #f))
+(define (report-start) (and (current-turn-report) (file-position (current-output-port))))
+(define (record-report! start deck sc event insts cps fields)
+  ((current-turn-report)
+   event
+   (hash-set* fields
+              'startByte start 'endByte (file-position (current-output-port))
+              'deck (symbol->string (deck-name deck))
+              'deckCards (for/list ([e (in-list (deck-printing-entries deck))])
+                           (define card (card-or-fail (car e)))
+                           (hasheq 'printing (symbol->string (car e))
+                                   'id (symbol->string (card-name-id card))
+                                   'name (card-name card) 'count (cdr e)))
+              'event (term->string event)
+              'seat (symbol->string (scenario-seat sc)) 'horizon (scenario-horizon sc)
+              'scenario (symbol->string (scenario-name sc))
+              'effects (sort (map symbol->string (scenario-effects sc)) string<?)
+              'pilots (map term->string insts) 'steps (map render-compiled cps))))
 (define current-setup-coverage (make-parameter #f))
 (define (make-engine-state) (est (make-hasheq) (make-hasheq) (make-hasheq)))
 ;; Defined scenarios and pilot definitions, for listing legal alternatives (sorted by name).
@@ -180,7 +199,16 @@
      (define inst (cadddr args))
      (define-values (res cp sc) (est-run-exact st deck (cadr args) event inst))
      (cond
-       [(eq? f 'report) (print-report deck sc cp inst event res) (list s)]
+       [(eq? f 'report)
+        (define start (report-start))
+        (print-report deck sc cp inst event res)
+        (when start
+          (record-report! start deck sc event (list inst) (list cp)
+                          (hasheq 'kind "exact" 'fraction (number->string (xres-prob res))
+                                  'routes (and (xres-routes res)
+                                               (for/list ([route (in-list (xres-routes res))])
+                                                 (hasheq 'label (car route) 'fraction (number->string (cdr route))))))))
+        (list s)]
        [else
         (define u (unify-last (pval (xres-prob res))))
         (if u (list u) '())])]
@@ -213,19 +241,31 @@
                   'steps (render-compiled cp)
                   'trials trials
                   'seed seed))))
+     (define start (report-start))
+     (define measures '())
+     (define paired '())
      (print-sim-header deck sc event (car insts) (car cps) trials seed)
-     (define (rate-line label what counts r k)
+     (define (rate-line label what counts k)
        (define-values (p lo hi) (wilson-interval (vector-ref counts k) trials))
+       (when start
+         (set! measures (cons (hasheq 'pilotIndex (if (equal? label "B ") 1 0)
+                                      'measure what 'turn (add1 k) 'hits (vector-ref counts k)
+                                      'low (max 0.0 lo) 'high (min 1.0 hi))
+                              measures)))
        (printf "    ~a~a ~a: ~a   [~a, ~a]\n" label what (add1 k) (pct1 p) (pct1 (max 0.0 lo)) (pct1 hi)))
      (define (row label r k)
-       (rate-line label "at end of turn" (simres-counts r) r k)
-       (rate-line label "ever reached by turn" (simres-ever-counts r) r k))
+       (rate-line label "at end of turn" (simres-counts r) k)
+       (rate-line label "ever reached by turn" (simres-ever-counts r) k))
      (define (diff-line kind what k)
        (define-values (d hw method lo hi) (paired-interval (car rs) (cadr rs) k #:kind kind))
        (define (pp x) (let ([v (/ (round (* 100000.0 x)) 1000.0)]) (if (zero? v) 0.0 v)))
        ;; endpoints are rounded OUTWARD to 3 decimals so the displayed interval never shrinks
        (define (out-lo x) (let ([v (/ (floor (* 100000.0 x)) 1000.0)]) (if (zero? v) 0.0 v)))
        (define (out-hi x) (let ([v (/ (ceiling (* 100000.0 x)) 1000.0)]) (if (zero? v) 0.0 v)))
+       (when start
+         (set! paired (cons (hasheq 'measure what 'turn (add1 k) 'points (pp d)
+                                    'low (and lo (out-lo lo)) 'high (and hi (out-hi hi))
+                                    'method (symbol->string method)) paired)))
        (printf "    A - B  ~a ~a: ~a points  (~a)\n" what (add1 k) (pp d)
                (case method
                  [(clopper-pearson) (format "95% interval [~a, ~a] points; exact Clopper-Pearson on the A-only and B-only counts, combined" (out-lo lo) (out-hi hi))]
@@ -242,5 +282,9 @@
           (diff-line 'end "at end of turn" k)
           (diff-line 'ever "ever reached by turn" k))])
      (print-excluded deck sc)
+     (when start
+       (record-report! start deck sc event insts cps
+                       (hasheq 'kind "simulation" 'trials trials 'seed seed
+                               'measures (reverse measures) 'paired (reverse paired))))
      (list s)]
     [else (pdl-fail "unknown engine goal ~a" f)]))

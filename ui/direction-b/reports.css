@@ -1,0 +1,34 @@
+/* Match the Pokédex's paper, ink and screen colors. The answer leads, with the
+   original engine record immediately below it and the editable v5 terms after it. */
+.entry .xq-out:has(.turn-answer) { margin: 0 0 1.1rem; }
+.turn-answer { min-width: 0; margin: .3rem 0 .7rem; background: var(--sheet); border: 1px solid var(--rule); border-top: 3px solid var(--teal); border-radius: 4px; color: var(--ink); }
+.turn-summary { padding: 1rem 1.2rem .85rem; }
+.turn-summary + .turn-summary { padding-top: .3rem; }
+.turn-headline { margin: 0; font: 600 clamp(17px, 1.35vw, 22px)/1.45 var(--prose); max-width: 68ch; overflow-wrap: anywhere; text-wrap: pretty; }
+.turn-answer > .turn-headline { padding: 1rem 1.2rem; }
+.turn-context { margin: .5rem 0 0; color: var(--teal); font: 600 12px/1.5 var(--mono); }
+.turn-explanation { margin: .65rem 0 0; font: 400 15px/1.55 var(--prose); max-width: 78ch; }
+.full-report { border-top: 1px solid var(--rule); }
+.full-report > summary { list-style-position: inside; color: var(--ink); padding: .72rem 1.2rem; min-height: 44px; cursor: pointer; font: 600 13px/1.5 var(--mono); }
+.full-report > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; }
+.full-report > summary:hover { background: var(--screen); }
+.full-report[open] > summary { border-bottom: 1px solid var(--rule); }
+.report-decks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.report-deck { min-width: 0; padding: .85rem 1.2rem; }
+.report-deck + .report-deck { box-shadow: inset 1px 0 var(--rule), 0 -1px var(--rule); }
+.report-deck h3 { margin: 0 0 .5rem; font: 600 17px/1.4 var(--prose); overflow-wrap: anywhere; }
+.report-fraction { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin: 0 0 .7rem; }
+.report-fraction strong { color: var(--teal); font: 600 19px/1.3 var(--prose); }
+.report-fraction span { color: var(--soft); font: 400 11px/1.4 var(--mono); overflow-wrap: anywhere; }
+.report-field { font-weight: 700; color: var(--ink); }
+.full-report .setup-coverage { margin: .7rem 0; padding: 0; border: 0; }
+.full-report .setup-coverage h4 { margin-bottom: .3rem; }
+.full-report .setup-coverage ul { padding-left: 1.25rem; }
+.full-report .estimate-report { overflow-x: auto; }
+.xq-out .full-report pre { max-height: none; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 12px/1.55 var(--mono); }
+.xq-out .report-original { padding: .65rem 0 0; border: 0; border-top: 1px solid var(--rule); }
+.full-report > .report-original { padding: .75rem 1.2rem; }
+@media (max-width: 600px) {
+  .turn-summary, .report-deck { padding: .75rem .85rem; }
+  .full-report > summary { padding-inline: .85rem; }
+}

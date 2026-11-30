@@ -16,7 +16,7 @@
 ;; Output variables are bound to evaluated values: with exactly one solution the variable's
 ;; phrase is its value (28.48%); with several, the phrase is the variable and the rows list
 ;; every solution; after an engine error the phrase is "undefined".
-(require racket/list racket/string racket/port json
+(require racket/list racket/string racket/port racket/match json
          "errors.rkt" "parse.rkt" "catalog.rkt" "deck.rkt" "expr.rkt" "importer.rkt"
          "repl.rkt" "engine-goals.rkt" "engine.rkt" "pilot.rkt" "lean-check.rkt")
 (provide explain-request explain-main describe-query)
@@ -728,6 +728,25 @@
      (define options (for/hash ([t (with-option-phrases sess src pre-terms)]) (values (hash-ref t 'id) (hash-ref t 'edits))))
      (define checks '())
      (define setup-coverage '())
+     (define reports '())
+     (define (record-turn! event report)
+       (define ctx (cx src sess #f #f '()))
+       (define condition (norm-cond event))
+       (define (end-words expr)
+         (match expr
+           [(list 'in-play filter) (format "having ~a in play" (filter-np ctx filter 'sg))]
+           [(list 'in-hand filter) (format "holding ~a in your hand" (filter-np ctx filter 'sg))]
+           [(list 'not inner) (format "not ~a" (end-words inner))]
+           [(list op args ...)
+            (cond [(null? args) (if (eq? op 'or) "meeting the always-false condition" "meeting the always-true condition")]
+                  [(null? (cdr args)) (end-words (car args))]
+                  [else (format "(~a)" (join-words (map end-words args) (symbol->string op)))])]))
+       (define end-goal (end-words condition))
+       (define goal
+         (match condition
+           [(list 'in-play filter) (format "getting ~a into play" (filter-np ctx filter 'sg))]
+           [_ end-goal]))
+       (set! reports (cons (hash-set* report 'goal goal 'endGoal end-goal) reports)))
      (define checked-requests (make-hash))
      (define (record-opening! request racket-answer deck-name)
        (hash-ref! checked-requests (list request racket-answer deck-name)
@@ -763,6 +782,7 @@
      (define-values (status vars sols output message)
        (parameterize ([current-opening-check (and check-opening? record-opening!)]
                       [current-count-read record-count!]
+                      [current-turn-report record-turn!]
                       [current-setup-coverage (lambda (coverage) (set! setup-coverage (cons coverage setup-coverage)))])
          (evaluate sess (map node-term goals))))
      (define sol (and (eq? status 'values) (= 1 (length sols)) (car sols)))
@@ -782,6 +802,7 @@
                'output output
                'estimate (pair? setup-coverage)
                'setupCoverage (reverse setup-coverage)
+               'turnReports (reverse reports)
                'message (or message (json-null))))
      (define with-reads
        (if (null? printing-reads) result

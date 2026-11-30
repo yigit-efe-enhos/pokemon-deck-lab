@@ -195,3 +195,57 @@
   (define predecessor (car (hash-ref (car (hash-ref count-result 'printingReads)) 'printingMatches)))
   (check-equal? (hash-ref predecessor 'atom) "pre(dudunsparce)")
   (check-equal? (map (lambda (entry) (hash-ref entry 'printing)) (hash-ref predecessor 'printings)) '("TEF 128")))
+
+(test-case "turn reports retain their exact inputs, routes and original UTF-8 output slices"
+  (define r
+    (result-of (string-append
+                "describe(riley), copy(riley, changed), remove(changed, 1, lillies_determination), "
+                "add(changed, 1, bosss_orders), finalize(changed), "
+                "report(riley, on_the_draw, in_play(budew), reach_basic(budew)), "
+                "report(changed, on_the_draw, in_play(budew), reach_basic(budew)).")))
+  (define reports (hash-ref r 'turnReports))
+  (check-equal? (map (lambda (r) (hash-ref r 'deck)) reports) '("riley" "changed"))
+  (define left (car reports))
+  (define right (cadr reports))
+  (for ([report (in-list reports)] [copies '(4 3)])
+    (define routes (hash-ref report 'routes))
+    (define p (string->number (hash-ref report 'fraction)))
+    (check-equal? p (for/sum ([route (in-list routes)]) (string->number (hash-ref route 'fraction))))
+    (check-equal? (hash-ref report 'goal) "getting Budew into play")
+    (check-equal? (hash-ref report 'seat) "second")
+    (define lillie (findf (lambda (c) (equal? (hash-ref c 'id) "lillies_determination"))
+                          (hash-ref report 'deckCards)))
+    (check-equal? (hash-ref lillie 'count) copies)
+    (define original (bytes->string/utf-8
+                      (subbytes (string->bytes/utf-8 (hash-ref r 'output))
+                                (hash-ref report 'startByte) (hash-ref report 'endByte))))
+    (check-true (string-prefix? original "Question: P(in_play(budew))"))
+    (check-true (string-contains? original (hash-ref report 'fraction)))
+    (check-regexp-match #rx"Engine: .* ms\n$" original))
+  (check-true (> (hash-ref left 'startByte) 0))
+  (check-equal? (hash-ref left 'endByte) (hash-ref right 'startByte))
+  (define diff (- (string->number (hash-ref left 'fraction)) (string->number (hash-ref right 'fraction))))
+  (check-equal? (round (* 10000 diff)) 217))
+
+(test-case "paired simulation measures retain the turn, counts, uncertainty and seed"
+  (define simulation (car (hash-ref (result-of
+    "simulate_compare(riley, dragapult_by_three, in_play(dragapult_ex), dragapult_with_recon, dragapult_recon_unused, 1, 7).")
+                                    'turnReports)))
+  (check-equal? (hash-ref simulation 'trials) 1)
+  (check-equal? (hash-ref simulation 'seed) 7)
+  (check-equal? (hash-ref simulation 'endGoal) "having Dragapult ex in play")
+  (check-equal? (length (hash-ref simulation 'measures)) 12)
+  (for ([m (in-list (hash-ref simulation 'measures))])
+    (check-true (<= 0 (hash-ref m 'low) (hash-ref m 'hits) (hash-ref m 'high) 1)))
+  (for ([p (in-list (hash-ref simulation 'paired))])
+    (check-equal? (hash-ref p 'method) "unavailable")
+    (check-false (hash-ref p 'low))
+    (check-false (hash-ref p 'high))))
+
+(test-case "compound turn goals preserve nested conditions in the player's summary"
+  (define r (result-of (string-append
+                        "simulate(riley, dragapult_by_three, "
+                        "not(and(in_play(budew), or(in_hand(dreepy), in_hand(drakloak)))), "
+                        "dragapult_with_recon, 1, 7).")))
+  (check-equal? (hash-ref (car (hash-ref r 'turnReports)) 'endGoal)
+                "not (having Budew in play and (holding Dreepy in your hand or holding Drakloak in your hand))"))

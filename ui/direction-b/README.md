@@ -22,6 +22,18 @@ session, including follow-ups that use a temporary deck copy.
 node ui/direction-b/tests/conversations.test.js http://127.0.0.1:4733/
 ```
 
+## Turn reports
+
+Reports lead with the estimated or exact chance of reaching the goal. Comparable exact results
+show the change in percentage points, calculated from the original fractions. Simulations
+include trial counts and uncertainty. **Full report** opens the complete engine record for each
+deck, including pilot steps, routes or simulation measures, and the seed for simulations.
+The report reopens from the saved answer. A pre-upgrade report keeps its original engine text.
+
+```sh
+node ui/direction-b/tests/reports.test.js http://127.0.0.1:4733/
+```
+
 ## Query animation (v5)
 
 Every query in the console is shown as three rows: the query, each term's meaning in query order,
@@ -273,8 +285,10 @@ the temporary inventory file. Add an entry and the picker, the chips and the tes
 
 The **Andrew Budew versus Ultra Ball** comparison keeps Andrew's Worlds list and changes one card
 in a temporary copy. It returns exact odds for the kept seven and two turn-one estimates, each
-with a deck label, trial count and 95% Wilson interval. Open **Why?** for the setup effects
-the selected pilot attempts, other modeled effects and relevant effects outside the model.
+with a deck label, trial count and 95% Wilson interval. Open **Full report** for both seeds,
+the actions each pilot attempts, other modeled effects and relevant effects outside the model.
+Exact turn reports use this disclosure for the original fractions, routes and engine statistics.
+A saved answer reopens with the report produced by that run.
 
 `tests/examples.rkt` reruns every workspace example through the explainer the browser calls and compares status,
 variables, exact rows, printed output and diagnostics with the recorded result; runs every recipe as the exact
@@ -291,8 +305,8 @@ whose list the engine did not use produces no answer and no revision.
 
 Each opening check from `pdl explain` names the deck it was computed on (`deck`), so an answer, its Lean panel
 and its footer are labeled with that deck even when one question names several. When Riley stands in because
-the player's list is not ready, the answer says so. A seeded simulation always shows "Estimate", its trials,
-seed and the interval of every number. Rows the importer read differently from the pasted text (a mistyped name
+the player's list is not ready, the answer says so. A seeded simulation shows its trial count and interval in the answer. **Full report** includes its
+seed and the interval of each measure. Rows the importer read differently from the pasted text (a mistyped name
 resolved from its set and number) are marked in the editor and noted with the answer; the text itself is never
 edited. Questions that read HP or the Rule Box list the imported printings they matched.
 

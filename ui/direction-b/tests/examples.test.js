@@ -160,6 +160,7 @@ async function runDraft(p) {
     check('nothing is left behind: the copy is gone after the run', /no deck named ace_probe/.test(out), out.slice(0, 160));
     await openPicker(p); await pick(p, 'budew-lillie-routes'); await p.locator('.pk-insert').click();
     await p.click('#run'); await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 3, null, { timeout: 90000 }); await settle(p);
+    await lastEntry(p).locator('details.full-report > summary').click();
     out = await lastEntry(p).locator('.xq-out').innerText();
     check('a second deck-changing example (a Lillie swap) also runs on my list’s copy', /Question: P\(in_play\(budew\)\)/.test(out) && /deck budew_three_lillie/i.test(out), out.slice(0, 160));
     check('and my draft is still untouched', (await p.inputValue('#deck')) === before);
@@ -223,21 +224,24 @@ async function runDraft(p) {
       if (e.observed.status === 'values' && e.observed.rows.length > 1 && (await lastEntry(p).locator('.xq-out tr').count()) !== e.observed.rows.length + 1) bad.push(e.id + ': several answers are not shown as rows');
       if (e.id === 'andrew-budew-ultra-ball') {
         const entry = lastEntry(p), estimates = entry.locator('.estimate-report');
+        const summary = await entry.locator('.turn-summary').allInnerTexts();
+        check('turn-one estimates show trial counts and intervals before opening the report',
+          summary.length === 2 && summary.every(s => /10,?000 trials/.test(s) && /95% Wilson/.test(s)), summary);
+        await entry.locator('details.full-report > summary').click();
         const labels = await estimates.locator('.est-h').allInnerTexts();
         const rates = await estimates.locator('tr:nth-child(2)').allInnerTexts();
         check('the Andrew swap shows two named turn-one estimates, each with trials and a Wilson interval',
           labels.length === 2 && labels.every(s => /10000 trials.*95% Wilson/.test(s)) &&
           /Worlds/i.test(labels[0]) && /andrew_budew_swap/.test(labels[1]) &&
           /87\.13%.*86\.459%.*87\.772%/s.test(rates[0]) && /79\.19%.*78\.383%.*79\.974%/s.test(rates[1]), { labels, rates });
-        const panels = entry.locator('details.setup-coverage');
-        check('each simulation has a Why? panel about its own setup', await panels.count() === 2);
+        const panels = entry.locator('.full-report .setup-coverage');
+        check('one Full report shows both simulations’ setup coverage', await panels.count() === 2);
         for (const [i, copies] of [3, 4].entries()) {
           const panel = panels.nth(i);
-          await panel.locator('summary').first().click();
           const used = await panel.locator('li[data-status="used"]').allInnerTexts();
           const unused = await panel.locator('li[data-status="unused"]').allInnerTexts();
           const unsupported = await panel.locator('li[data-status="unsupported"]').allInnerTexts();
-          check('Why? identifies effects used, available and outside the model on deck ' + (i + 1),
+          check('Full report identifies effects used, available and outside the model on deck ' + (i + 1),
             used.some(s => s.includes('Ultra Ball ×' + copies)) && used.some(s => s.includes('Poké Pad')) &&
             used.some(s => s.includes('Buddy-Buddy Poffin')) && unused.some(s => s.includes('Lillie')) &&
             unsupported.some(s => s.includes('Meowth ex')));

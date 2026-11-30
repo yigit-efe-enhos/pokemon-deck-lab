@@ -431,63 +431,6 @@
     return base;
   }
   function deckShort(entry, c) { return c && c.deck ? deckInfo(entry, c.deck) : null; }
-  // A seeded simulation is always an estimate: say so first, then each number with its interval.
-  function estimateReport(out, text, entry) {
-    var head = /Trials:\s*(\d+)\s+seed:\s*(\d+)\s+interval:\s*(.+)$/m.exec(text), rows = [];
-    text.split("\n").forEach(function (l) {
-      var m = /^\s+(A |B )?(at end of turn|ever reached by turn) (\d+): (-?[0-9.]+)%\s+\[(-?[0-9.]+)%, (-?[0-9.]+)%\]\s*$/.exec(l);
-      if (m) { rows.push([(m[1] ? m[1].trim() + ", " : "") + m[2] + " " + m[3], m[4] + "%", "[" + m[5] + "%, " + m[6] + "%]"]); return; }
-      var d = /^\s+A - B\s+(at end of turn|ever reached by turn) (\d+): (-?[0-9.]+) points\s+\((.*)\)\s*$/.exec(l);
-      if (d) { var iv = /\[(-?[0-9.]+), (-?[0-9.]+)\] points/.exec(d[4]); rows.push(["A − B, " + d[1] + " " + d[2], d[3] + " points", iv ? "[" + iv[1] + ", " + iv[2] + "] points" : "uncertainty unavailable (needs at least 2 trials)"]); }
-    });
-    var h = el("div", "est-h");
-    var deck = /^Deck (\w+) \((\d+) cards\)/m.exec(text);
-    h.appendChild(el("span", "est", "Estimate"));
-    h.appendChild(document.createTextNode((deck ? " on " + deckInfo(entry, deck[1]).short : "") +
-      (head ? " · " + head[1] + " trials, seed " + head[2] + " · " + head[3].trim() + " intervals" : "")));
-    out.appendChild(h);
-    if (rows.length) {
-      var tb = el("table", "est-t"), hr = el("tr");
-      ["Measure", "Estimate", "Interval"].forEach(function (x) { hr.appendChild(el("th", null, x)); }); tb.appendChild(hr);
-      rows.forEach(function (r) { var tr = el("tr"); r.forEach(function (x, i) { tr.appendChild(el("td", i ? "mono" : null, x)); }); tb.appendChild(tr); });
-      out.appendChild(tb);
-      var det = el("details", "est-d"); det.appendChild(el("summary", null, "Full simulation report"));
-      det.appendChild(el("pre", null, text)); out.appendChild(det);
-    } else out.appendChild(el("pre", null, text));
-  }
-  function estimateInto(out, text, entry) {
-    text.split(/(?=^ESTIMATE \()/m).forEach(function (block) {
-      if (!block.trim()) return;
-      if (!block.startsWith("ESTIMATE (")) { out.appendChild(el("pre", null, block)); return; }
-      var report = el("section", "estimate-report");
-      estimateReport(report, block.trimEnd(), entry);
-      out.appendChild(report);
-    });
-  }
-  function setupCoverageInto(out, coverage, entry) {
-    var statuses = {
-      used: "Modeled · pilot attempts it when applicable",
-      unused: "Modeled · pilot leaves it unused",
-      unsupported: "Effect outside this model"
-    };
-    coverage.forEach(function (run) {
-      var deck = deckInfo(entry, run.deck).short;
-      var details = el("details", "setup-coverage");
-      details.appendChild(el("summary", null, "Why? Setup coverage on " + deck));
-      details.appendChild(el("p", null, "Scenario " + run.scenario + " · pilot " + run.pilot));
-      var list = el("ul");
-      run.cards.forEach(function (card) {
-        var row = el("li", null, card.name + " ×" + card.copies + " · " + statuses[card.status]);
-        row.dataset.status = card.status; list.appendChild(row);
-      });
-      details.appendChild(list);
-      if (run.steps && run.steps.length) {
-        var steps = el("details"); steps.appendChild(el("summary", null, "Pilot steps"));
-        steps.appendChild(el("pre", null, run.steps.join("\n"))); details.appendChild(steps);
-      }
-      out.appendChild(details);
-    });
-  }
   function deckTag(di, small) {
     var s = el("span", "onwhich" + (di.fallback ? " fb" : ""), "on " + di.short);
     s.title = di.fallback ? "Riley’s deck stands in here: the list you asked for could not be used." : "The deck this answer was computed on";
@@ -639,6 +582,12 @@
       }
     }
     out.textContent = "";
+    var report = TurnReports.render(r, function (name) { return deckInfo(entry, name).short; });
+    if (report) {
+      var host = out.parentElement.querySelector(".xq-host");
+      if (host) out.parentElement.insertBefore(out, host);
+      if (r.status === "true" || r.status === "values") out.appendChild(report.host);
+    }
     if (entry.editError) { out.appendChild(el("div", "diag", "Edit not applied: " + entry.editError)); }
     if (r.status === "values" && r.rows.length === 1) {
       var line = el("div", "line");
@@ -686,11 +635,9 @@
       out.appendChild(line);
     });
     lc.below.forEach(function (b) { out.appendChild(b); });
-    if (r.output && r.output.trim()) {
-      if (isEstimate) estimateInto(out, r.output, entry);
-      else out.appendChild(el("pre", null, r.output.replace(/\s+$/, "")));
-    }
-    setupCoverageInto(out, r.setupCoverage || [], entry);
+    if (report && !report.host.parentElement) out.appendChild(report.host);
+    var otherOutput = report ? report.rest : r.output;
+    if (otherOutput && otherOutput.trim()) out.appendChild(el("pre", null, otherOutput.trimEnd()));
     var dl = deltaNote(entry); if (dl) { dl.className = "delta-x"; out.appendChild(dl); }
     if (entry.story) { recordTrail(entry); var tt = trailTable(entry); if (tt) out.appendChild(tt); }
     if (isLib(entry) && !entry.edited) out.appendChild(el("p", "story-hint", "Hover or focus an outlined part of the query above to change it: the list, the card or the hand."));

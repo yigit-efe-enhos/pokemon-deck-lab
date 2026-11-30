@@ -153,11 +153,14 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   p = await fresh(b);
   e = await ask(p, 'simulate(riley, dragapult_by_three, in_play(dragapult_ex), dragapult_with_recon, 600, 7).');
   s = await info(e);
-  check('6a says estimate, with trials and seed', /Estimate/.test(s.text) && /600 trials, seed 7/.test(s.text), s.text.slice(0, 200));
+  check('6a the summary gives the estimate, trials and uncertainty', /estimate/i.test(s.text) && /600 trials/.test(s.text) && /95% Wilson interval/.test(s.text), s.text);
+  await e.locator('.full-report > summary').click();
+  check('6a the expanded report retains the seed', /600 trials, seed 7/.test(await e.innerText()));
   const rows = await e.locator('.est-t tr').allInnerTexts();
   check('6b every measure has an interval', rows.length > 3 && rows.slice(1).every(r => /\[[\d.]+%, [\d.]+%\]/.test(r)), rows);
   check('6c nowhere calls it exact', !/exact, from the engine/.test(s.text), s.text.slice(-200));
   e = await ask(p, 'simulate_compare(riley, dragapult_by_three, in_play(dragapult_ex), dragapult_with_recon, dragapult_recon_unused, 600, 7).');
+  await e.locator('.full-report > summary').click();
   const rows2 = await e.locator('.est-t tr').allInnerTexts();
   check('6d the paired difference shows both endpoints', rows2.some(r => /A − B/.test(r) && /\[-?[\d.]+, -?[\d.]+\] points/.test(r)), rows2.slice(-3));
   await p.close();
