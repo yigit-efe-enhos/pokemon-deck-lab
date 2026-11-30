@@ -90,3 +90,50 @@ node ui/workspace/tests/lean-check.test.js   # starts its own servers: real chec
 ```
 
 The older binomial explanation is still available as `Show the counting`.
+
+## First visit: moments from real matches
+
+A first visit opens on a gallery of moments (on a phone, on the Queries tab). Picking one adds a story
+card to the transcript: what happened, with its source links and timestamped footage, and a box
+**What we can ask** that says exactly what the question does and does not cover (the Andrew story is
+about Prize cards; the question runs on the opening seven). **Run the question** runs it on the
+ordinary path (`/api/explain`, the Racket engine, the Lean check) in the animated query workspace.
+Every outlined part can then be changed; **What you've tried** keeps each answer reached.
+
+The player's own list is never touched. Story runs go to the engine with their own named lists
+(`decks`), so they do not use the editor's revisions or its issue strip. **Try it on my list** reruns
+the same question (same card, same hand) on the editor's list, offered only once the engine has
+accepted exactly that text. The list also appears as a choice in the deck slot ("my list"). Typing a
+story list's name in the console works too (`prob(andrew_worlds, kept_seven, in_hand(budew), P).`).
+
+### Adding a moment is data
+
+`data/stories.json` holds the decks (registered lists in `data/decks/`) and stories. A step is a DSL
+question with slots, `"prob({deck}, kept_seven, in_hand({card}), P)."`, a starting binding, a
+`moment` (kicker, paragraphs each with sources, and the distinction), and `expect` rows
+(`bind`, exact `fraction`, rounded `percent`). `tests/stories.rkt` runs every `expect` row through the
+real query path, checks that every list imports as 60 legal cards, and that each moment keeps its own
+sources. The workspace needs no code change.
+
+    raco test tests/stories.rkt                  # the data against the engine
+    node ui/workspace/tests/stories.test.js      # the whole journey in a browser (own server, real checker)
+
+Engine side: `bin/pdl explain` accepts `decks` (`[{name, text, label?, note?}]`) and `deckChoices`; a
+list that cannot be imported is skipped and reported as `deckIssues`.
+
+### Source notes (read before trusting a list)
+
+- The three lists were read from the sources named in `data/stories.json` and each file's header.
+  Both Limitless sites agree on every name and count for the two Worlds lists, but show different
+  printings (for example Dreepy `TWM 128` against `ASC 158`). Neither page says its printings are the
+  ones registered at the event, so printings are as displayed and only names and counts are relied on.
+- Andrew's NAIC and Worlds lists differ in four cards, not two: Budew 1 to 2 and Ultra Ball 4 to 3, and
+  also Psychic Energy 4 to 3 and Darkness Energy 2 to 3. The energy swap does not change any kept-seven
+  Budew or Ultra Ball probability (those depend only on deck size, copies and Basic Pokémon).
+- The Prize-card moment (both of Andrew's Budew Prized in Game 2 of the final) comes from the TCMG
+  report. The PokeDojo recap agrees Andrew took no Prizes that game and won by deck-out.
+- Brent's missing Poffin is Round 3, Game 2 (PokeDojo); Oscar Madsen chose to go second. The semifinal
+  against Andrew is a different match.
+- Footage timestamps are PokeDojo's; the three videos are the official 2026 Worlds broadcasts.
+- The PokéBeach article could not be read (it sits behind a JavaScript challenge), so it is linked as
+  further reading only; the list changes are verified from the lists themselves.

@@ -42,10 +42,15 @@
   <section class="console" id="console-pane" aria-label="Query console">
     <div class="con-bar">
       <span id="con-title">Queries on <b id="con-deck">riley</b></span>
+      <button type="button" class="quiet" id="moments-btn" title="Moments from real matches">Moments</button>
       <button type="button" class="quiet" id="clear">Clear transcript</button>
     </div>
     <div class="scroll" id="scroll">
-      <p class="empty" id="empty">Ask a question about the list on the left. Change a card, then press Ctrl+Enter to ask the last question again and see what moved.</p>
+      <details class="moments" id="moments" hidden>
+        <summary><span class="mo-h">Moments from real matches</span><span class="mo-s">Pick one, see the question it raises, run it, then change the list or the question.</span></summary>
+        <div class="moment-list" id="moment-list"></div>
+      </details>
+      <p class="empty" id="empty">Or ask your own question about the list on the left. Change a card, then press Ctrl+Enter to ask the last question again and see what moved.</p>
         <ol class="transcript" id="transcript" aria-label="Transcript"></ol>
       <form class="prompt" id="prompt-form" autocomplete="off">
         <label for="q" class="pre">?-</label>
@@ -60,6 +65,7 @@
 <script src="vendor/motion.js"></script>
 <script src="stage.js"></script>
 <script src="check.js"></script>
+<script src="stories.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "note": "Moments from real matches, as data. A deck is a registered list in data/decks. A story step names a question as a DSL template with {slots}; the workspace fills the slots, runs the query on the normal engine path, and lets the player switch any slot or try it on their own list. Add a story or a deck here and the workspace picks it up; no code changes.",
+  "decks": [
+    {
+      "id": "andrew_naic",
+      "label": "Andrew’s NAIC list",
+      "note": "NAIC · 17th",
+      "file": "andrew-hedrick-naic-2026.txt",
+      "player": "Andrew Hedrick",
+      "event": "International Championship New Orleans (NAIC), June 2026",
+      "source": {
+        "label": "Limitless Labs decklist",
+        "url": "https://labs.limitlesstcg.com/0070/player/3196/decklist"
+      }
+    },
+    {
+      "id": "andrew_worlds",
+      "label": "Andrew’s Worlds list",
+      "note": "Worlds · 1st",
+      "file": "andrew-hedrick-worlds-2026.txt",
+      "player": "Andrew Hedrick",
+      "event": "World Championships 2026",
+      "source": {
+        "label": "Worlds decklists",
+        "url": "https://limitlesstcg.com/tournaments/515/decklists"
+      }
+    },
+    {
+      "id": "brent_worlds",
+      "label": "Brent’s Worlds list",
+      "note": "Worlds · 3rd",
+      "file": "brent-tonisson-worlds-2026.txt",
+      "player": "Brent Tonisson",
+      "event": "World Championships 2026",
+      "source": {
+        "label": "Worlds decklists",
+        "url": "https://limitlesstcg.com/tournaments/515/decklists"
+      }
+    }
+  ],
+  "stories": [
+    {
+      "id": "andrew-second-budew",
+      "title": "Andrew added a second Budew. How much did that change his opening hand?",
+      "teaser": "Andrew Hedrick · NAIC to Worlds 2026",
+      "decks": [
+        "andrew_naic",
+        "andrew_worlds"
+      ],
+      "steps": [
+        {
+          "id": "swap",
+          "label": "Opening seven, before and after",
+          "moment": {
+            "kicker": "World Championships 2026 · Masters final, Game 2",
+            "paragraphs": [
+              {
+                "text": "In Game 2 of the Worlds final, both of Andrew Hedrick’s Budew ended up in his Prize cards. He still won: Diego Cassiraga ran out of cards while Andrew took no Prizes, and Andrew finished 2–0 as World Champion.",
+                "sources": [
+                  {
+                    "kind": "report",
+                    "label": "Finals report (TCMG)",
+                    "url": "https://tcmgtopcut.com/en/articles/pokemon-tcg-worlds-2026-recap-san-francisco"
+                  },
+                  {
+                    "kind": "report",
+                    "label": "Match recap (PokeDojo)",
+                    "url": "https://pokedojo.pro/articles/worlds-2026-tcg-recap#finals-hedrick-vs-cassiraga"
+                  },
+                  {
+                    "kind": "footage",
+                    "label": "Watch Game 2",
+                    "url": "https://www.youtube.com/watch?v=KQ-32rHXKM8&t=1878s",
+                    "at": "31:18"
+                  }
+                ]
+              },
+              {
+                "text": "He had changed the list over the summer. At NAIC in June (17th, 11–2–1) he played one Budew and four Ultra Ball; at Worlds he played two Budew and three Ultra Ball. He also swapped one Psychic Energy for a Darkness Energy.",
+                "sources": [
+                  {
+                    "kind": "list",
+                    "label": "NAIC list",
+                    "url": "https://labs.limitlesstcg.com/0070/player/3196/decklist"
+                  },
+                  {
+                    "kind": "list",
+                    "label": "Worlds list",
+                    "url": "https://limitlesstcg.com/tournaments/515/decklists"
+                  },
+                  {
+                    "kind": "report",
+                    "label": "Further reading on the changes (PokéBeach)",
+                    "url": "https://www.pokebeach.com/2026/09/checkmate-alakazam-storms-worlds-with-dusknoir"
+                  }
+                ]
+              }
+            ],
+            "distinction": "The match moment is about Prize cards, the six cards set aside face down at the start of a game, so a Prized Budew never reaches the opening seven. The question below is about something else the same swap changed: how often the seven cards you keep at the start hold a Budew, or an Ultra Ball, in each list."
+          },
+          "prompt": "Start from his NAIC list. Change the deck to his Worlds list, then change the card, to see both sides of the trade.",
+          "query": {
+            "template": "prob({deck}, kept_seven, in_hand({card}), P).",
+            "bind": {
+              "deck": "andrew_naic",
+              "card": "budew"
+            }
+          },
+          "expect": [
+            {
+              "bind": {
+                "deck": "andrew_naic",
+                "card": "budew"
+              },
+              "fraction": "682689/4338220",
+              "percent": "15.74%"
+            },
+            {
+              "bind": {
+                "deck": "andrew_worlds",
+                "card": "budew"
+              },
+              "fraction": "80997/284381",
+              "percent": "28.48%"
+            },
+            {
+              "bind": {
+                "deck": "andrew_naic",
+                "card": "ultra_ball"
+              },
+              "fraction": "81765/216911",
+              "percent": "37.70%"
+            },
+            {
+              "bind": {
+                "deck": "andrew_worlds",
+                "card": "ultra_ball"
+              },
+              "fraction": "677615/2275048",
+              "percent": "29.78%"
+            }
+          ],
+          "trail": "holds {card}"
+        }
+      ]
+    },
+    {
+      "id": "brent-no-poffin",
+      "title": "Brent played four Buddy-Buddy Poffin and opened without one. Was that unusual?",
+      "teaser": "Brent Tonisson · Worlds 2026, Round 3",
+      "decks": [
+        "brent_worlds",
+        "andrew_worlds"
+      ],
+      "steps": [
+        {
+          "id": "round-3",
+          "label": "Round 3: how often does a kept seven miss Poffin?",
+          "moment": {
+            "kicker": "World Championships 2026 · Round 3, Game 2 · Brent Tonisson vs Oscar Madsen",
+            "paragraphs": [
+              {
+                "text": "In a Dragapult mirror, Brent had no Buddy-Buddy Poffin in his opening hand in Game 2, and Oscar chose to go second. Brent recovered through Recon Directive, won the game and took the match 2–0.",
+                "sources": [
+                  {
+                    "kind": "report",
+                    "label": "Match recap (PokeDojo)",
+                    "url": "https://pokedojo.pro/articles/worlds-2026-tcg-recap#round-3-tonisson-vs-madsen"
+                  },
+                  {
+                    "kind": "footage",
+                    "label": "Watch Game 2",
+                    "url": "https://www.youtube.com/watch?v=iEM8bQbnA90&t=15560s",
+                    "at": "4:19:20"
+                  },
+                  {
+                    "kind": "list",
+                    "label": "Brent’s list (four Poffin)",
+                    "url": "https://limitlesstcg.com/tournaments/515/decklists"
+                  }
+                ]
+              }
+            ],
+            "distinction": "That was one hand. The question asks how often a kept opening seven, the seven you keep after any mulligan, has no Poffin in it with this list, so you can judge how unusual it was."
+          },
+          "prompt": "Brent’s list runs four Poffin. Run it, then change the card to see how other cards behave.",
+          "query": {
+            "template": "prob({deck}, kept_seven, not(in_hand({card})), P).",
+            "bind": {
+              "deck": "brent_worlds",
+              "card": "buddy_buddy_poffin"
+            }
+          },
+          "expect": [
+            {
+              "bind": {
+                "deck": "brent_worlds",
+                "card": "buddy_buddy_poffin"
+              },
+              "fraction": "1413165/2275048",
+              "percent": "62.12%"
+            }
+          ],
+          "trail": "holds no {card}"
+        },
+        {
+          "id": "semifinal",
+          "label": "Semifinal: Brent’s list against Andrew’s",
+          "moment": {
+            "kicker": "World Championships 2026 · Top 4 (semifinal) · Brent Tonisson vs Andrew Hedrick",
+            "paragraphs": [
+              {
+                "text": "Later at Worlds, Brent met Andrew Hedrick in the semifinal (Top 4), another Dragapult mirror. Andrew won it; the recap says it came down to Crushing Hammer flips. Here the two lists go head to head on the cards they share.",
+                "sources": [
+                  {
+                    "kind": "report",
+                    "label": "Match recap (PokeDojo)",
+                    "url": "https://pokedojo.pro/articles/worlds-2026-tcg-recap#top-4-tonisson-vs-hedrick"
+                  },
+                  {
+                    "kind": "footage",
+                    "label": "Watch the match",
+                    "url": "https://www.youtube.com/watch?v=qwBID2ApsOY&t=36875s",
+                    "at": "10:14:35"
+                  },
+                  {
+                    "kind": "list",
+                    "label": "Both Worlds lists",
+                    "url": "https://limitlesstcg.com/tournaments/515/decklists"
+                  }
+                ]
+              }
+            ],
+            "distinction": "This is a different match from Round 3, against a different opponent. The comparison below is only between the two lists’ opening sevens; it says nothing about what happened in either match."
+          },
+          "prompt": "Both lists run four Poffin. Change the deck to Andrew’s, then change the card to Ultra Ball.",
+          "query": {
+            "template": "prob({deck}, kept_seven, in_hand({card}), P).",
+            "bind": {
+              "deck": "brent_worlds",
+              "card": "buddy_buddy_poffin"
+            }
+          },
+          "expect": [
+            {
+              "bind": {
+                "deck": "brent_worlds",
+                "card": "buddy_buddy_poffin"
+              },
+              "fraction": "861883/2275048",
+              "percent": "37.88%"
+            },
+            {
+              "bind": {
+                "deck": "andrew_worlds",
+                "card": "buddy_buddy_poffin"
+              },
+              "fraction": "861883/2275048",
+              "percent": "37.88%"
+            },
+            {
+              "bind": {
+                "deck": "brent_worlds",
+                "card": "ultra_ball"
+              },
+              "fraction": "861883/2275048",
+              "percent": "37.88%"
+            },
+            {
+              "bind": {
+                "deck": "andrew_worlds",
+                "card": "ultra_ball"
+              },
+              "fraction": "677615/2275048",
+              "percent": "29.78%"
+            }
+          ],
+          "trail": "holds {card}"
+        }
+      ]
+    }
+  ]
+}

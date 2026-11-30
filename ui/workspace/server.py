@@ -266,16 +266,35 @@ def api_run(body):
     result["raw"] = [deck_tok.sub(name, l) for l in qseg["out"]]
     return result
 
+def load_stories():
+    """data/stories.json with each deck's registered list text (data/decks/<file>) attached."""
+    with open(os.path.join(ROOT, "data", "stories.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    for d in data["decks"]:
+        with open(os.path.join(ROOT, "data", "decks", os.path.basename(d["file"])), encoding="utf-8") as f:
+            d["text"] = f.read()
+    return data
+
 def api_explain(body):
     """Annotated description + evaluation from the Racket explainer (`bin/pdl explain`).
     The query, the optional edits and the editor's list go to the engine unchanged; the engine
     validates every edit against the legal alternatives it generated for that query."""
-    name, text, q = body.get("name", "deck"), body.get("text", ""), (body.get("query") or "").strip()
+    name, text, q = body.get("name"), body.get("text", ""), (body.get("query") or "").strip()
+    decks = body.get("decks") if isinstance(body.get("decks"), list) else None
     if not q:
         return {"ok": False, "stage": "syntax", "message": "Type a query first."}
-    if not re.match(rf"^{ATOM}$", name):
-        return {"ok": False, "stage": "deck", "message": "The list name must start with a lowercase letter and use only lowercase letters, digits and underscores."}
-    req = {"query": q, "deck": {"name": name, "text": text}, "checkOpening": True}
+    req = {"query": q, "checkOpening": True}
+    if decks is not None:
+        # Named lists sent together (the story library, the player's own list). The engine skips and
+        # reports a list it cannot import, so one bad list never blocks a question about the others.
+        req["decks"] = [{k: d[k] for k in ("name", "text", "label", "note") if isinstance(d.get(k), str)} for d in decks if isinstance(d, dict)]
+        if isinstance(body.get("deckChoices"), list):
+            req["deckChoices"] = [c for c in body["deckChoices"] if isinstance(c, str)]
+    if name is not None or decks is None:
+        name = name or "deck"
+        if not re.match(rf"^{ATOM}$", name):
+            return {"ok": False, "stage": "deck", "message": "The list name must start with a lowercase letter and use only lowercase letters, digits and underscores."}
+        req["deck"] = {"name": name, "text": text}
     if isinstance(body.get("edits"), list):
         req["edits"] = body["edits"]
     t0 = time.time()
@@ -314,6 +333,8 @@ class H(SimpleHTTPRequestHandler):
         if self.path == "/api/riley":
             with open(os.path.join(ROOT, "data", "riley.txt"), encoding="utf-8") as f:
                 return self._json(200, {"name": "riley", "text": f.read()})
+        if self.path == "/api/stories":
+            return self._json(200, load_stories())
         if self.path == "/api/engine":
             return self._json(200, {"commit": subprocess.run(["git", "rev-parse", "--short", "9906f5a"], capture_output=True, text=True, cwd=ROOT).stdout.strip()})
         self.send_header_no_cache = True

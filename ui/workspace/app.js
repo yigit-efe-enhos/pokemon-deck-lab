@@ -4,14 +4,14 @@
   var deckEl = $("deck"), nameEl = $("deck-name"), countEl = $("count"), revEl = $("rev"), issuesEl = $("issues");
   var gutter = $("gutter"), bands = $("bands"), transcript = $("transcript"), scrollEl = $("scroll");
   var q = $("q"), form = $("prompt-form"), runBtn = $("run"), exampleBtn = $("example"), reduceBox = $("reduce");
-  var main = $("main");
+  var main = $("main"), moments = $("moments"), momentList = $("moment-list");
   var animate = window.Motion && window.Motion.animate;
   var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
   var RILEY = null;
 
   /* ---------- state ---------- */
   var S = { entries: [], revs: [], animated: {}, nextId: 1 };
-  var issues = [], checkToken = 0, checkTimer = null, checked = null, lastRunKey = null;
+  var issues = [], checkToken = 0, checkTimer = null, checked = null, checkedFor = null, lastRunKey = null;
   var histIdx = -1, histDraft = "";
 
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -128,17 +128,17 @@
   }
   function scheduleCheck() {
     clearTimeout(checkTimer);
-    paintIssues(null);
+    paintIssues(null); paintMine();
     checkTimer = setTimeout(doCheck, 450);
   }
   function post(path, body) {
     return fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
   }
   function doCheck() {
-    var tok = ++checkToken;
-    return post("/api/check", { name: nameEl.value, text: deckEl.value }).then(function (st) {
+    var tok = ++checkToken, sent = { name: nameEl.value, text: deckEl.value };
+    return post("/api/check", sent).then(function (st) {
       if (tok !== checkToken) return;
-      checked = st; issues = st.issues || []; paintLines(); paintIssues(st);
+      checked = st; checkedFor = sent; issues = st.issues || []; paintLines(); paintIssues(st); paintMine();
     }).catch(function () {
       if (tok !== checkToken) return;
       issuesEl.textContent = "The local engine server is not answering. Reopen it with ui/workspace/open.sh.";
@@ -267,7 +267,7 @@
     var host = el("div", "xq-host");
     if (stages[entry.id]) stages[entry.id].destroy();
     var stage = QueryStage.create(host, entry.res, {
-      aside: chipFor(entry), reduced: reduced,
+      aside: entry.story ? null : chipFor(entry), reduced: reduced,
       onEdit: function (id, slot, option) { editEntry(entry, li, id, slot, option); },
       onSentenceReady: function () { li.classList.remove("hidden-out"); }
     });
@@ -293,6 +293,10 @@
   function checkContext(entry) {
     var rv = revOf(entry);
     if (!entry.lcOpen) entry.lcOpen = {};
+    if (entry.story) {
+      var phrase = deckPhrase(entry);
+      return { entryId: entry.id, open: entry.lcOpen, labels: storyLabels(entry), deckName: phrase + " (60 cards)", deckNote: phrase + ", 60 cards" };
+    }
     return { entryId: entry.id, open: entry.lcOpen, labels: labelsFor(rv && rv.text),
              deckName: rv ? (rv.name || "the deck") + " (list r" + entry.rev + ", " + rv.count + " cards)" : "the deck",
              deckNote: rv ? (rv.name || "deck") + ", list r" + entry.rev + ", " + rv.count + " cards" : "" };
@@ -346,9 +350,11 @@
     }
     var dl = deltaNote(entry); if (dl) { dl.className = "delta-x"; out.appendChild(dl); }
     var rv = revOf(entry);
+    if (entry.story) { recordTrail(entry); var tt = trailTable(entry); if (tt) out.appendChild(tt); if (!entry.edited) out.appendChild(el("p", "story-hint", "Hover or focus an outlined part of the query above to change it: the list, the card or the hand.")); }
     var meta = el("div", "line");
-    meta.appendChild(el("span", null, "List r" + entry.rev + (rv ? ", " + rv.count + " cards" : "") + (res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s on the engine" : "")));
-    if (/^\s*(\?-\s*)?prob\(/.test(res.query) && r.status === "values" && r.rows.length === 1) {
+    meta.appendChild(el("span", null, entry.story ? deckPhrase(entry) + " · exact, from the engine" + (res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s" : "") :
+      "List r" + entry.rev + (rv ? ", " + rv.count + " cards" : "") + (res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s on the engine" : "")));
+    if (!entry.story && !Stories.mentioned(res.query).length && /^\s*(\?-\s*)?prob\(/.test(res.query) && r.status === "values" && r.rows.length === 1) {
       var wb = el("button", "why-btn xq-why", "Show the counting"); wb.type = "button"; wb.setAttribute("aria-expanded", "false");
       wb.addEventListener("click", function () { toggleWhy(entry, out, wb); });
       meta.appendChild(wb);
@@ -379,8 +385,8 @@
     entry.query = local.query;
     var out = li.querySelector(".xq-out"); out.classList.add("pending");
     LeanCheck.clear(out);   // the old check belongs to the old answer
-    var rv = revOf(entry);
-    post("/api/explain", { name: rv ? rv.name : nameEl.value, text: rv ? rv.text : deckEl.value, query: entry.res.query, edits: entry.pending })
+    entry.edited = true;
+    post("/api/explain", payloadFor(entry, entry.res.query, entry.pending))
       .then(function (res) { return res; }, function () { return { ok: false, message: "the local engine server did not answer" }; })
       .then(function (res) {
         if (seq !== entry.seq) return;            // a newer edit is on its way; it carries this one too
@@ -395,6 +401,7 @@
   }
 
   function render(entry, newest) {
+    if (entry.kind === "story") return Stories.card(entry, storyHandlers);
     var li = el("li", "entry"); li.dataset.id = entry.id;
     if (entry.status === "ok" && entry.res && entry.res.terms) { renderExplained(entry, li); return li; }
     var head = el("div", "q"); head.appendChild(el("span", "pre", "?-"));
@@ -442,6 +449,7 @@
     return li;
   }
   function deltaNote(entry) {
+    if (entry.story) return null;
     var key = norm(entry.query), prev = null;
     for (var i = S.entries.length - 1; i >= 0; i--) {
       var e = S.entries[i];
@@ -532,8 +540,9 @@
 
   /* ---------- running ---------- */
   var running = false;
-  function history() { return S.entries.map(function (e) { return e.query; }); }
-  function run(text) {
+  function history() { return S.entries.filter(function (e) { return e.query; }).map(function (e) { return e.query; }); }
+  function run(text, opts) {
+    opts = opts || {};
     text = (text || "").trim();
     if (!text) {
       var h = history(); if (!h.length) { q.focus(); return; }
@@ -541,13 +550,17 @@
     }
     if (running) return;
     running = true; runBtn.disabled = true;
-    var nBefore = S.revs.length, rev = revFor(deckEl.value), createdRev = S.revs.length > nBefore; lastRunKey = rev.key;
-    var entry = { id: S.nextId++, query: text, rev: rev.n, status: "pending" };
+    // A story question runs on its own lists and never touches the player's editor, its list
+    // revisions or its issue strip.
+    var nBefore = S.revs.length, rev = opts.story ? null : revFor(deckEl.value), createdRev = !opts.story && S.revs.length > nBefore;
+    if (rev) lastRunKey = rev.key;
+    var entry = { id: S.nextId++, query: text, rev: rev && rev.n, status: "pending" };
+    if (opts.story) { entry.story = opts.story; entry.step = opts.step; entry.mine = opts.mine || null; }
     S.entries.push(entry);
     var li = render(entry, true); transcript.appendChild(li); paintChips();
     q.value = ""; autosize(); histIdx = -1;
     scrollEl.scrollTop = scrollEl.scrollHeight;
-    post("/api/explain", { name: nameEl.value, text: deckEl.value, query: text }).then(function (res) {
+    post("/api/explain", payloadFor(entry, text)).then(function (res) {
       if (res.ok) { entry.status = "ok"; entry.res = res; entry.query = res.query; }
       else {
         entry.status = "error";
@@ -559,7 +572,7 @@
     }).catch(function () {
       entry.status = "error"; entry.error = "The local engine server did not answer. Reopen it with ui/workspace/open.sh.";
     }).then(function () {
-      var key = norm(text), first = !S.animated[key] && entry.status === "ok";
+      var key = norm(text), first = (opts.story || !S.animated[key]) && entry.status === "ok";
       if (first) S.animated[key] = true;
       var li2 = render(entry, true); transcript.replaceChild(li2, li);
       paintChips(); paintCount();
@@ -591,6 +604,137 @@
     S.entries = []; Object.keys(stages).forEach(function (k) { stages[k].destroy(); }); stages = {}; transcript.textContent = ""; paintEmpty(); saveState(); $("tab-n").textContent = "";
   });
 
+  /* ---------- moments from real matches (stories.js over data/stories.json) ---------- */
+  function libDecks(ids) {
+    return ids.map(function (id) { var d = Stories.deck(id); return { name: d.id, text: d.text, label: d.label, note: d.note }; });
+  }
+  // The player's own list, only if the engine accepted exactly this text and name at the last check.
+  function mineDeck() {
+    if (!(checked && checked.ok && checkedFor && checkedFor.text === deckEl.value && checkedFor.name === nameEl.value) || !validName() || total(deckEl.value) !== 60) return null;
+    var name = nameEl.value;
+    if (Stories.deckIds().indexOf(name) >= 0) name += "_mine";
+    return { name: name, text: deckEl.value };
+  }
+  // The player's list as a candidate for the request: offered whenever it could be valid, so a quick
+  // first run does not have to wait for the editor's check; the engine skips and reports a bad one.
+  function mineCandidate() {
+    if (!/^[a-z][a-z0-9_]*$/.test(nameEl.value) || total(deckEl.value) !== 60) return null;
+    var name = nameEl.value;
+    if (Stories.deckIds().indexOf(name) >= 0) name += "_mine";
+    return { name: name, text: deckEl.value };
+  }
+  function storyRequest(entry) {
+    var s = Stories.story(entry.story) || { decks: [] }, decks = libDecks(s.decks), choices = s.decks.slice();
+    if (entry.mine) { decks.push({ name: entry.mine.name, text: entry.mine.text, label: "my list", note: "yours" }); choices.push(entry.mine.name); }
+    return { decks: decks, deckChoices: choices };
+  }
+  function payloadFor(entry, query, edits) {
+    var p;
+    if (entry.story) p = Object.assign({ query: query }, storyRequest(entry));
+    else {
+      var rv = revOf(entry);
+      p = { name: rv ? rv.name : nameEl.value, text: rv ? rv.text : deckEl.value, query: query };
+      var named = Stories.mentioned(query);
+      if (named.length) p.decks = libDecks(named);     // typing a story list's name just works
+    }
+    if (edits) p.edits = edits;
+    return p;
+  }
+  function storyDeckText(entry, name) {
+    var d = Stories.deck(name);
+    return d ? d.text : (entry.mine && entry.mine.name === name ? entry.mine.text : "");
+  }
+  function storyLabels(entry) {
+    var all = {};
+    ((Stories.story(entry.story) || { decks: [] }).decks.concat(entry.mine ? [entry.mine.name] : [])).forEach(function (n) { Object.assign(all, labelsFor(storyDeckText(entry, n))); });
+    return all;
+  }
+  function deckPhrase(entry) {
+    var terms = (entry.res && entry.res.terms) || [];
+    for (var i = 0; i < terms.length; i++) if (terms[i].role === "deck") return terms[i].phrase;
+    return "the deck";
+  }
+  function deckLabelOf(entry, name) { var d = Stories.deck(name); return d ? d.label : "my list"; }
+  function cardLabelOf(entry, bind) {
+    var l = labelsFor(storyDeckText(entry, bind.deck)); return l[bind.card] || bind.card.split("_").map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+  }
+  // "What you've tried": every distinct answer the player has reached by changing this question
+  function recordTrail(entry) {
+    var res = entry.res; if (!entry.story || !res || !res.ok) return;
+    var sd = Stories.story(entry.story), step = sd && sd.steps[entry.step]; if (!step) return;
+    var b = Stories.matchTemplate(step.query.template, res.query);
+    var cell = null; (res.result.rows[0] || []).forEach(function (c) { if (!cell && c.kind === "probability") cell = c; });
+    if (!b || !cell || !b.deck || !b.card) return;
+    var chk = (res.result.openingChecks || []).filter(function (c) { return c.id === cell.openingCheck; })[0];
+    var row = { query: res.query, deck: deckLabelOf(entry, b.deck), what: step.trail.replace("{card}", cardLabelOf(entry, b)), display: cell.display, exact: cell.exact, check: chk ? chk.status : null };
+    entry.trail = entry.trail || [];
+    for (var i = 0; i < entry.trail.length; i++) if (entry.trail[i].query === row.query) { entry.trail[i] = row; return; }
+    entry.trail.push(row);
+  }
+  function trailTable(entry) {
+    var rows = entry.trail || []; if (rows.length < 2) return null;
+    var cur = entry.res && entry.res.query, t = el("table", "story-trail");
+    t.appendChild(el("caption", null, "What you’ve tried"));
+    var hr = el("tr"); ["List", "Kept seven", "Answer"].forEach(function (h) { hr.appendChild(el("th", null, h)); }); t.appendChild(hr);
+    rows.forEach(function (r) {
+      var tr = el("tr"); if (r.query === cur) tr.setAttribute("aria-current", "true");
+      tr.appendChild(el("td", null, r.deck)); tr.appendChild(el("td", null, r.what));
+      var td = el("td", "ans-c"); td.appendChild(el("b", null, r.display)); td.title = r.exact;
+      if (r.check === "agreement") { var g = el("span", "trail-ok", " ✓"); g.title = "Checked by Lean"; td.appendChild(g); }
+      else if (r.check === "disagreement") { var g2 = el("span", "trail-bad", " !"); g2.title = "Lean disagrees"; td.appendChild(g2); }
+      tr.appendChild(td); t.appendChild(tr);
+    });
+    return t;
+  }
+  function lastRun(story, step) {
+    for (var i = S.entries.length - 1; i >= 0; i--) { var e = S.entries[i]; if (e.kind !== "story" && e.story === story && e.step === step) return e; }
+    return null;
+  }
+  function runStory(card, useMine) {
+    var s = Stories.story(card.story), step = s.steps[card.step], bind = Object.assign({}, step.query.bind), mine = mineDeck();
+    if (useMine) {
+      if (!mine) return;
+      var last = lastRun(card.story, card.step), b = last && last.res && Stories.matchTemplate(step.query.template, last.res.query);
+      if (b) bind = b;
+      bind.deck = mine.name;      // everything else the player chose carries over to their own list
+    }
+    run(Stories.expand(step.query.template, bind), { story: card.story, step: card.step, mine: useMine ? mine : mineCandidate() });
+  }
+  function startStory(id, stepIndex) {
+    if (!Stories.story(id)) return;
+    var entry = { id: S.nextId++, kind: "story", story: id, step: stepIndex || 0, status: "story" };
+    S.entries.push(entry);
+    var li = render(entry, true); transcript.appendChild(li);
+    moments.open = false; put("dl.moments", "0");
+    paintMine(); paintEmpty(); saveState();
+    $("tab-n").textContent = "(" + S.entries.length + ")";
+    li.scrollIntoView({ block: "start" });
+    var b = li.querySelector(".story-run"); if (b) b.focus({ preventScroll: true });
+  }
+  var storyHandlers = {
+    run: function (card) { runStory(card, false); },
+    mine: function (card) { runStory(card, true); },
+    next: function (card) { startStory(card.story, card.step + 1); }
+  };
+  // The "Try it on my list" buttons say whose list it is, or why it cannot be used yet.
+  function paintMine() {
+    var mine = mineDeck(), pending = checkedFor && (checkedFor.text !== deckEl.value || checkedFor.name !== nameEl.value);
+    document.querySelectorAll(".story-card").forEach(function (c) {
+      var b = c.querySelector(".story-mine"), note = c.querySelector(".story-mine-note"); if (!b) return;
+      b.disabled = !mine;
+      b.textContent = mine ? "Try it on my list (" + nameEl.value + ")" : "Try it on my list";
+      note.textContent = mine ? "Uses your list as it is in the editor. Running a question never changes it."
+        : (!checked || pending) ? "Checking your list with the engine…"
+        : "Your list isn’t ready yet (it needs exactly 60 cards the engine accepts), so it can’t be used for this.";
+    });
+  }
+  var momentsBtn = $("moments-btn");
+  moments.addEventListener("toggle", function () { put("dl.moments", moments.open ? "1" : "0"); });
+  momentsBtn.addEventListener("click", function () {
+    tab("console"); moments.open = !moments.open;
+    if (moments.open) { scrollEl.scrollTop = 0; var f = moments.querySelector(".moment"); if (f) f.focus(); }
+  });
+
   /* ---------- the single example ---------- */
   var EX = [
     function (n) { return "prob(" + n + ", kept_seven, in_hand(budew), P)."; },
@@ -615,21 +759,32 @@
     });
     if (S.entries.length) $("tab-n").textContent = "(" + S.entries.length + ")";
   }
-  function start(deck) {
+  function start(deck, firstRun) {
     nameEl.value = deck.name; deckEl.value = deck.text;
     validName(); paintLines(); paintCount(); paintExample(); restore(); paintChips();
     requestAnimationFrame(function () { relayoutAll(); });
     doCheck();
     var phone = window.matchMedia("(max-width: 820px)").matches;
-    tab("list");
-    if (!phone) q.focus();
-    scrollEl.scrollTop = scrollEl.scrollHeight;
+    // A first visit on a phone opens on the moments, not on an empty list editor.
+    tab(firstRun && phone ? "console" : "list");
+    if (!phone && !firstRun) q.focus();
+    if (!firstRun) scrollEl.scrollTop = scrollEl.scrollHeight;
   }
   fetch("/api/riley").then(function (r) { return r.json(); }).then(function (r) {
     RILEY = r;
     var saved = null; try { saved = JSON.parse(get("dl.deck") || "null"); } catch (e) {}
-    start(saved && saved.text ? saved : r);
+    var hadState = !!get("dl.state.v2"), firstRun = !(saved && saved.text) && !hadState;
+    // The story data loads first so saved story cards and their runs restore with their lists.
+    return Stories.load().catch(function () { /* no stories: the workspace works as before */ }).then(function () {
+      start(saved && saved.text ? saved : r, firstRun);
+      if (Stories.ready()) {
+        Stories.gallery(momentList, startStory);
+        moments.hidden = false;
+        moments.open = S.entries.length === 0 || get("dl.moments") === "1";
+        paintMine();
+      }
+    });
   });
   fetch("/api/engine").then(function (r) { return r.json(); }).then(function (r) { if (r.commit) $("engine").textContent = "Exact engine " + r.commit + " · Standard 2026-11-28"; });
-  window.__lab = { run: run, state: function () { return S; }, stages: function () { return stages; } };
+  window.__lab = { run: run, state: function () { return S; }, stages: function () { return stages; }, startStory: startStory, mineDeck: mineDeck };
 })();

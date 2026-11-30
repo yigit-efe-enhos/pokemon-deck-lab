@@ -587,9 +587,22 @@
       if (e.relatedTarget && (menu.contains(e.relatedTarget) || T.srcEl.contains(e.relatedTarget))) return;
       closeTimer = setTimeout(function () { if (openT === T) closeMenu(); }, 120);
     });
+    // type-ahead: typing "ul" jumps to Ultra Ball, as in a native select
+    var typed = "", typedAt = 0;
+    function typeahead(T, ch) {
+      var now = Date.now(); typed = (now - typedAt > 800 ? "" : typed) + ch.toLowerCase(); typedAt = now;
+      if (openT !== T) openMenu(T, true);
+      if (!optEls.length) return;
+      var start = Math.max(0, active), i, n = optEls.length;
+      for (var k = 0; k < n; k++) {
+        i = (start + (typed.length === 1 ? k + 1 : k)) % n;
+        if (optEls[i].option.label.toLowerCase().replace(/[^a-z0-9]/g, "").indexOf(typed.replace(/[^a-z0-9]/g, "")) === 0) { setActive(i); return; }
+      }
+    }
     code.addEventListener("keydown", function (e) {
       var T = termOf(e); if (!T) return;
       var open = openT === T;
+      if (e.key.length === 1 && /[a-z0-9]/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); typeahead(T, e.key); return; }
       if (e.key === "Escape") { if (open) { e.preventDefault(); e.stopPropagation(); closeMenu(); } return; }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();

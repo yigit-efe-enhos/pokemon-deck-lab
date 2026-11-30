@@ -1,0 +1,27 @@
+# Andrew Hedrick, 17th place (11-2-1), International Championship New Orleans (NAIC), June 12-14 2026 ("Dragapult")
+# Source: https://labs.limitlesstcg.com/0070/player/3196/decklist
+# Printings are as displayed by Limitless Labs; the page does not say they are the printings registered at the event.
+4 Dreepy ASC 158
+4 Drakloak ASC 159
+3 Dragapult ex ASC 160
+2 Munkidori ASC 99
+1 Dunsparce JTG 120
+1 Dudunsparce TEF 129
+1 Meowth ex POR 62
+1 Fezandipiti ex ASC 142
+1 Budew ASC 16
+4 Lillie's Determination MEG 119
+3 Boss's Orders MEG 114
+2 Crispin SCR 133
+1 Rosa's Encouragement POR 84
+4 Poké Pad POR 81
+4 Crushing Hammer POR 71
+4 Buddy-Buddy Poffin ASC 184
+4 Ultra Ball MEG 131
+3 Night Stretcher ASC 196
+1 Unfair Stamp TWM 165
+1 Special Red Card CRI 82
+2 Risky Ruins MEG 127
+4 Psychic Energy MEE 5
+3 Fire Energy MEE 2
+2 Darkness Energy MEE 7

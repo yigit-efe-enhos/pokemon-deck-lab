@@ -122,8 +122,15 @@
 (define (deck-of c t)
   (define d (and (symbol? (bound c t)) (hash-ref (env c) (bound c t) #f)))
   (and (deck? d) d))
+;; Extra named decks sent with a request (the story library, the player's own list): friendly
+;; labels and notes for their phrases and choices, and an optional restriction of the deck slot's
+;; choices to the decks the question is about (the preloaded riley is otherwise always offered).
+(define deck-labels (make-parameter (hasheq)))
+(define deck-notes (make-parameter (hasheq)))
+(define deck-choices (make-parameter #f))
 (define (final-deck-names c)
-  (sort (for/list ([(k v) (in-hash (env c))] #:when (and (deck? v) (eq? (deck-status v) 'final))) k) symbol<?))
+  (define all (sort (for/list ([(k v) (in-hash (env c))] #:when (and (deck? v) (eq? (deck-status v) 'final))) k) symbol<?))
+  (if (deck-choices) (filter (lambda (n) (memq n (deck-choices))) all) all))
 (define (deck-card-options c deck-t pred)
   (define d (deck-of c deck-t))
   (if d
@@ -193,7 +200,9 @@
   (cond [(null? ws) ""] [(null? (cdr ws)) (car ws)]
         [else (string-append (string-join (drop-right ws 1) ", ") " " conj " " (last ws))]))
 
-(define (deck-np name) (if (eq? name 'riley) "Riley’s deck" (format "the deck ~a" name)))
+(define (deck-np name)
+  (or (hash-ref (deck-labels) name #f)
+      (if (eq? name 'riley) "Riley’s deck" (format "the deck ~a" name))))
 
 (define (observation-np t)
   (cond [(eq? t 'kept_seven) (values "kept opening hand" #f)]
@@ -245,7 +254,8 @@
                  #:edits (edits (and (memq t names) (edit c n "Deck"
                                       (for/list ([nm names])
                                         (list (symbol->string nm) (deck-np nm)
-                                              (format "~a cards" (deck-size (hash-ref (env c) nm)))))))))]))
+                                              (hash-ref (deck-notes) nm
+                                                        (lambda () (format "~a cards" (deck-size (hash-ref (env c) nm)))))))))))]))
 
 (define (observation-term c n id)
   (define t (node-term n))
@@ -691,7 +701,39 @@
 
 ;; Request: {query, deck?: {name, text}, edit?: {term, slot, text}, edits?: [{term, slot, text}, ...]}
 (define (explain-request req)
+  (define extra (extra-decks req))
+  (parameterize ([deck-labels (hash-ref extra 'labels)] [deck-notes (hash-ref extra 'notes)]
+                 [deck-choices (hash-ref extra 'choices)])
+    (define skipped (box (hash-ref extra 'issues)))
+    (define r (explain-request* req (hash-ref extra 'decks) skipped))
+    (if (and (hash-ref r 'ok #f) (pair? (unbox skipped)))
+        (hash-set r 'deckIssues (reverse (unbox skipped)))
+        r)))
+
+;; Request fields `decks` ([{name, text, label?, note?}]) and `deckChoices` ([name]). A deck that
+;; cannot be imported is skipped and reported, so one bad extra list never blocks a question
+;; about the others.
+(define (extra-decks req)
+  (define specs (let ([d (hash-ref req 'decks '())]) (if (list? d) (filter hash? d) '())))
+  (define choices (let ([c (hash-ref req 'deckChoices #f)])
+                    (and (list? c) (for/list ([x c] #:when (and (string? x) (regexp-match? #px"^[a-z][a-z0-9_]*$" x))) (string->symbol x)))))
+  (define labels (make-hasheq)) (define notes (make-hasheq)) (define issues '())
+  (define decks
+    (for/list ([sp specs]
+               #:when (let ([n (hash-ref sp 'name #f)])
+                        (or (and (string? n) (regexp-match? #px"^[a-z][a-z0-9_]*$" n))
+                            (begin (set! issues (cons (hasheq 'name (format "~a" n) 'message "not a valid deck name") issues)) #f))))
+      (define name (string->symbol (hash-ref sp 'name)))
+      (when (string? (hash-ref sp 'label #f)) (hash-set! labels name (hash-ref sp 'label)))
+      (when (string? (hash-ref sp 'note #f)) (hash-set! notes name (hash-ref sp 'note)))
+      (cons name (hash-ref sp 'text ""))))
+  (hasheq 'decks decks 'labels labels 'notes notes 'choices choices 'issues issues))
+
+(define (explain-request* req extra-list skipped)
   (define sess (make-session))
+  (for ([nt extra-list])
+    (with-handlers ([exn:pdl? (lambda (e) (set-box! skipped (cons (hasheq 'name (symbol->string (car nt)) 'message (exn-message e)) (unbox skipped))))])
+      (hash-set! (session-env sess) (car nt) (deck-finalize (import-deck-text (car nt) (cdr nt) "list")))))
   (define dk (hash-ref req 'deck #f))
   (define deck-error
     (and (hash? dk)
