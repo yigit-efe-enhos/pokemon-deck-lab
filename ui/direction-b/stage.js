@@ -196,6 +196,18 @@
         var path = document.createElementNS(SVGNS, "path");
         path.setAttribute("class", "r-" + T.role); path.dataset.id = T.id; svg.appendChild(path); arrows[T.id] = path;
       });
+      wireHot();
+    }
+    // Pointing at a Prolog term lights its phrase in the sentence, and the other way round: this is the mapping when
+    // the arrows are off (Animate explanations off). Touch has no hover, so it does nothing there.
+    function wireHot() {
+      terms.forEach(function (T) {
+        [T.srcEl, T.phEl].forEach(function (n) {
+          if (!n) return;
+          n.addEventListener("pointerenter", function (e) { if (e.pointerType !== "touch") setHot(T, true); });
+          n.addEventListener("pointerleave", function () { if (openT !== T) setHot(T, false); });
+        });
+      });
     }
 
     /* ----- layout of the query-order row: each meaning under its term, never overlapping ----- */
@@ -357,7 +369,7 @@
       if (reduced()) { rest(); if (opts.onSentenceReady) opts.onSentenceReady(); return; }
       phase = "intro"; root.classList.add("intro"); delete root.dataset.ready;
       // The intermediate row is only in the layout while it is being played through.
-      clearTimeout(collapseT); mid.style.cssText = ""; root.classList.remove("xq-static");
+      clearTimeout(collapseT); mid.style.cssText = ""; root.classList.remove("xq-static", "xq-collapsing");
       measure();
       plan = schedule(terms, glue.length);
       makeActors();
@@ -382,13 +394,14 @@
     function collapseMid(smooth) {
       if (root.classList.contains("xq-static")) return;
       var h = mid.offsetHeight;
-      if (!smooth || h < 2) { clearTimeout(collapseT); mid.style.cssText = ""; root.classList.add("xq-static"); return; }
+      if (!smooth || h < 2) { clearTimeout(collapseT); mid.style.cssText = ""; root.classList.remove("xq-collapsing"); root.classList.add("xq-static"); return; }
       // the sentence has just appeared: close the empty row under it instead of jumping
+      root.classList.add("xq-collapsing");
       mid.style.height = h + "px"; mid.style.overflow = "hidden";
       mid.style.transition = "height .32s cubic-bezier(.2,.8,.2,1), margin-top .32s cubic-bezier(.2,.8,.2,1)";
       void mid.offsetHeight; mid.style.height = "0px"; mid.style.marginTop = "0px";
       clearTimeout(collapseT);
-      collapseT = setTimeout(function () { mid.style.cssText = ""; root.classList.add("xq-static"); relayout(); }, 360);
+      collapseT = setTimeout(function () { mid.style.cssText = ""; root.classList.add("xq-static"); root.classList.remove("xq-collapsing"); relayout(); }, 360);
     }
     function rest() {
       cancelAnimationFrame(raf); phase = "rest";
@@ -539,9 +552,22 @@
       var mw = Math.min(296, W - 8);
       menu.style.width = mw + "px";
       var x = Math.max(0, Math.min(r.r - 76, W - mw)), y = r.b + 14;
-      menu.style.left = x + "px"; menu.style.top = y + "px";
+      // Keep the whole menu on screen: below the term if it fits above the pinned prompt, otherwise above it, otherwise
+      // shortened to the room below (it scrolls inside). A menu that runs off the screen cannot be reached with the pointer.
+      menu.style.maxHeight = ""; menu.style.left = x + "px"; menu.style.top = y + "px";
+      var scroller = root.closest(".scroll"), pin = document.querySelector(".prompt"), flip = false;
+      if (scroller) {
+        var sc = scroller.getBoundingClientRect(), pr = pin && pin.getBoundingClientRect(), bottom = Math.min(sc.bottom, pr && pr.top > sc.top ? pr.top : sc.bottom) - 10, top = sc.top + 10;
+        var natural = menu.scrollHeight, termTop = base.top + r.y, termBottom = base.top + r.b;
+        var below = bottom - (termBottom + 14), above = termTop - 14 - top;
+        if (natural > below) {
+          if (above > below && above >= Math.min(natural, 200)) { flip = true; menu.style.maxHeight = Math.min(natural, above, 420) + "px"; y = r.y - 14 - Math.min(natural, above, 420); }
+          else menu.style.maxHeight = Math.max(120, Math.min(natural, below)) + "px";
+        }
+        menu.style.top = y + "px";
+      }
       var lx = Math.max(x + 14, Math.min(r.r - 39, x + mw - 14));
-      menuLine.style.left = lx + "px"; menuLine.style.top = (r.b + 1) + "px"; menuLine.style.height = "13px";
+      menuLine.style.left = lx + "px"; menuLine.style.top = (flip ? r.y - 13 : r.b + 1) + "px"; menuLine.style.height = "13px";
       menuLine.className = "xq-menu-line r-" + openT.role;
     }
     function closeMenu(now) {
@@ -581,7 +607,9 @@
       if (openT === T) return;
       setHot(T, true);
       clearTimeout(openTimer);
-      openTimer = setTimeout(function () { openMenu(T); }, openT ? 0 : 180);
+      // Switching from an open menu to another term needs a short dwell too: on a wrapped line the pointer grazes the
+      // neighbouring term on its way down to its own menu, and must not lose that menu to a pass-by.
+      openTimer = setTimeout(function () { openMenu(T); }, openT ? 150 : 180);
     });
     code.addEventListener("pointerout", function (e) {
       if (e.pointerType === "touch") return;

@@ -56,17 +56,18 @@ const editorText = p => p.inputValue('#deck');
   try {
     // ===================================================== desktop
     let p = await page(b, srv.url);
-    await p.waitForSelector('.door', { timeout: 20000 });
-    const vh = 900, door = async id => (await p.locator(id).boundingBox());
-    const d1 = await door('#door-own'), d2 = await door('#door-explore');
-    check('desktop first visit: both ways in are on screen, labelled, large', d1.y + d1.height < vh && d2.y + d2.height < vh && d1.height >= 60 && /Use my own deck/.test(await p.locator('#door-own').innerText()) && /Explore example decks/.test(await p.locator('#door-explore').innerText()), { d1, d2 });
+    await p.waitForSelector('#deck-pick', { timeout: 20000 }); await p.waitForSelector('.moment', { timeout: 20000 });
+    const vh = 900, box = async id => (await p.locator(id).boundingBox());
+    const ab = await box('#andrew'), exb = await box('#ex-open'), dg = await box('#decks-grid');
+    check('desktop first visit (B): the deck dropdown, header links, Examples picker, Andrew card and example decks are on the first screen',
+      ab && ab.y + 60 < vh && exb && exb.height >= 30 && dg && dg.y < vh && (await p.locator('#decks-btn').isVisible()) && (await p.locator('#moments-btn').isVisible()) && (await p.locator('#deck-pick').isVisible()), { ab, exb, dg });
     check('the Worlds moments are one click away and on the first screen', (await p.locator('.moment').count()) === 2 && /Worlds moments/.test(await p.locator('#moments-btn').innerText()) && (await p.locator('.moment').first().boundingBox()).y < vh);
     const pick = await p.locator('#deck-pick').boundingBox();
     check('the deck name is an obvious dropdown', (await p.locator('#deck-pick').getAttribute('aria-haspopup')) === 'listbox' && /▾/.test(await p.locator('#deck-pick').innerText()) && /Dragapult · Riley McKay/.test(await p.locator('#deck-pick').innerText()) && pick.height >= 36, pick);
     check('first visit: the player’s own deck is blank and Riley is the example on show', (await editorText(p)) === '' && (await p.inputValue('#deck-view')).includes('Riley McKay') && !(await p.locator('#deck-view').getAttribute('hidden')) !== null);
 
     // ---- exploring: the example decks, with their provenance
-    await p.click('#door-explore');
+    await p.click('#decks-btn');                                  // B: the header link opens the example decks
     const cards = await p.locator('.dgcard').allInnerTexts();
     check('explore: every example deck is offered, across at least six archetypes', cards.length === COLLECTION.length && new Set(COLLECTION.map(d => d.archetype)).size >= 6 && COLLECTION.length >= 10 && COLLECTION.length <= 12, { n: cards.length });
     await p.locator('.dgcard', { hasText: 'N’s Zoroark' }).click(); await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 1); await settle(p);
@@ -93,8 +94,8 @@ const editorText = p => p.inputValue('#deck');
 
     // ===================================================== the player's own deck, desktop
     p = await page(b, srv.url);
-    await p.waitForSelector('.door');
-    await p.click('#door-own');
+    await p.waitForSelector('#deck-pick');
+    await p.click('#deck-pick'); await p.locator('.dm-o', { hasText: 'My deck' }).click();      // B: my own deck is the first entry of the deck dropdown
     check('own deck: a genuinely blank editor, focused, ready to paste', (await editorText(p)) === '' && await p.evaluate(() => document.activeElement.id === 'deck') && (await p.locator('#deck-name').inputValue()) === 'mine' && (await p.evaluate(() => window.__lab.view())) === 'mine');
     check('own deck: it says what to do, not what is wrong', /empty/.test(await p.locator('#count').innerText()) && !(await p.locator('#count').getAttribute('class')).includes('bad') && /Paste a list|type one card per row/.test(await p.locator('#issues').innerText()) && !!(await p.locator('#deck').getAttribute('placeholder')).includes('4 Dreepy TWM 128'));
     await p.keyboard.type('4 Dreepy TWM 128\n3 Boss\'s Orders MEG 114\n');
@@ -143,6 +144,7 @@ const editorText = p => p.inputValue('#deck');
     await p.reload(); await p.waitForSelector('#deck-pick', { state: 'attached' }); await p.waitForTimeout(800);
     check('reload: the unfinished draft is exactly as typed', (await editorText(p)) === partial && (await p.evaluate(() => window.__lab.view())) === 'mine' && (await p.locator('#deck-name').inputValue()) === 'mine');
     check('reload: the saved answers are back', (await p.locator('.entry:not(.story-card) .xq-out').count()) === 4);
+    await p.locator('.rail-i').nth(1).click(); await p.waitForTimeout(300);          // B shows one answer at a time: bring the third question up from the rail
     await p.locator('.entry:not(.story-card)').nth(2).locator('.t.r-deck.edt').hover(); await p.waitForTimeout(450);
     o = (await optionRows(p.locator('.entry:not(.story-card)').nth(2)))[0];
     check('reload: “my list” still says what is missing', o.off && o.n.startsWith(`${n} of 60 cards`), o);
@@ -178,14 +180,26 @@ const editorText = p => p.inputValue('#deck');
     check('an edited old list is kept, under a name that is free', (await editorText(p)) === MINE && (await p.locator('#deck-name').inputValue()) === 'riley_mine' && (await p.evaluate(() => window.__lab.view())) === 'mine');
     await p.context().close();
 
+    // ===================================================== refresh with only an unfinished query (B)
+    p = await page(b, srv.url);
+    await p.waitForSelector('#deck-pick'); await p.waitForTimeout(2200);
+    const unfinished = 'prob(riley, kept_seven, in_hand(bu';
+    await p.focus('#q'); await p.keyboard.type(unfinished); await p.waitForTimeout(500);
+    check('unfinished query: no history and no personal deck draft exist yet', (await p.locator('.entry:not(.story-card)').count()) === 0 && (await p.evaluate(() => { try { const d = JSON.parse(localStorage.getItem('dl.deck') || 'null'); return !d || !String(d.text || '').trim(); } catch (e) { return true; } })));
+    await p.reload(); await p.waitForSelector('#deck-pick', { state: 'attached' }); await p.waitForTimeout(2600);
+    check('unfinished query: refresh brings the text back, caret-ready in the prompt', (await p.inputValue('#q')) === unfinished && await p.evaluate(() => document.activeElement.id === 'q'), await p.inputValue('#q'));
+    check('unfinished query: refresh restores the working view (welcome sections stay out of the way)', await p.evaluate(() => document.getElementById('start').classList.contains('hide') && document.documentElement.classList.contains('working')), await p.evaluate(() => document.getElementById('start').className));
+    check('unfinished query: the welcome sections are still one header click away', await (async () => { await p.click('#decks-btn'); await p.waitForTimeout(300); return p.evaluate(() => document.getElementById('decks-grid').getBoundingClientRect().height > 0); })());
+    await p.context().close();
+
     // ===================================================== phone
     p = await page(b, srv.url, { phone: true });
-    await p.waitForSelector('.door');
-    const ph = 800, pd1 = await door('#door-own'), pd2 = await door('#door-explore');
-    check('phone first visit: opens on the way in, both doors on screen with finger-sized targets', (await p.evaluate(() => document.getElementById('main').dataset.tab)) === 'console' && pd1.y + pd1.height < ph && pd2.y + pd2.height < ph && pd1.height >= 44 && pd2.height >= 44, { pd1, pd2 });
+    await p.waitForSelector('#moments-btn');
+    const ph = 800, pa = await p.locator('#andrew').boundingBox(), pe = await p.locator('#ex-open').boundingBox();
+    check('phone first visit (B): opens on Queries with the Andrew card on screen and a finger-sized Examples button', (await p.evaluate(() => document.getElementById('main').dataset.tab)) === 'console' && pa.y + 60 < ph && pe.height >= 36, { pa, pe });
     check('phone: the Worlds moments are in the first screens', (await p.locator('#moments-btn').isVisible()) && (await p.locator('.moment').first().count()) === 1);
-    await p.locator('#door-own').tap();
-    check('phone: “Use my own deck” goes to a blank editor', (await p.evaluate(() => document.getElementById('main').dataset.tab)) === 'list' && (await editorText(p)) === '' && await p.evaluate(() => document.activeElement.id === 'deck'));
+    await p.locator('#tab-list').tap(); await p.locator('#deck-pick').tap(); await p.locator('.dm-o', { hasText: 'My deck' }).tap();
+    check('phone: “My deck” goes to a blank editor', (await p.evaluate(() => document.getElementById('main').dataset.tab)) === 'list' && (await editorText(p)) === '' && await p.evaluate(() => document.activeElement.id === 'deck'));
     await p.fill('#deck', partial);
     check('phone: a draft is counted and saved', (await p.locator('#count').innerText()).startsWith(`${n} of 60`));
     await p.locator('#deck-pick').tap();

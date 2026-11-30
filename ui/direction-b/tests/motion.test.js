@@ -51,7 +51,7 @@ async function ask(p, q, n) {
   await p.evaluate(q => { document.getElementById('q').value = q; }, q); await p.press('#q', 'Enter');
   await p.waitForFunction(n => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= n, n, { timeout: 90000 });
 }
-const done = p => p.waitForFunction(() => !document.querySelector('.xq.intro') && !document.querySelector('.xq.flipping') && !document.querySelector('.xq-out.pending') && !document.querySelector('.lc-wait'), null, { timeout: 90000 });
+const done = p => p.waitForFunction(() => !document.querySelector('.xq.intro') && !document.querySelector('.xq-collapsing') && !document.querySelector('.xq.flipping') && !document.querySelector('.xq-out.pending') && !document.querySelector('.lc-wait'), null, { timeout: 90000 });
 const view = p => p.evaluate(() => { const li = [...document.querySelectorAll('.entry:not(.story-card)')].pop(), x = li.querySelector('.xq');
   const r = n => li.querySelector(n).getBoundingClientRect();
   return { query: li.querySelector('.xq-code').textContent, english: li.querySelector('.xq-en').textContent, exact: (li.querySelector('.xq-out .exact b') || {}).textContent, lean: [...li.querySelectorAll('.lc-state')].map(s => s.textContent.replace(/^\S\s*/, '')),
@@ -107,7 +107,8 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
     check('off: keyboard selection works', v.query.includes('raw_seven') && v.exact === '38962/97527', v);
     check('off: edits never animated either', (await motion(p)) === 0, await saw(p));
     // story question and a deck switch
-    if (!(await p.locator('#moments').evaluate(d => d.open))) await p.locator('#moments-btn').click(); await p.locator('.moment').first().click(); await p.locator('.story-run').click();
+    // B: the moments live behind the header link once you are working
+    if (!(await p.locator('.moment').first().isVisible())) await p.locator('#moments-btn').click(); await p.locator('.moment').first().click(); await p.locator('.story-run').click();
     await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length === 2, null, { timeout: 60000 }); await done(p);
     v = await view(p);
     check('off: a story question appears at once, checked', v.english.startsWith('With Andrew’s NAIC list') && v.exact === '682689/4338220' && v.lean[0] === 'Checked by Lean' && v.midDisplay === 'none', v);
@@ -130,7 +131,7 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
     await ask(p, Q, 1);
     check('on: the introduction plays', (await saw(p)).intro >= 1);
     await done(p);
-    v = await view(p); check('on: ends in the same final state, with the gap', v.english.endsWith('28.48%.') && v.lean[0] === 'Checked by Lean' && v.gap > 100, v);
+    v = await view(p); check('on: ends in the same final state, and the sentence follows the query (no reserved intro row left)', v.english.endsWith('28.48%.') && v.lean[0] === 'Checked by Lean' && v.gap <= 40, v);
     let release;
     const hold = new Promise(resolve => { release = resolve; });
     await p.route('**/api/explain', async route => {
@@ -157,6 +158,7 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
     check('and the terms are interactive straight away', await (async () => { await p.locator('.entry:not(.story-card)').last().locator('.t.r-event.edt').hover(); await p.waitForTimeout(420); return p.locator('.xq-menu').last().isVisible(); })());
     await p.reload(); await p.waitForSelector('.entry:last-child .xq-out');
     check('the unfinished multiline query restores exactly after reload', await p.inputValue('#q') === unfinished);
+    await p.locator('.rail-i').last().click(); await p.waitForTimeout(250);        // B: one answer at a time; bring the earliest one up from the rail
     const earlier = p.locator('.entry').first();
     await earlier.getByRole('button', { name: 'Edit and rerun' }).click();
     check('an earlier answer loads its own DSL into the editable field', await p.inputValue('#q') === Q && await p.locator('#q').evaluate(el => el === document.activeElement));
@@ -166,7 +168,7 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
     await sw(p).check(); check('turning it on stores the choice', (await stored(p)) === '1');
     await ask(p, Q, 3); await p.waitForTimeout(300);
     check('turned back on: the next query animates (a repeat too)', (await saw(p)).intro > before && await p.evaluate(() => !!document.querySelector('.xq.intro')));
-    await done(p); v = await view(p); check('and still ends final and checked', v.exact === '80997/284381' && v.lean[0] === 'Checked by Lean' && v.gap > 100, v);
+    await done(p); v = await view(p); check('and still ends final and checked', v.exact === '80997/284381' && v.lean[0] === 'Checked by Lean' && v.gap <= 40, v);   // B: the settled sentence follows the query (the old check wanted the reserved intro row, the bug this round fixed)
     await p.context().close();
 
     // ---- persistence across reloads, both ways, overriding the device

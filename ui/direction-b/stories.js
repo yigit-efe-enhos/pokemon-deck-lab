@@ -66,33 +66,28 @@
   }
 
   /* ---------- the story card ---------- */
+  // B: the card leads with the claim to test, in one or two sentences. The match background, sources and list links sit
+  // behind one disclosure ("Match context"), and the expert-level explanation of what the question measures is gone.
+  // The claims are framed from the data in data/stories.json only (list contents, results); nothing is attributed to commentators.
+  var COPY = {
+    "andrew-second-budew": [
+      { head: "Did trading an Ultra Ball for a second Budew cost Andrew his opening hand?", body: "NAIC: 1 Budew, 4 Ultra Ball. Worlds: 2 Budew, 3 Ultra Ball. Run both lists and see what the trade did to the opening seven." },
+      { head: "How rare is it for both Budew to be Prized?", body: "In Game 2 both of his Budew were in the Prizes, and he still won. With two copies, how often does that happen?" }
+    ],
+    "brent-no-poffin": [
+      { head: "Four Poffin and none in his opening hand: how unusual?", body: "Brent opened Game 2 of Round 3 without one. Run it to see how often a kept seven misses Poffin on this list." },
+      { head: "Brent’s list against Andrew’s", body: "Both lists run four Poffin. Switch the deck to Andrew’s, then the card to Ultra Ball, to compare their opening sevens." }
+    ]
+  };
   // entry: {kind: "story", story, step}. h: {run(entry), mine(entry), next(entry)}.
   function card(entry, h) {
     var s = story(entry.story), li = el("li", "entry story-card"); li.dataset.id = entry.id;
     if (!s) { li.appendChild(el("p", "note", "This moment is not in the story data any more.")); return li; }
-    var step = s.steps[entry.step] || s.steps[0], mo = step.moment;
+    var step = s.steps[entry.step] || s.steps[0], mo = step.moment, copy = (COPY[s.id] || [])[entry.step] || {};
     var art = el("article", "story"); art.setAttribute("aria-labelledby", "story-h-" + entry.id);
-    art.appendChild(el("p", "story-eyebrow", "Moment from a real match"));
     art.appendChild(el("p", "story-kicker", mo.kicker));
-    var hd = el("h3", null, s.steps.length > 1 && entry.step > 0 ? step.label : s.title); hd.id = "story-h-" + entry.id; art.appendChild(hd);
-    mo.paragraphs.forEach(function (p) {
-      art.appendChild(el("p", "story-p", p.text));
-      var ul = el("ul", "src-list"); ul.setAttribute("aria-label", "Sources");
-      p.sources.forEach(function (src) { var li2 = el("li"); li2.appendChild(sourceLink(src)); ul.appendChild(li2); });
-      art.appendChild(ul);
-    });
-    var note = el("div", "story-note");
-    note.appendChild(el("p", "story-note-h", "What we can ask"));
-    note.appendChild(el("p", null, mo.distinction));
-    art.appendChild(note);
-    var lists = el("p", "story-lists"); lists.appendChild(document.createTextNode("Lists in this question: "));
-    s.decks.forEach(function (id, i) {
-      var d = deck(id); if (!d) return;
-      if (i) lists.appendChild(document.createTextNode(" · "));
-      var a = el("a", "src-plain", d.label); a.href = d.source.url; a.target = "_blank"; a.rel = "noopener noreferrer"; lists.appendChild(a);
-    });
-    art.appendChild(lists);
-    art.appendChild(el("p", "story-prompt", step.prompt));
+    var hd = el("h3", null, copy.head || (s.steps.length > 1 && entry.step > 0 ? step.label : s.title)); hd.id = "story-h-" + entry.id; art.appendChild(hd);
+    art.appendChild(el("p", "story-claim", copy.body || step.prompt));
     var row = el("div", "story-actions");
     var run = el("button", "story-run", "Run the question"); run.type = "button";
     run.addEventListener("click", function () { h.run(entry); });
@@ -101,12 +96,28 @@
     mine.addEventListener("click", function () { h.mine(entry); });
     row.appendChild(mine);
     if (s.steps[entry.step + 1]) {
-      var nx = el("button", "story-next", "Next: " + s.steps[entry.step + 1].label); nx.type = "button";
+      var nx = el("button", "story-next", "Next: " + (((COPY[s.id] || [])[entry.step + 1] || {}).head || s.steps[entry.step + 1].label)); nx.type = "button";
       nx.addEventListener("click", function () { h.next(entry); });
       row.appendChild(nx);
     }
     art.appendChild(row);
     art.appendChild(el("p", "story-mine-note"));
+    var ctx = el("details", "story-context"); ctx.appendChild(el("summary", null, "Match context and sources"));
+    mo.paragraphs.forEach(function (p) {
+      ctx.appendChild(el("p", "story-p", p.text));
+      var ul = el("ul", "src-list"); ul.setAttribute("aria-label", "Sources");
+      p.sources.forEach(function (src) { var li2 = el("li"); li2.appendChild(sourceLink(src)); ul.appendChild(li2); });
+      ctx.appendChild(ul);
+    });
+    ctx.appendChild(el("p", "story-p story-distinction", mo.distinction));
+    var lists = el("p", "story-lists"); lists.appendChild(document.createTextNode("Lists: "));
+    s.decks.forEach(function (id, i) {
+      var d = deck(id); if (!d) return;
+      if (i) lists.appendChild(document.createTextNode(" · "));
+      var a = el("a", "src-plain", d.label); a.href = d.source.url; a.target = "_blank"; a.rel = "noopener noreferrer"; lists.appendChild(a);
+    });
+    ctx.appendChild(lists);
+    art.appendChild(ctx);
     li.appendChild(art);
     return li;
   }

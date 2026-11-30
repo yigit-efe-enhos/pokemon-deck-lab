@@ -260,7 +260,6 @@
       if (!item.binding && !item.queryLevel) {
         p.appendChild(el("p", "lc-scope", "This probability sits inside the answer above. Lean checked this part only; any arithmetic or comparison built on top of it comes from the engine."));
       }
-      p.appendChild(el("p", "lc-note", "Lean counts from the deck list and card facts the engine resolved; it does not re-read your list or the card database."));
     } else if (c.status === "disagreement") {
       checked();
       p.appendChild(el("p", "lc-frac", c.reason === "request-mismatch" ?

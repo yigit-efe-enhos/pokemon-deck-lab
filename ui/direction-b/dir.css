@@ -101,3 +101,91 @@ html[data-motion="off"] .open-b { display: none; }
 /* the term-edit menu opens over the pinned prompt, never under it; scrolling to an option leaves room for the prompt */
 .xq-menu, .xq-menu-line { z-index: 12; }
 .scroll { scroll-padding-bottom: 5.6rem; }
+
+/* ======================= round 2: use the whole stage, say less, make errors impossible to miss ======================= */
+:root { --ease: cubic-bezier(.23, 1, .32, 1); --err: #b3261e; --err-dark: #6e0f0a; }
+
+/* panels and cards run the full width of the stage instead of hugging the left */
+.console .story, .console .lc-panel, .console .xq-out .pnote, .console .xq-out .rnote, .console .xq-out .diag, .console .err, .console .why { max-width: none; }
+.console .xq-en { max-width: min(100%, 100ch); }
+.xq-out .line { gap: .15rem .9rem; }
+.xq-out .exact i { font-style: normal; color: var(--soft); margin-left: .6ch; }
+.xq-out .exact i::before { content: "≈ "; }
+.xq-out:not(.multi-deck) .onwhich:not(.fb) { display: none; }       /* the deck is already named in the header and the footer */
+
+/* why: two columns on a wide stage, with room to breathe */
+.console .lc-panel { padding: 1rem 1.4rem 1.1rem; margin: .8rem 0 .4rem; font: 400 14.5px/1.55 var(--prose); columns: 2 26rem; column-gap: 2.2rem; border-radius: 0 6px 6px 0; }
+.console .lc-panel > *, .console .lc-panel .lc-counting { break-inside: avoid; }
+.console .lc-panel p { margin: .35rem 0; }
+.console .lc-panel .lc-counting { margin-top: 0; padding-top: 0; border-top: 0; }
+.console .lc-panel details { break-inside: avoid; margin: .3rem 0; }
+.console .lc-panel summary { cursor: pointer; }
+
+/* printings: one quiet line that opens downward */
+.console .xq-out .pnote { padding: 0; border: 0; background: none; margin: .7rem 0 0; display: grid; gap: .3rem; }
+.pnote-i { border: 1px solid color-mix(in srgb, var(--blue) 40%, transparent); background: var(--blue-wash); border-radius: 6px; overflow: hidden; }
+.pnote-i summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .45rem .8rem; min-height: 36px; font: 600 12.5px var(--mono); }
+.pnote-i summary::-webkit-details-marker { display: none; }
+.pnote-i summary::before { content: "▸"; color: var(--blue); transition: transform .16s var(--ease); }
+.pnote-i[open] summary::before { transform: rotate(90deg); }
+.pnote-i summary:hover { background: color-mix(in srgb, var(--blue) 10%, transparent); }
+.pnote-i summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.pn-h { color: var(--blue); }
+.pn-atom { font-weight: 500; padding: .05rem .55rem; border-radius: 999px; background: #fff; border: 1px solid var(--rule); }
+.pnote-i p { margin: 0; padding: .1rem 1rem .85rem 2.2rem; font: 400 14px/1.55 var(--prose); max-width: 90ch; }
+
+/* the story card */
+.story-card:not(.story-show) { display: none; }
+html.story-pending .entry.current { display: none; }
+.console .story { padding: 1.3rem 1.6rem 1.4rem; border-left: 4px solid var(--shell); border-radius: 0 8px 8px 0; box-shadow: 0 1px 0 rgba(15, 23, 42, .05); }
+.story-kicker { margin: 0 0 .5rem; font: 500 12px/1.4 var(--mono); color: var(--soft); }
+.console .story h3 { margin: 0 0 .5rem; font: 600 26px/1.25 var(--prose); font-variation-settings: "opsz" 26; max-width: 30ch; text-wrap: balance; }
+.story-claim { margin: 0 0 1.1rem; font: 400 17px/1.55 var(--prose); max-width: 62ch; color: var(--ink); }
+.story-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.story-actions button { min-height: 40px; transition: transform .14s var(--ease), background .14s, color .14s; }
+.story-actions button:active:not(:disabled) { transform: scale(.97); }
+.story-mine-note { margin: .5rem 0 0; font: 400 12px/1.4 var(--mono); color: var(--soft); }
+.story-mine-note:empty { display: none; }
+.story-context { margin-top: 1.1rem; border-top: 1px solid var(--rule); padding-top: .7rem; }
+.story-context summary { cursor: pointer; font: 600 12.5px var(--mono); color: var(--soft); min-height: 28px; display: flex; align-items: center; gap: .5rem; }
+.story-context summary::before { content: "▸"; transition: transform .16s var(--ease); }
+.story-context[open] summary::before { transform: rotate(90deg); }
+.story-context .story-p { font-size: 15.5px; max-width: 80ch; }
+.story-lists { margin: .4rem 0 0; font: 400 12.5px var(--mono); color: var(--soft); }
+.story-card.story-ran .story-claim, .story-card.story-ran .story-run, .story-card.story-ran .story-context, .story-card.story-ran .story-mine-note { display: none; }
+.story-card.story-ran .story { padding: .8rem 1.4rem .9rem; }
+.story-card.story-ran .story h3 { font-size: 19px; margin-bottom: .6rem; max-width: none; }
+.story-card.story-ran .story-kicker { margin-bottom: .2rem; }
+
+/* the deck panel: status line, a disclosure for the long scope, and room */
+.issues { height: auto; min-height: 3.1rem; max-height: 10rem; padding: .2rem 0 .4rem; }
+.issues .ok { display: flex; align-items: center; gap: .5rem; padding: .6rem 1rem .25rem; color: var(--soft); font-size: 12.5px; }
+.issues .ok::before { content: "✓"; color: var(--teal); font-weight: 700; }
+.issues .check-scope { margin: 0; padding: 0 1rem .4rem 2.05rem; color: var(--soft); font-size: 12px; line-height: 1.5; }
+.issues .check-scope summary { cursor: pointer; min-height: 24px; display: flex; align-items: center; width: fit-content; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.issues .check-scope summary:hover { color: var(--ink); text-decoration-color: var(--ink); }
+.issues .check-scope p { margin: .3rem 0 0; }
+
+/* errors: a red box, in your face, with nothing moving */
+.console .err, .console .xq-out .diag, .console .lc-alert {
+  margin: 1.1rem 0 0; padding: 1.2rem 1.5rem; background: var(--err); color: #fff; border: 3px solid var(--err-dark); border-radius: 6px;
+  font: 600 17px/1.5 var(--mono); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .16); animation: none !important; transition: none !important; }
+.console .err::before, .console .xq-out .diag::before { content: "Error"; display: block; margin-bottom: .45rem; font: 800 22px/1.2 var(--mono); letter-spacing: 0; }
+.console .err ul { margin: .7rem 0 0; padding-left: 1.2rem; }
+.console .err button { color: #fff; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.console .xq-out .diag { max-width: none; }
+.issues .none, .issues button.iss:not(.note) { background: var(--err); color: #fff; border-bottom: 1px solid var(--err-dark); }
+.issues .none { padding: .8rem 1rem; font-weight: 600; font-size: 13px; }
+.issues button.iss:not(.note) { padding: .7rem 1rem .7rem 4.2rem; font: 600 13px/1.45 var(--mono); }
+.issues button.iss:not(.note):hover { background: #9d1f18; }
+.issues button.iss:not(.note) .rn, .issues button.iss:not(.note) .fix, .issues button.iss:not(.note) .row { color: #fff; }
+.issues button.iss:not(.note) .fix, .issues button.iss:not(.note) .row { opacity: .9; font-weight: 500; }
+
+/* which Prolog term means which phrase: a highlight, in both directions (the arrows are off when Animate is off) */
+.xq .t.hot, .xq-en .ph.hot { outline: 2px solid color-mix(in srgb, var(--c) 45%, transparent); outline-offset: 2px; border-radius: 3px; }
+html[data-motion="off"] .xq-arrows { display: none; }
+
+.story-card { border-bottom: 0; padding-bottom: .4rem; }
+.story:has(.story-mine:disabled) .story-mine-note { display: none; }
+.story-mine:disabled { cursor: not-allowed; }
+.console .story h3 { max-width: 38ch; }

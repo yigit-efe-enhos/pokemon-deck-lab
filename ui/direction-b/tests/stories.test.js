@@ -34,17 +34,11 @@ const read = e => e.evaluate(li => ({
   trail: [...li.querySelectorAll('.story-trail tr')].slice(1).map(r => [...r.children].map(c => c.textContent.trim()).join(' | '))
 }));
 async function pick(p, e, role, optionText, { browseFirst = false } = {}) {
-  // B: the pinned prompt covers the foot of the stage, so bring the term to the top first (a menu opens below its term)
-  await e.locator('.t.r-' + role + '.edt').first().evaluate(n => n.scrollIntoView({ block: 'start' })); await p.waitForTimeout(120);
   await e.locator('.t.r-' + role + '.edt').first().hover(); await p.waitForTimeout(420);
   const opt = e.locator('.xq-opt', { hasText: optionText }).first();
   await opt.scrollIntoViewIfNeeded();
   const bb = await opt.boundingBox();
-  // B: the stage is narrower, so a straight line from the term to the option can cross a neighbouring term and open its menu;
-  // go into the menu directly under the term first, then down to the option
-  const tb = await e.locator('.t.r-' + role + '.edt').first().boundingBox(), mb = await e.locator('.xq-menu:not([hidden])').first().boundingBox();
-  if (tb && mb) await p.mouse.move(Math.min(Math.max(tb.x + tb.width / 2, mb.x + 8), mb.x + mb.width - 8), mb.y + 6, { steps: 6 });
-  await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 8 }); await p.waitForTimeout(300);
+  await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 10 }); await p.waitForTimeout(300);
   let seen = null; if (browseFirst) seen = await read(e);
   await opt.click(); await settle(p);
   return seen;
@@ -69,7 +63,7 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     check('moment opens by keyboard; focus lands on Run', await p.evaluate(() => document.activeElement.classList.contains('story-run')));
 
     // ---- story 1: the card, its sources and the Prize-vs-opening-seven distinction
-    const card = await p.locator('.story-card').first().innerText();
+    const card = await p.locator('.story-card').first().textContent();   // B: the match context sits behind a disclosure
     check('card: the match moment is about Prize cards', /both of Andrew Hedrick’s Budew ended up in his Prize cards/.test(card), card.slice(0, 300));
     check('card: says the question is about the opening seven, not Prizes', /Prized Budew never reaches the opening seven/.test(card) && /the seven cards you keep at the start/.test(card), card);
     const links = await p.locator('.story-card a').evaluateAll(as => as.map(a => ({ t: a.textContent, h: a.href, rel: a.rel, target: a.target })));
@@ -121,7 +115,7 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     check('my list: the editor still holds exactly the player’s list', (await p.inputValue('#deck')) === mine && (await p.inputValue('#deck-name')) === 'mine');
     await pick(p, e, 'deck', 'Andrew’s Worlds list'); r = await read(e);
     check('from my list the deck slot still reaches the story lists', r.query.includes('andrew_worlds') && r.exact === '677615/2275048', r);
-    await p.reload(); await p.waitForSelector('.xq-out', { timeout: 30000 }); await p.waitForTimeout(600);
+    await p.reload(); await p.waitForSelector('.entry.current .xq-out', { timeout: 30000 });   // B shows one answer at a time await p.waitForTimeout(600);
     check('after a reload the player’s list survives', (await p.inputValue('#deck')) === mine && (await p.inputValue('#deck-name')) === 'mine');
     check('after a reload the story and its answers are restored with their checks', (await p.locator('.story-card').count()) === 1 && (await p.locator('.entry:not(.story-card) .lc-state').count()) === 2 && (await p.locator('.lc-state').first().innerText()).includes('Checked by Lean'));
     // a typed question can name a story list
@@ -133,14 +127,16 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     const short = mine.replace('4 Dreepy TWM 128', '3 Dreepy TWM 128');
     await p.fill('#deck', short);
     await p.waitForFunction(() => /isn’t ready yet/.test(document.querySelector('.story-mine-note').textContent), null, { timeout: 30000 });
-    check('an invalid list disables “my list” and says why', /isn’t ready yet/.test(await p.locator('.story-mine-note').innerText()));
-    await p.locator('.story-run').click(); await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length === 4); await settle(p);
+    check('an invalid list disables “my list” and says why', /isn’t ready yet/.test(await p.locator('.story-mine-note').last().textContent()));   // B: shown as the disabled button's tooltip
+    // B: a restored session shows its answers; the moment comes back from the header link
+    await p.click('#moments-btn'); await p.locator('.moment').first().click(); await p.waitForSelector('.story-card.story-show');
+    await p.locator('.story-card.story-show .story-run').click(); await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length === 4); await settle(p);
     r = await read(last(p));
     check('the story still runs, without offering the invalid list', r.exact === '682689/4338220' && !(await p.locator('.xq-opt .lab').allInnerTexts().catch(() => [])).includes('my list'));
     check('the invalid list is exactly as the player left it', (await p.inputValue('#deck')) === short);
 
     // Follow Andrew's second step through the same browser route, then edit its card and deck.
-    await p.locator('.story-next', { hasText: 'both Budew are Prized' }).click();
+    await p.locator('.story-card.story-show .story-next', { hasText: 'Prized' }).click();
     await p.locator('.story-card').last().locator('.story-run').click();
     await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length === 5);
     await settle(p);
@@ -172,7 +168,7 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     p.on('pageerror', e2 => { console.log('pageerror:', e2.message); fails++; });
     await p.goto(srv.url); await p.waitForSelector('.moment');
     await openMoment(p, 'Brent played four');
-    let c1 = await p.locator('.story-card').last().innerText();
+    let c1 = await p.locator('.story-card').last().textContent();
     const l1 = await p.locator('.story-card').last().locator('a').evaluateAll(as => as.map(a => a.href));
     check('Round 3: Madsen, Game 2, no Poffin, recovered', /Round 3, Game 2/.test(c1) && /Oscar Madsen/.test(c1) && /no Buddy-Buddy Poffin in his opening hand/.test(c1) && /Recon Directive/.test(c1), c1);
     check('Round 3: footage and recap are Round 3’s, not the semifinal’s', l1.some(h => /iEM8bQbnA90&t=15560s/.test(h)) && l1.some(h => /#round-3-tonisson-vs-madsen/.test(h)) && !l1.some(h => /qwBID2ApsOY|top-4/.test(h)), l1);
@@ -181,7 +177,7 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     check('Round 3 answer: a kept seven misses Poffin 62.12%', r.english === 'With Brent’s Worlds list, the probability that my kept opening hand does not contain Buddy-Buddy Poffin is 62.12%.' && r.exact === '1413165/2275048' && r.lean[0] === 'Checked by Lean', r);
     await p.locator('.story-next').click(); await settle(p);
     await p.waitForFunction(() => document.querySelectorAll('.story-card').length === 2);
-    const c2 = await p.locator('.story-card').last().innerText(), l2 = await p.locator('.story-card').last().locator('a').evaluateAll(as => as.map(a => a.href));
+    const c2 = await p.locator('.story-card').last().textContent(), l2 = await p.locator('.story-card').last().locator('a').evaluateAll(as => as.map(a => a.href));
     check('semifinal: Top 4 against Andrew, with none of Round 3’s facts', /Top 4 \(semifinal\)/.test(c2) && /Andrew Hedrick/.test(c2) && /Crushing Hammer flips/.test(c2) && /different match from Round 3/.test(c2) && !/Madsen|Recon Directive|Game 2/.test(c2), c2);
     check('semifinal: footage and recap are the semifinal’s', l2.some(h => /qwBID2ApsOY&t=36875s/.test(h)) && l2.some(h => /#top-4-tonisson-vs-hedrick/.test(h)) && !l2.some(h => /iEM8bQbnA90|round-3/.test(h)), l2);
     await p.locator('.story-card').last().locator('.story-run').click(); await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length === 2); await settle(p);

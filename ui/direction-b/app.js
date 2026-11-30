@@ -141,15 +141,17 @@
     if (st.ok) {
       issuesEl.appendChild(el("div", "ok", "All rows read. The engine accepts this list."));
       var scope = st.checks || {};
-      issuesEl.appendChild(el("p", "check-scope", "Checked 60 cards, at least one Basic Pokémon, copy limits, ACE SPEC and Radiant Pokémon limits, and printing eligibility in the " +
+      var more = el("details", "check-scope"); more.appendChild(el("summary", null, "What was checked"));
+      more.appendChild(el("p", null, "Checked 60 cards, at least one Basic Pokémon, copy limits, ACE SPEC and Radiant Pokémon limits, and printing eligibility in the " +
         (scope.catalogDate ? "Standard catalog dated " + scope.catalogDate : "pinned Standard catalog") + "."));
       if (scope.unknownEligibilityDates) {
-        issuesEl.appendChild(el("p", "check-scope", "First tournament eligibility dates are unknown for " +
+        more.appendChild(el("p", null, "First tournament eligibility dates are unknown for " +
           scope.unknownEligibilityDates + (scope.unknownEligibilityDates === 1 ? " printing." : " printings.")));
       }
       if (scope.bansVerified === false) {
-        issuesEl.appendChild(el("p", "check-scope", "Event-specific rules and the ban list require a separate check."));
+        more.appendChild(el("p", null, "Event-specific rules and the ban list require a separate check."));
       }
+      issuesEl.appendChild(more);
       rowNotes.forEach(function (n) {
         if (n.correction) return;
         var b = document.createElement("button"); b.type = "button"; b.className = "iss note";
@@ -506,12 +508,14 @@
     var box = el("div", "pnote");
     checks.forEach(function (c) {
       c.printingMatches.forEach(function (pm) {
-        var p = el("p"); p.appendChild(el("b", null, "Depends on the imported printings. "));
+        var d = el("details", "pnote-i"), sm = el("summary");
+        sm.appendChild(el("span", "pn-h", "Depends on the imported printings")); sm.appendChild(el("span", "pn-atom", pm.atom));
+        d.appendChild(sm);
         var lib = libDeckById(c.deck), unver = lib && lib.printings && lib.printings.status === "unverified";
-        p.appendChild(document.createTextNode(pm.atom + " uses catalog data associated with printings. Matched in " + deckInfo(entry, c.deck).short + " · " +
+        d.appendChild(el("p", null, pm.atom + " uses catalog data associated with printings. Matched in " + deckInfo(entry, c.deck).short + " · " +
           (pm.printings.length ? pm.printings.map(function (x) { return (x.name ? x.name + " " + x.printing : printingLabel(entry, c.deck, x.id)) + " ×" + x.qty; }).join(", ") : "no printing") + "." +
           (unver ? " The example list’s printings are unverified (as displayed by Limitless), so check them if the answer matters." : "")));
-        box.appendChild(p);
+        box.appendChild(d);
       });
     });
     return box;
@@ -579,8 +583,7 @@
     if (!host) return false;
     var info = deckInfo(entry, c.deck), sec = el("div", "lc-counting");
     sec.appendChild(el("p", "lc-h", "The counting"));
-    sec.appendChild(el("p", null, "Counted on " + info.deckName + "."));
-    var fr = el("p", "lc-frac"); fr.appendChild(document.createTextNode("Exact fraction: ")); fr.appendChild(el("b", null, c.racket.fraction)); sec.appendChild(fr);
+    if (c.status !== "agreement") { var fr = el("p", "lc-frac"); fr.appendChild(document.createTextNode("Exact fraction: ")); fr.appendChild(el("b", null, c.racket.fraction)); sec.appendChild(fr); }
     sec.appendChild(el("p", "lc-note", "Deck revision: " + info.deckNote + "."));
     handCountInto(sec, c);
     if (c.printings) {
@@ -630,7 +633,7 @@
         if (c.kind === "probability" || (c.kind === "number" && c.exact.indexOf("/") >= 0)) {
           var x = el("span", "exact");
           x.innerHTML = c.kind === "probability"
-            ? esc(c.var) + " = <b>" + esc(c.exact) + "</b> exactly (" + esc(c.display.replace(/ \(.*\)$/, "")) + " rounded for display)"
+            ? esc(c.var) + " = <b>" + esc(c.exact) + "</b> <i>" + esc(c.display.replace(/ \(.*\)$/, "")) + "</i>"
             : esc(c.var) + " = <b>" + esc(c.exact) + "</b> exactly (" + esc(c.display.replace(/^.*?\(/, "").replace(/\)$/, "")) + ")";
           line.appendChild(x);
         } else line.appendChild(el("span", "binding", c.var + " = " + c.display));
@@ -683,9 +686,11 @@
     var rn = rowNotesFor(entry); if (rn) out.appendChild(rn);
     var meta = el("div", "line");
     var decks = r.status === "error" && entry.rev === null ? "" : decksPhrase(entry, res);
-    var kind = r.status === "error" ? "no answer" : isEstimate ? "seeded simulation" : "exact, from the engine";
+    var kind = r.status === "error" ? "no answer" : isEstimate ? "seeded simulation" : "exact";
     var secs = res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s" : "";
-    meta.appendChild(el("span", null, (decks ? decks + " · " : "") + kind + secs));
+    var multi = (decks && / and /.test(decks)) || entry.fallback || entry.mine || entry.bind;   // two decks, a stand-in, or the player's own list (its revision matters)
+    meta.appendChild(el("span", null, (multi ? decks + " · " : "") + kind + secs));
+    out.classList.toggle("multi-deck", !!multi);
     meta.appendChild(editAndRerun(entry));
     if (!counted && !isLib(entry) && r.status === "values" &&
         /^\s*prob\([^,]+,\s*\w+,\s*in_play\(\w+\),\s*reach_basic(?:_with_pad)?\(\w+\),\s*P\)\s*\.\s*$/.test(res.query)) {
