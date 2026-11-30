@@ -96,11 +96,24 @@ def deck_state(segs):
         return {"ok": False, "stage": "size", "issues": [], "message": fin[0][6:].strip().replace("cannot finalize " + segs[1]["stmt"][9:-2] + ": ", "")}
     return {"ok": True, "stage": "ready", "issues": [], "message": None}
 
+NOTE = re.compile(r"^.*?:(\d+): note: (.*)$")
+
+def import_notes(segs):
+    """What the importer did that the pasted text does not say, per row (a mistyped name read from its
+    set and number, a bare Basic Energy name, one eligible printing chosen among several)."""
+    out = []
+    for line in segs[0]["out"]:
+        m = NOTE.match(line)
+        if m:
+            out.append({"line": int(m.group(1)), "message": m.group(2)})
+    return out
+
 def api_check(body):
     name, text = body.get("name", "deck"), body.get("text", "")
     internal, stmts, _ = load_deck(name, text)
     segs, ms = run_repl(stmts)
     st = deck_state(segs)
+    st["notes"] = import_notes(segs)
     st["ms"] = ms
     return st
 

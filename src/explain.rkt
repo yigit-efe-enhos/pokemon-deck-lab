@@ -662,6 +662,23 @@
         (solve-goals sess goals)))
     (values (cond [(null? sols) 'false] [(null? vars) 'true] [else 'values]) vars sols (get-output-string out) #f)))
 
+;; Selectors whose answer depends on which printing of a card was imported (HP and Rule Box can differ
+;; between printings of one name). For each such selector, the imported printings it matched, with copies.
+(define printing-dependent-rx #px"^(hp_at_most|rulebox)")
+(define (printing-matches request)
+  (define atoms (hash-ref request 'atoms '()))
+  (define rows (hash-ref request 'printings '()))
+  (for/list ([a (in-list atoms)] [i (in-naturals)]
+             #:when (regexp-match? printing-dependent-rx a))
+    (hasheq 'atom a
+            'printings (for/list ([r (in-list rows)]
+                                  #:when (char=? #\1 (string-ref (hash-ref r 'flags) i)))
+                         (define c (card-or-fail (string->symbol (hash-ref r 'id))))
+                         ;; the card as imported: its name and printing, not what was pasted
+                         (hasheq 'id (hash-ref r 'id) 'qty (hash-ref r 'qty)
+                                 'name (card-name c)
+                                 'printing (if (card-set-code c) (format "~a ~a" (card-set-code c) (card-number c)) (hash-ref r 'id)))))))
+
 ;; Explain and evaluate one query in a session.
 (define (explain-query sess src #:check-opening? [check-opening? #f])
   (define goals
@@ -675,14 +692,16 @@
      (define options (for/hash ([t (with-option-phrases sess src pre-terms)]) (values (hash-ref t 'id) (hash-ref t 'edits))))
      (define checks '())
      (define checked-requests (make-hash))
-     (define (record-opening! request racket-answer)
-       (hash-ref! checked-requests (cons request racket-answer)
+     (define (record-opening! request racket-answer deck-name)
+       (hash-ref! checked-requests (list request racket-answer deck-name)
                   (lambda ()
                     (define id (hash-count checked-requests))
                     (define check (compare-opening-check request racket-answer))
                     (set! checks
                           (cons (hash-set* check
                                            'id id
+                                           'deck (symbol->string deck-name)
+                                           'printingMatches (printing-matches request)
                                            'scope "opening_probability"
                                            'observation (hash-ref request 'observation)
                                            'event (hash-ref request 'event)
@@ -721,13 +740,24 @@
                          result))]))
 
 ;; Request: {query, deck?: {name, text}, edit?: {term, slot, text}, edits?: [{term, slot, text}, ...]}
+;; What the importer did that the pasted text does not say (a mistyped name read from its set and
+;; number, a bare Basic Energy name, one eligible printing chosen among several): per deck, per row.
+(define import-notes (make-parameter (make-hasheq)))
+(define (record-import-notes! name notes)
+  (define parsed
+    (for*/list ([n (in-list notes)] [m (in-value (regexp-match #px"^[^:]*:([0-9]+): note: (.*)$" n))] #:when m)
+      (hasheq 'line (string->number (cadr m)) 'message (caddr m))))
+  (when (pair? parsed) (hash-set! (import-notes) name parsed)))
 (define (explain-request req)
   (define extra (extra-decks req))
   (parameterize ([deck-labels (hash-ref extra 'labels)] [deck-notes (hash-ref extra 'notes)]
                  [deck-choices (hash-ref extra 'choices)] [deck-registry (hash-ref extra 'lazy)]
-                 [deck-problems (make-hasheq)])
+                 [deck-problems (make-hasheq)] [import-notes (make-hasheq)])
     (define skipped (box (hash-ref extra 'issues)))
-    (define r (explain-problem-message (explain-request* req (hash-ref extra 'decks) skipped)))
+    (define r0 (explain-problem-message (explain-request* req (hash-ref extra 'decks) skipped)))
+    (define r (if (and (hash-ref r0 'ok #f) (positive? (hash-count (import-notes))))
+                  (hash-set r0 'deckNotes (for/hasheq ([(k v) (in-hash (import-notes))]) (values k v)))
+                  r0))
     (if (and (hash-ref r 'ok #f) (pair? (unbox skipped)))
         (hash-set r 'deckIssues (reverse (unbox skipped)))
         r)))
@@ -790,7 +820,9 @@
     (with-handlers ([exn:pdl? (lambda (e)
                                 (note-problem! (car nt) (if (string=? (string-trim (cdr nt)) "") "empty" (exn-message e)))
                                 (set-box! skipped (cons (hasheq 'name (symbol->string (car nt)) 'message (exn-message e)) (unbox skipped))))])
-      (hash-set! (session-env sess) (car nt) (deck-finalize (import-deck-text (car nt) (cdr nt) "list")))))
+      (define nb (box '()))
+      (hash-set! (session-env sess) (car nt) (deck-finalize (import-deck-text (car nt) (cdr nt) "list" #:notes nb)))
+      (record-import-notes! (car nt) (unbox nb))))
   (define dk (hash-ref req 'deck #f))
   (define deck-error
     (and (hash? dk)

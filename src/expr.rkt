@@ -225,8 +225,12 @@
   (define-values (q _id) (run-event-prob deck obs ev #f))
   q)
 
+;; The hook receives the name of the deck the answer was computed on, so a result is tied to
+;; the deck that produced it and two decks with identical cards never share one check.
 (define (event-pval deck obs ev)
-  (define-values (q id) (run-event-prob deck obs ev (current-opening-check)))
+  (define hook (current-opening-check))
+  (define-values (q id)
+    (run-event-prob deck obs ev (and hook (lambda (request answer) (hook request answer (deck-name deck))))))
   (if id (opening-pval q id) (pval q)))
 
 ;; ---- attack / Energy primitives ------------------------------------------
