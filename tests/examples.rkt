@@ -29,11 +29,27 @@
 (define (norm s) (string-trim (regexp-replace* #px"[0-9]+ ms" s "N ms")))
 
 ;; ---- the data itself
-(test-case "the inventory is all here: 23 workspace examples and 7 REPL recipes, unique ids"
-  (check-equal? (length examples) 30)
-  (check-equal? (length (workspace)) 23)
+(test-case "the inventory is all here: 24 workspace examples and 7 REPL recipes, unique ids"
+  (check-equal? (length examples) 31)
+  (check-equal? (length (workspace)) 24)
   (check-equal? (length (recipes)) 7)
-  (check-equal? (length (remove-duplicates (map (lambda (e) (hash-ref e 'id)) examples))) 30))
+  (check-equal? (length (remove-duplicates (map (lambda (e) (hash-ref e 'id)) examples))) 31))
+
+(test-case "the Andrew comparison reports both deck inputs and each pilot's setup coverage"
+  (define e (by-id "andrew-budew-ultra-ball"))
+  (define result (hash-ref (ask (hash-ref e 'dsl)) 'result))
+  (define coverage (hash-ref result 'setupCoverage))
+  (check-equal? (map (lambda (c) (hash-ref c 'deck)) coverage) '("andrew_worlds" "andrew_budew_swap"))
+  (for ([c coverage] [balls '(3 4)])
+    (define cards (hash-ref c 'cards))
+    (define (card name) (findf (lambda (row) (equal? (hash-ref row 'name) name)) cards))
+    (check-equal? (hash-ref c 'seat) "first")
+    (check-equal? (hash-ref c 'horizon) 1)
+    (check-equal? (hash-ref c 'trials) 10000)
+    (check-equal? (hash-ref (card "Ultra Ball") 'copies) balls)
+    (check-equal? (hash-ref (card "Ultra Ball") 'status) "used")
+    (check-equal? (hash-ref (card "Lillie's Determination") 'status) "unused")
+    (check-equal? (hash-ref (card "Meowth ex") 'status) "unsupported")))
 
 (test-case "every example belongs to a group, has a question, what it needs, a result and a cost"
   (define gids (map (lambda (g) (hash-ref g 'id)) groups))
@@ -74,7 +90,7 @@
       (check-regexp-match #px"\\briley\\b" (hash-ref e 'dsl)))))
 
 ;; ---- re-run all 23 against this commit
-(test-case "all 23 workspace examples give the recorded result"
+(test-case "all 24 workspace examples give the recorded result"
   (for ([e (workspace)])
     (define id (hash-ref e 'id))
     (define want (hash-ref e 'observed))

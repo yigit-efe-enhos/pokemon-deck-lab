@@ -446,6 +446,30 @@
       out.appendChild(report);
     });
   }
+  function setupCoverageInto(out, coverage, entry) {
+    var statuses = {
+      used: "Modeled · pilot attempts it when applicable",
+      unused: "Modeled · pilot leaves it unused",
+      unsupported: "Effect outside this model"
+    };
+    coverage.forEach(function (run) {
+      var deck = deckInfo(entry, run.deck).short;
+      var details = el("details", "setup-coverage");
+      details.appendChild(el("summary", null, "Why? Setup coverage on " + deck));
+      details.appendChild(el("p", null, "Scenario " + run.scenario + " · pilot " + run.pilot));
+      var list = el("ul");
+      run.cards.forEach(function (card) {
+        var row = el("li", null, card.name + " ×" + card.copies + " · " + statuses[card.status]);
+        row.dataset.status = card.status; list.appendChild(row);
+      });
+      details.appendChild(list);
+      if (run.steps && run.steps.length) {
+        var steps = el("details"); steps.appendChild(el("summary", null, "Pilot steps"));
+        steps.appendChild(el("pre", null, run.steps.join("\n"))); details.appendChild(steps);
+      }
+      out.appendChild(details);
+    });
+  }
   function deckTag(di, small) {
     var s = el("span", "onwhich" + (di.fallback ? " fb" : ""), "on " + di.short);
     s.title = di.fallback ? "Riley’s deck stands in here: the list you asked for could not be used." : "The deck this answer was computed on";
@@ -650,6 +674,7 @@
       if (isEstimate) estimateInto(out, r.output, entry);
       else out.appendChild(el("pre", null, r.output.replace(/\s+$/, "")));
     }
+    setupCoverageInto(out, r.setupCoverage || [], entry);
     var dl = deltaNote(entry); if (dl) { dl.className = "delta-x"; out.appendChild(dl); }
     if (entry.story) { recordTrail(entry); var tt = trailTable(entry); if (tt) out.appendChild(tt); }
     if (isLib(entry) && !entry.edited) out.appendChild(el("p", "story-hint", "Hover or focus an outlined part of the query above to change it: the list, the card or the hand."));

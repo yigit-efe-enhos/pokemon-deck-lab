@@ -1,5 +1,5 @@
 // Browser checks for the Insert example picker: what it shows, what it inserts, the deck it uses, the
-// recipes it copies, and a rerun of all 23 workspace examples through the real UI against the results
+// recipes it copies, and a rerun of all 24 workspace examples through the real UI against the results
 // recorded when they were first executed. Starts its own server (real Lean checker).
 // Usage: node ui/workspace/tests/examples.test.js   (PLAYWRIGHT=/path/to/playwright if not installed locally)
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
@@ -61,7 +61,7 @@ const lastEntry = p => p.locator('.entry:not(.story-card)').last();
   try {
     // ============================================================ what the picker shows
     let p = await page(b, srv.url);
-    check('the data is all here: 23 workspace examples, 7 recipes', WS.length === 23 && REC.length === 7);
+    check('the data is all here: 24 workspace examples, 7 recipes', WS.length === 24 && REC.length === 7);
     check('three ways to open it are offered', (await p.locator('#ex-open').isVisible()) && (await p.locator('#example').isVisible()) && (await p.locator('#welcome-examples').isVisible()));
     await openPicker(p);
     check('it asks the question the player has', /What can this language tell me about my deck\?/.test(await p.locator('.pk-sub').innerText()));
@@ -71,7 +71,7 @@ const lastEntry = p => p.locator('.entry:not(.story-card)').last();
     check('shared variables are named and explained', /Shared variables: Card, Copies/.test(await detailText(p)) && (await p.locator('.pk-code .v.sh').count()) >= 3);
     const heads = (await p.locator('.pk-sec h3').allTextContents());   // the page upper-cases them with CSS
     check('groups are in question language, relational first, recipes last', heads[0] === 'Ask which cards match' && heads[heads.length - 1] === 'Command-line recipes' && heads.includes('Look up the catalog') && heads.includes('Check and edit a deck') && heads.includes('Simulate several turns'), heads);
-    check('all 23 workspace examples and all 7 recipes are listed, in order', (await p.locator('.pk-sec:not(.pk-recipes) .pk-item').count()) === 23 && (await p.locator('.pk-recipes .pk-item').count()) === 7);
+    check('all 24 workspace examples and all 7 recipes are listed, in order', (await p.locator('.pk-sec:not(.pk-recipes) .pk-item').count()) === 24 && (await p.locator('.pk-recipes .pk-item').count()) === 7);
     const chips = await p.locator('.pk-chip').allInnerTexts();
     check('every capability is a chip', ['Shared variables', 'Catalog', 'Deck edits & legality', 'Opening-hand odds', 'Simulations', 'Metrics & policies'].every(c => chips.includes(c)) && chips[0] === 'All', chips);
     await p.locator('.pk-chip', { hasText: 'Metrics & policies' }).click();
@@ -130,7 +130,7 @@ const lastEntry = p => p.locator('.entry:not(.story-card)').last();
     // ---- inserting with my deck, and what that must not touch
     const before = await p.inputValue('#deck'), savedBefore = await p.evaluate(() => localStorage.getItem('dl.deck'));   // before anything is inserted
     await openPicker(p); await pick(p, 'second-ace-spec'); d = await detailText(p);
-    check('a deck-changing example says it edits a temporary copy and not my list', /Edits a temporary copy/.test(d) && /ace_probe/.test(d) && /not touched/.test(d) && (await codeText(p)).startsWith('copy(mine, ace_probe)'));
+    check('a deck-changing example says it edits a temporary copy for one run', /Edits a temporary copy/.test(d) && /ace_probe/.test(d) && /inside this one run/.test(d) && (await codeText(p)).startsWith('copy(mine, ace_probe)'));
     await p.locator('.pk-insert').click();
     check('the note stays with it after inserting', /temporary copy \(ace_probe\)/.test(await p.locator('#ex-ctx-note').innerText()));
     check('inserting an example leaves my draft alone', (await p.inputValue('#deck')) === before && (await p.evaluate(() => localStorage.getItem('dl.deck'))) === savedBefore);
@@ -151,6 +151,11 @@ const lastEntry = p => p.locator('.entry:not(.story-card)').last();
     await p.fill('#deck-name', 'ace_probe'); await p.waitForTimeout(300);
     await openPicker(p); await pick(p, 'second-ace-spec');
     check('if my deck is named like the temporary copy, the copy is renamed', (await codeText(p)).startsWith('copy(ace_probe, ace_probe_x)') && (await codeText(p)).includes('remove(ace_probe_x'), await codeText(p));
+    await p.keyboard.press('Escape');
+    await p.fill('#deck-name', 'andrew_budew_swap');
+    await openPicker(p); await p.selectOption('#pk-deck', 'riley');
+    await pick(p, 'andrew-budew-ultra-ball');
+    check('the fixed Worlds example gives its temporary copy a fresh name alongside my list', (await codeText(p)).startsWith('copy(andrew_worlds, andrew_budew_swap_x)'));
     await p.keyboard.press('Escape'); await p.fill('#deck-name', 'mine');
     await p.context().close();
 
@@ -194,7 +199,7 @@ const lastEntry = p => p.locator('.entry:not(.story-card)').last();
     check('every example inserts exactly its DSL, and every suggested change applies and undoes', badChips.length === 0, badChips);
     await p.context().close();
 
-    // ============================================================ all 23, through the real UI, against the recorded results
+    // ============================================================ all 24, through the real UI, against the recorded results
     p = await page(b, srv.url);
     const bad = [], disagree = [], shown = {};
     for (const e of WS) {
@@ -211,11 +216,42 @@ const lastEntry = p => p.locator('.entry:not(.story-card)').last();
       if (e.observed.status === 'false' && !/false/.test(txt)) bad.push(e.id + ': a false result is not shown as false');
       if (e.observed.status === 'error' && !/Undefined|ACE SPEC/.test(txt)) bad.push(e.id + ': the diagnostic is not shown');
       if (e.observed.status === 'values' && e.observed.rows.length > 1 && (await lastEntry(p).locator('.xq-out tr').count()) !== e.observed.rows.length + 1) bad.push(e.id + ': several answers are not shown as rows');
+      if (e.id === 'andrew-budew-ultra-ball') {
+        const entry = lastEntry(p), estimates = entry.locator('.estimate-report');
+        const labels = await estimates.locator('.est-h').allInnerTexts();
+        const rates = await estimates.locator('tr:nth-child(2)').allInnerTexts();
+        check('the Andrew swap shows two named turn-one estimates, each with trials and a Wilson interval',
+          labels.length === 2 && labels.every(s => /10000 trials.*95% Wilson/.test(s)) &&
+          /Worlds/i.test(labels[0]) && /andrew_budew_swap/.test(labels[1]) &&
+          /87\.13%.*86\.459%.*87\.772%/s.test(rates[0]) && /79\.19%.*78\.383%.*79\.974%/s.test(rates[1]), { labels, rates });
+        const panels = entry.locator('details.setup-coverage');
+        check('each simulation has a Why? panel about its own setup', await panels.count() === 2);
+        for (const [i, copies] of [3, 4].entries()) {
+          const panel = panels.nth(i);
+          await panel.locator('summary').first().click();
+          const used = await panel.locator('li[data-status="used"]').allInnerTexts();
+          const unused = await panel.locator('li[data-status="unused"]').allInnerTexts();
+          const unsupported = await panel.locator('li[data-status="unsupported"]').allInnerTexts();
+          check('Why? identifies effects used, available and outside the model on deck ' + (i + 1),
+            used.some(s => s.includes('Ultra Ball ×' + copies)) && used.some(s => s.includes('Poké Pad')) &&
+            used.some(s => s.includes('Buddy-Buddy Poffin')) && unused.some(s => s.includes('Lillie')) &&
+            unsupported.some(s => s.includes('Meowth ex')));
+        }
+      }
     }
-    check('all 23 workspace examples, run through the picker and the page, give the recorded result', bad.length === 0, bad);
+    check('all 24 workspace examples, run through the picker and the page, give the recorded result', bad.length === 0, bad);
     check('no Lean check disagreed with the engine on any of them', disagree.length === 0, disagree);
     check('the lead example showed three rows', (await p.evaluate(() => 1)) && /Budew/.test(shown['riley-basic-pairs']) && /Dreepy/.test(shown['riley-basic-pairs']) && /Munkidori/.test(shown['riley-basic-pairs']));
     check('the empty result says false, as a result', /false/.test(shown['riley-no-three-of-basic']));
+    await openPicker(p); await pick(p, 'andrew-budew-ultra-ball'); await p.locator('.pk-insert').click();
+    const edited = (await p.inputValue('#q')).replaceAll('(budew)', '(dreepy)');
+    await p.fill('#q', edited);
+    const rerun = p.waitForResponse(r => r.url().endsWith('/api/explain') && r.request().method() === 'POST');
+    await p.click('#run');
+    const answer = await (await rerun).json();
+    check('editing the target reruns both odds and both simulated decks', answer.query === edited &&
+      answer.result.status === 'values' && answer.result.rows[0].every(c => c.display !== '28.48%' && c.display !== '15.74%') &&
+      answer.result.setupCoverage.every(c => c.pilot === 'reach_basic_with_ultra(dreepy)'));
     await p.context().close();
 
     // ============================================================ the journey: several rows, change a condition, another deck

@@ -212,11 +212,13 @@
   (has #rx"lillie \\[enabled\\]: Lillie's Determination x4" out)
   (has #rx"bench_from_hand \\[enabled\\]: .*Budew x2" out)
   (has #rx"Implemented in the lab but not played by this pilot:.*\n *pad: Poké Pad x4" out)
-  (has #rx"Trainers: .*Ultra Ball x3" out)
+  (has #rx"ultra_ball: Ultra Ball x3" out)
+  (has #rx"Trainers: .*Judge x1" out)
   ;; Dunsparce's effects are unmodeled, yet it is searchable by Poffin (Basic, HP 60)
   (has #rx"Buddy-Buddy Poffin \\(Basic, HP <= 70\\): .*Dunsparce x1" out)
   (has #rx"Poké Pad \\(Pokémon without a Rule Box\\): .*Drakloak x4" out)
-  (check-false (regexp-match? #rx"Dragapult ex x3" (cadr (regexp-match #rx"Poké Pad \\(Pokémon without a Rule Box\\): ([^\n]*)" out)))))
+  (check-false (regexp-match? #rx"Dragapult ex x3" (cadr (regexp-match #rx"Poké Pad \\(Pokémon without a Rule Box\\): ([^\n]*)" out))))
+  (has #rx"Ultra Ball \\(any Pokémon, simulator\\): .*Dragapult ex x3" out))
 
 (test-case "paste a decklist straight into the REPL"
   (define out (session-output (string-append "paste(p).\n" riley-text "\nend.\nfinalize(p).\ncount(p, pokemon, N).\n")))

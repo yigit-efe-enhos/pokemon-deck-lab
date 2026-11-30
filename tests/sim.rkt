@@ -133,6 +133,79 @@
   (define-values (r2 g2) (run o 'second 1 "dragapult_recon_unused" "in_play(dragapult_ex)"))
   (check-false (and (memq 'lillies_determination (map ci-name (gs-hand g2))) #t)))
 
+(define (define-ultra-pilot name preceding discard search)
+  (define source
+    (format "pilot(~a, setup(active(prefer(dreepy), otherwise(first_basic)), bench(none)), turn(1, ~atry(ultra_ball(discard(prefer(~a)), search(~a))))).\n"
+            name preceding discard search))
+  (has #rx"true" (session-output source)))
+
+(test-case "Ultra Ball cannot spend itself or pay only one other card"
+  (define-ultra-pilot "ultra_short" (apply string-append (make-list 5 "try(bench_from_hand(basic)), "))
+    "or(pokemon, trainer, energy)" "prefer(budew)")
+  (define o (order '(dreepy dreepy dreepy dreepy dunsparce budew ultra_ball)
+                   prizes6 '(psychic_energy budew crispin)))
+  (define-values (_ g) (run o 'first 1 "ultra_short"))
+  (check-equal? (length (gs-slots g)) 6)
+  (check-equal? (map ci-name (gs-hand g)) '(psychic_energy ultra_ball))
+  (check-equal? (gs-discard g) '())
+  (check-equal? (map ci-name (gs-deck g)) '(budew crispin)))
+
+(test-case "Ultra Ball pays visible priorities and can fetch an Evolution with a Rule Box"
+  (define-ultra-pilot "ultra_find" "" "basic_energy, judge" "prefer(crispin, dragapult_ex, budew)")
+  (define o (order '(dreepy ultra_ball fire_energy judge night_stretcher risky_ruins bosss_orders)
+                   prizes6 '(unfair_stamp budew crispin dragapult_ex)))
+  (define-values (r g) (run o 'first 1 "ultra_find" "in_hand(dragapult_ex)"))
+  (check-equal? r #(#t))
+  (check-equal? (map ci-name (gs-discard g)) '(judge fire_energy ultra_ball))
+  (check-equal? (sort (map ci-name (gs-deck g)) symbol<?) '(budew crispin))
+  (check-equal? (slot-tops g) '((dreepy))))
+
+(test-case "same visible hand pays the same Ultra Ball cost when the target is prized"
+  (define hand (map inst '(dreepy ultra_ball fire_energy psychic_energy judge night_stretcher risky_ruins)))
+  (define shared-prizes (map inst (take prizes6 5)))
+  (define budew (inst 'budew))
+  (define filler (inst 'crispin))
+  (define draw (inst 'unfair_stamp))
+  (define (deal prize live) (append hand shared-prizes (list prize draw live)))
+  (define-values (live-result live) (run (deal filler budew) 'first 1 "reach_basic_with_ultra(budew)" "in_play(budew)"))
+  (define-values (prized-result prized) (run (deal budew filler) 'first 1 "reach_basic_with_ultra(budew)" "in_play(budew)"))
+  (check-equal? live-result #(#t))
+  (check-equal? prized-result #(#f))
+  (check-equal? (gs-discard live) (gs-discard prized))
+  (check-equal? (length (gs-discard prized)) 3)
+  (check-equal? (last (gs-prizes prized)) budew)
+  (check-equal? (map car (slot-tops live)) '(dreepy budew)))
+
+(test-case "Ultra Ball can take nothing with a legal target, but still pays and shuffles"
+  (define-ultra-pilot "ultra_fail" "" "ultra_ball" "none")
+  (define o (order '(dreepy ultra_ball ultra_ball ultra_ball judge night_stretcher risky_ruins)
+                   prizes6 '(unfair_stamp budew judge crispin darkness_energy drakloak)))
+  (define deck-orders
+    (for/list ([seed (in-range 1 9)])
+      (parameterize ([current-pseudo-random-generator (make-pseudo-random-generator)])
+        (random-seed seed)
+        (define-values (r g) (run o 'first 1 "ultra_fail" "in_hand(budew)"))
+        (check-equal? r #(#f))
+        (check-equal? (map ci-name (gs-discard g)) '(ultra_ball ultra_ball ultra_ball))
+        (check-equal? (sort (map ci-name (gs-deck g)) symbol<?)
+                      '(budew crispin darkness_energy drakloak judge))
+        (map ci-serial (gs-deck g)))))
+  (check-true (> (length (remove-duplicates deck-orders)) 1))
+  (define o-empty (order '(dreepy ultra_ball ultra_ball ultra_ball judge night_stretcher risky_ruins)
+                         prizes6 '(unfair_stamp)))
+  (define-values (_ g) (run o-empty 'first 1 "ultra_fail"))
+  (check-equal? (gs-discard g) '())
+  (check-equal? (count (lambda (c) (eq? (ci-name c) 'ultra_ball)) (gs-hand g)) 3))
+
+(test-case "Ultra Ball cannot use hidden conditions and requires the simulator"
+  (define out
+    (session-output
+     (string-append
+      "pilot(peek_ultra, setup(active(prefer(budew), otherwise(first_basic)), bench(none)), turn(1, unless(in_prizes(budew), try(ultra_ball(discard(prefer(basic_energy)), search(prefer(budew))))))).\n"
+      "prob(riley, on_the_play_ultra, in_play(budew), reach_basic_with_ultra(budew), P).\n")))
+  (has #rx"hidden-information reference `in_prizes" out)
+  (has #rx"exact opening-turn engine does not implement Ultra Ball.*labeled estimate" out))
+
 ;; ---- public REPL: estimates are labeled, with trials, seed and uncertainty ---------------------
 (test-case "simulate prints a labeled estimate with trials, seed and intervals"
   (define out (session-output "simulate(riley, dragapult_by_three, in_play(dragapult_ex), dragapult_with_recon, 3000, 99).\n"))

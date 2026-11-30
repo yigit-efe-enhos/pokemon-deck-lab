@@ -1,7 +1,7 @@
 #lang racket/base
 ;; Seeded simulation on explicit labeled cards, for multi-turn questions the exact
 ;; engine does not cover. It interprets the SAME compiled pilots as the exact
-;; engine (bench_from_hand, poffin, pad, lillie) plus evolve and recon, over
+;; engine (bench_from_hand, poffin, pad, lillie) plus Ultra Ball, evolve and recon, over
 ;; physical decks with real shuffles, real prizes and a real deck order.
 ;;
 ;; Results are ESTIMATES: every report prints trial count, seed and a 95% interval.
@@ -80,6 +80,9 @@
   (cond [(string<? na nb) #t] [(string<? nb na) #f]
         [else (symbol<? (ci-pid a) (ci-pid b))]))
 (define (pick-first cards) (and (pair? cards) (car (sort cards card<?))))
+(define (pick-preferred cards prefs [eligible? (lambda (c) #t)])
+  (for/or ([f (in-list prefs)])
+    (pick-first (filter (lambda (c) (and (eligible? c) (matches? f c))) cards))))
 (define (hand-find g pred) (pick-first (filter pred (gs-hand g))))
 (define (hand-remove! g c) (set-gs-hand! g (remove c (gs-hand g) eq?)))
 (define (discard! g c) (set-gs-discard! g (cons c (gs-discard g))))
@@ -107,17 +110,34 @@
           [else (loop (cdr ps) remaining)])))
     (set-gs-deck! g (shuffle-list (gs-deck g)))))
 
+(define (search-to-hand! g prefs eligible?)
+  (define found (pick-preferred (gs-deck g) prefs eligible?))
+  (when found
+    ;; The found card is revealed before it enters hand. The quiet opponent
+    ;; has no actions or state that respond to that reveal.
+    (set-gs-deck! g (remove found (gs-deck g) eq?))
+    (set-gs-hand! g (cons found (gs-hand g))))
+  (set-gs-deck! g (shuffle-list (gs-deck g))))
+
 (define (do-pad g prefs)
   (define pd (hand-find g (lambda (k) (eq? (ci-name k) 'poke_pad))))
   (when pd
     (hand-remove! g pd) (discard! g pd)
-    (define found
-      (for/or ([f (in-list prefs)])
-        (pick-first (filter (lambda (k) (and (pad-eligible? k) (matches? f k))) (gs-deck g)))))
-    (when found
-      (set-gs-deck! g (remove found (gs-deck g) eq?))
-      (set-gs-hand! g (cons found (gs-hand g))))
-    (set-gs-deck! g (shuffle-list (gs-deck g)))))
+    (search-to-hand! g prefs pad-eligible?)))
+
+(define (do-ultra-ball g discard-prefs search-prefs)
+  (define ball (hand-find g (lambda (c) (eq? (ci-name c) 'ultra_ball))))
+  (when (and ball (pair? (gs-deck g)))
+    ;; Commit only once two other cards have been chosen from the hand.
+    ;; Neither choice depends on the content of the deck or the Prizes.
+    (define remaining (remove ball (gs-hand g) eq?))
+    (define first (pick-preferred remaining discard-prefs))
+    (define second (and first (pick-preferred (remove first remaining eq?) discard-prefs)))
+    (when second
+      (for ([c (in-list (list ball first second))])
+        (hand-remove! g c)
+        (discard! g c))
+      (search-to-hand! g search-prefs (lambda (c) (eq? 'pokemon (card-category (card-of c))))))))
 
 (define (do-lillie g seat)
   (define l (hand-find g (lambda (k) (eq? (ci-name k) 'lillies_determination))))
@@ -170,6 +190,7 @@
     [(bench_from_hand) (do-bench g (cadr act))]
     [(poffin) (do-poffin g (cadr act) (caddr act))]
     [(pad) (do-pad g (cadr act))]
+    [(ultra_ball) (do-ultra-ball g (cadr act) (caddr act))]
     [(lillie) (do-lillie g seat)]
     [(evolve) (do-evolve g (cadr act))]
     [(recon) (do-recon g (cadr act) checkpoint)]))

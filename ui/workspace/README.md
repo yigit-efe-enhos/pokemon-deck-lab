@@ -247,12 +247,17 @@ estimate, slow), and a **Make it your own** list of changes to try.
   `./bin/pdl repl [--catalog slice] <<'PDL' ... PDL` to run from the project folder, with the session as
   recorded.
 
-The data is `data/examples.json` (30 entries from the audited inventory, with the result each recorded when it
+The data is `data/examples.json` (31 entries, with the result each recorded when it
 was first executed, groups, `{deck}` question templates and the suggested changes). It does not depend on
 the temporary inventory file. Add an entry and the picker, the chips and the tests pick it up.
 
-    raco test tests/examples.rkt                 # all 23 workspace examples and all 7 recipes against this commit
-    node ui/workspace/tests/examples.test.js     # the picker, deck rewriting, temporary copies, recipes, the same 23 through the page
+    raco test tests/examples.rkt                 # all 24 workspace examples and all 7 recipes against this commit
+    node ui/workspace/tests/examples.test.js     # the picker, deck rewriting, temporary copies, recipes, all 24 in the browser
+
+The **Andrew Budew versus Ultra Ball** comparison keeps Andrew's Worlds list and changes one card
+in a temporary copy. It returns exact odds for the kept seven and two turn-one estimates, each
+with a deck label, trial count and 95% Wilson interval. Open **Why?** for the setup effects
+the selected pilot attempts, other modeled effects and relevant effects outside the model.
 
 `tests/examples.rkt` reruns every workspace example through the explainer the browser calls and compares status,
 variables, exact rows, printed output and diagnostics with the recorded result; runs every recipe as the exact

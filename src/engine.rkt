@@ -71,6 +71,8 @@
                  [(pad) (for ([f (in-list (cadr a))]) (atom-idx (sel-and pad-eligible-filter f)))
                         (atom-idx 'poke_pad)]
                  [(lillie) (atom-idx 'lillies_determination)]
+                 [(ultra_ball)
+                  (pdl-fail "the exact opening-turn engine does not implement Ultra Ball; use simulate(...), which gives a labeled estimate")]
                  [else (pdl-fail "the exact engine does not implement `~a` (it needs evolution timing and deck order); use simulate(...), which gives a labeled estimate" (car a))])]
         [(if) (for-each atom-idx (cond-atoms (cadr n))) (collect-nodes (caddr n))]
         [else (void)])))

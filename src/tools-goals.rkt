@@ -6,7 +6,7 @@
 (require racket/list racket/string
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "expr.rkt" "prob.rkt"
          "pilot.rkt" "engine.rkt")
-(provide print-printings print-describe print-coverage print-catalog-info)
+(provide print-printings print-describe print-coverage print-catalog-info setup-effect-coverage)
 
 (define (pct q) (format-percent q))
 
@@ -83,6 +83,7 @@
         (cons 'recon (lambda (c) (and (memq 'ability-recon-directive (card-tags c)) #t)))
         (cons 'poffin (lambda (c) (eq? (card-name-id c) 'buddy_buddy_poffin)))
         (cons 'pad (lambda (c) (eq? (card-name-id c) 'poke_pad)))
+        (cons 'ultra_ball (lambda (c) (eq? (card-name-id c) 'ultra_ball)))
         (cons 'lillie (lambda (c) (eq? (card-name-id c) 'lillies_determination)))))
 
 (define (poffin-searchable? c) (and (basic-pokemon? c) (card-hp c) (<= (card-hp c) 70)))
@@ -93,13 +94,40 @@
     (format "~a x~a" (card-name (lookup-name (car e))) (cdr e))))
 (define (join-or-none l) (if (null? l) "none" (string-join l ", ")))
 
+(define setup-effect-tags
+  '(search search-energy draw hand-shuffle-draw bench-trigger-search ability-search ability-draw recover))
+
+;; Setup effects only. Basic bench placement and an evolution card's ability to
+;; evolve are separate from the named effect printed on the card.
+(define (setup-effect-coverage d sc cp)
+  (filter-map
+   (lambda (entry)
+     (define c (lookup-name (car entry)))
+     (define action
+       (for/first ([ac (in-list action-cards)]
+                   #:unless (memq (car ac) '(bench_from_hand evolve))
+                   #:when ((cdr ac) c))
+         (car ac)))
+     (define relevant? (or action (ormap (lambda (t) (memq t setup-effect-tags)) (card-tags c))))
+     (and relevant?
+          (hasheq 'name (card-name c)
+                  'copies (cdr entry)
+                  'status
+                  (cond [(not action) "unsupported"]
+                        [(and (memq action (compiled-pilot-actions cp))
+                              (memq action (scenario-effects sc))
+                              (not (and (eq? action 'lillie) (eq? (scenario-seat sc) 'first)
+                                        (= (scenario-horizon sc) 1))))
+                         "used"]
+                        [else "unused"]))))
+   (deck-name-entries d)))
+
 ;; sc: scenario or #f; cp: compiled pilot or #f
 (define (print-coverage d sc cp)
   (printf "Effect coverage for deck ~a~a\n" (deck-name d)
           (if cp (format " under pilot ~a~a" (compiled-pilot-name cp) (if sc (format ", scenario ~a" (scenario-name sc)) "")) ""))
   (define used (if cp (compiled-pilot-actions cp) '()))
   (define enabled (if sc (scenario-effects sc) '()))
-  (define roled '())   ; names that have at least one implemented role
   (printf "  Executable here (the pilot plays these; the scenario enables them):\n")
   (for ([a (in-list used)])
     (define ns (names-of d (cdr (assq a action-cards))))
@@ -122,4 +150,6 @@
           (join-or-none trainers) (join-or-none specials) (join-or-none pokemon))
   (printf "  Searchable by implemented searches (legal and fetchable, whether or not their own effect is modeled):\n")
   (printf "    Buddy-Buddy Poffin (Basic, HP <= 70): ~a\n" (join-or-none (names-of d poffin-searchable?)))
-  (printf "    Poké Pad (Pokémon without a Rule Box): ~a\n" (join-or-none (names-of d pad-searchable?))))
+  (printf "    Poké Pad (Pokémon without a Rule Box): ~a\n" (join-or-none (names-of d pad-searchable?)))
+  (printf "    Ultra Ball (any Pokémon, simulator): ~a\n"
+          (join-or-none (names-of d (lambda (c) (eq? (card-category c) 'pokemon))))))

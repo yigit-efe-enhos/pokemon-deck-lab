@@ -29,9 +29,19 @@
   // deck: {name (as the engine knows it), label (as a sentence says it)}
   function rewrite(e, deck) {
     var param = parameterized(e), dsl = e.dsl, vars = e.variations || [], name = param ? deck.name : "riley";
-    // a temporary copy must never share a name with the deck the player chose
-    if (param) temporaryNames(e.dsl).forEach(function (t) {
-      if (t === deck.name) { var re = new RegExp("\\b" + t + "\\b", "g"); dsl = dsl.replace(re, t + "_x"); vars = vars.map(function (v) { return { label: v.label, from: v.from.replace(re, t + "_x"), to: v.to.replace(re, t + "_x") }; }); }
+    // A temporary copy must have its own name, even in an example with a fixed source list.
+    var taken = new Set((hooks ? hooks.decks() : [deck]).map(function (d) { return d.name; }));
+    var copies = temporaryNames(e.dsl);
+    copies.forEach(function (t) {
+      if (!taken.has(t)) return;
+      var fresh = t + "_x";
+      while (taken.has(fresh) || copies.indexOf(fresh) >= 0) fresh += "_x";
+      taken.add(fresh);
+      var re = new RegExp("\\b" + t + "\\b", "g");
+      dsl = dsl.replace(re, fresh);
+      vars = vars.map(function (v) {
+        return { label: v.label, from: v.from.replace(re, fresh), to: v.to.replace(re, fresh) };
+      });
     });
     function sub(s) { return param ? s.replace(/\briley\b/g, name) : s; }
     function ph(s) { return s.replace(/\{deck\}/g, name); }
@@ -202,7 +212,7 @@
       D.appendChild(deckLine(e));
       if (r.deckChanging) {
         var tmp = el("p", "pk-tmp"); tmp.appendChild(el("b", null, "Edits a temporary copy. "));
-        tmp.appendChild(document.createTextNode("It changes " + temporaryNames(e.dsl).join(", ") + ", a copy made inside this one run; the deck you chose and your list in the editor are not touched."));
+        tmp.appendChild(document.createTextNode("It changes " + temporaryNames(r.dsl).join(", ") + ", a copy made inside this one run."));
         D.appendChild(tmp);
       }
       D.appendChild(el("h4", null, "The query, ready to edit"));
@@ -265,7 +275,7 @@
     if (e.mode !== "workspace") return;
     var d = chosen(), r = rewrite(e, d);
     E.dialog.close();
-    hooks.insert({ id: e.id, text: r.dsl, question: r.question, variations: r.variations, deckLabel: d.label, deckChanging: r.deckChanging, parameterized: r.parameterized, temporary: temporaryNames(e.dsl), deckId: d.id,
+    hooks.insert({ id: e.id, text: r.dsl, question: r.question, variations: r.variations, deckLabel: d.label, deckChanging: r.deckChanging, parameterized: r.parameterized, temporary: temporaryNames(r.dsl), deckId: d.id,
       // Riley stands in only when the player did not choose a deck in the picker and their own list cannot be used
       fallback: !st.explicit && d.id === "riley" && hooks.fallback ? hooks.fallback() : "" });
   }

@@ -44,7 +44,9 @@
     preference: { prefer: ["filter*"] },
     fallback: { otherwise: ["active"] },
     step: { when: ["event", "step*"], unless: ["event", "step*"], phase: [], try: ["action"] },
-    action: { bench_from_hand: ["filter"], poffin: ["preference", "limit"], pad: ["preference"], evolve: [], recon: ["preference"] },
+    action: { bench_from_hand: ["filter"], poffin: ["preference", "limit"], pad: ["preference"], ultra_ball: ["ultra*"], evolve: [], recon: ["preference"] },
+    ultra: { discard: ["preference"], search: ["search"] },
+    search: { prefer: ["filter*"] },
     limit: { limit: [] }
   };
   var atoms = {
@@ -55,7 +57,8 @@
     event: "true false",
     seat: "first second",
     opponent: "quiet",
-    effect: "bench_from_hand poffin pad lillie evolve recon",
+    effect: "bench_from_hand poffin pad ultra_ball lillie evolve recon",
+    search: "none",
     active: "first_basic none",
     bench: "none",
     step: "finish",

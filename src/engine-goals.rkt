@@ -2,11 +2,12 @@
 ;; REPL glue for pilots, scenarios and opening-turn queries.
 (require racket/list racket/string
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "expr.rkt" "prob.rkt"
-         "pilot.rkt" "engine.rkt" "sim.rkt")
+         "pilot.rkt" "engine.rkt" "sim.rkt" "tools-goals.rkt")
 (provide make-engine-state engine-goal? solve-engine-goal est-run-exact est-scenario! est-compile est-scenario+pilot
-         est-scenario-list est-pilot-list)
+         est-scenario-list est-pilot-list current-setup-coverage)
 
 (struct est (scenarios pilots procs))
+(define current-setup-coverage (make-parameter #f))
 (define (make-engine-state) (est (make-hasheq) (make-hasheq) (make-hasheq)))
 ;; Defined scenarios and pilot definitions, for listing legal alternatives (sorted by name).
 (define (est-scenario-list st) (sort (hash-values (est-scenarios st)) symbol<? #:key scenario-name))
@@ -135,6 +136,7 @@
   (define enabled-cards
     (append (if (memq 'poffin (scenario-effects sc)) '(buddy_buddy_poffin) '())
             (if (memq 'pad (scenario-effects sc)) '(poke_pad) '())
+            (if (memq 'ultra_ball (scenario-effects sc)) '(ultra_ball) '())
             (if (memq 'lillie (scenario-effects sc)) '(lillies_determination) '())))
   (define names
     (for/list ([e (in-list (deck-name-entries deck))]
@@ -198,6 +200,19 @@
      (for ([cp cps]) (check-enabled cp sc))
      (define H (scenario-horizon sc))
      (define rs (for/list ([cp cps]) (simulate-trials deck (scenario-seat sc) H cp ev trials seed)))
+     (define record-coverage (current-setup-coverage))
+     (when record-coverage
+       (for ([inst (in-list insts)] [cp (in-list cps)])
+         (record-coverage
+          (hasheq 'deck (symbol->string (deck-name deck))
+                  'scenario (symbol->string (scenario-name sc))
+                  'seat (symbol->string (scenario-seat sc))
+                  'horizon H
+                  'pilot (term->string inst)
+                  'cards (setup-effect-coverage deck sc cp)
+                  'steps (render-compiled cp)
+                  'trials trials
+                  'seed seed))))
      (print-sim-header deck sc event (car insts) (car cps) trials seed)
      (define (rate-line label what counts r k)
        (define-values (p lo hi) (wilson-interval (vector-ref counts k) trials))

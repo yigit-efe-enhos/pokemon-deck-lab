@@ -1403,6 +1403,72 @@
    ]
   },
   {
+   "id": "andrew-budew-ultra-ball",
+   "category": "simulation",
+   "question": "What changes if I swap one Budew for a fourth Ultra Ball in Andrew’s Worlds list?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "copy(andrew_worlds, andrew_budew_swap),\nremove(andrew_budew_swap, 1, asc_16),\nadd(andrew_budew_swap, 1, meg_131),\nfinalize(andrew_budew_swap),\nprob(andrew_worlds, kept_seven, in_hand(budew), WorldsOpening),\nprob(andrew_budew_swap, kept_seven, in_hand(budew), SwapOpening),\nsimulate(andrew_worlds, on_the_play_ultra, in_play(budew), reach_basic_with_ultra(budew), 10000, 2026),\nsimulate(andrew_budew_swap, on_the_play_ultra, in_play(budew), reach_basic_with_ultra(budew), 10000, 2026).",
+   "prerequisites": [
+    "Starts with Andrew’s Worlds list. The second list changes only one Budew ASC 16 into one Ultra Ball MEG 131. Both lists pass the lab’s deck checks.",
+    "Both turn-one runs go first with a quiet opponent, no bonus draws and six hidden Prizes.",
+    "The pilot puts Budew Active if held, leaves the Bench empty during setup, and draws for turn. It then tries a Budew from hand, Buddy-Buddy Poffin, Poké Pad and Ultra Ball in that order until Budew is in play.",
+    "For Ultra Ball, the pilot prefers Basic Energy for each of the two discards, then cards other than Budew. The search takes Budew only from the live deck. Open Why? to see which card effects the pilot uses."
+   ],
+   "resultKind": "mixed",
+   "expected": "Two Budew / three Ultra Ball: 28.48% exact in a kept seven, 87.13% estimated in play at the end of turn one (95% Wilson interval 86.459%–87.772%). One Budew / four Ultra Ball: 15.74% exact, 79.19% estimated (78.383%–79.974%). Each estimate uses 10,000 trials with seed 2026.",
+   "cost": {
+    "classification": "quick"
+   },
+   "capabilities": [
+    "copy/2",
+    "remove/3",
+    "add/3",
+    "finalize/1",
+    "prob/4",
+    "simulate/6",
+    "Ultra Ball search",
+    "Wilson intervals"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "status": "values",
+    "variables": [
+     "WorldsOpening",
+     "SwapOpening"
+    ],
+    "rows": [
+     {
+      "WorldsOpening": "80997/284381",
+      "SwapOpening": "682689/4338220"
+     }
+    ],
+    "printed": "ESTIMATE (seeded simulation on labeled cards; not an exact value)\nQuestion: P(in_play(budew)) for each own turn 1..1, going first (on the play)\nDeck andrew_worlds (60 cards), kept seven, six hidden prizes, opponent quiet (no state-changing play)\nScenario on_the_play_ultra: enabled actions: bench_from_hand, poffin, pad, ultra_ball\nPilot reach_basic_with_ultra(budew) (expanded; it reads only the hand and the board):\n    setup: Active = first of [budew] held, otherwise first_basic; Bench: nothing\n    own turn 1:\n        if not(in_play(budew)):\n            try bench_from_hand(budew)\n        if not(in_play(budew)):\n            try poffin(prefer(budew), limit(1))\n        if not(in_play(budew)):\n            try pad(prefer(budew))\n        if not(in_play(budew)):\n            try bench_from_hand(budew)\n        if not(in_play(budew)):\n            try ultra_ball(discard(prefer(basic_energy, not(budew))), search(prefer(budew)))\n            try bench_from_hand(budew)\nTrials: 10000   seed: 2026   interval: 95% Wilson\nTwo measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some observed moment up to then. Observed moments: after setup, after each own-turn draw, after each completed action, after each individual Recon activation, and at turn end.\n    at end of turn 1: 87.13%   [86.459%, 87.772%]\n    ever reached by turn 1: 87.13%   [86.459%, 87.772%]\nExcluded effects that could matter (counted, drawn, prized, shuffled, never played): Crispin x2, Dudunsparce x1, Fezandipiti ex x1, Lillie's Determination x4, Special Red Card x1, Unfair Stamp x1\nESTIMATE (seeded simulation on labeled cards; not an exact value)\nQuestion: P(in_play(budew)) for each own turn 1..1, going first (on the play)\nDeck andrew_budew_swap (60 cards), kept seven, six hidden prizes, opponent quiet (no state-changing play)\nScenario on_the_play_ultra: enabled actions: bench_from_hand, poffin, pad, ultra_ball\nPilot reach_basic_with_ultra(budew) (expanded; it reads only the hand and the board):\n    setup: Active = first of [budew] held, otherwise first_basic; Bench: nothing\n    own turn 1:\n        if not(in_play(budew)):\n            try bench_from_hand(budew)\n        if not(in_play(budew)):\n            try poffin(prefer(budew), limit(1))\n        if not(in_play(budew)):\n            try pad(prefer(budew))\n        if not(in_play(budew)):\n            try bench_from_hand(budew)\n        if not(in_play(budew)):\n            try ultra_ball(discard(prefer(basic_energy, not(budew))), search(prefer(budew)))\n            try bench_from_hand(budew)\nTrials: 10000   seed: 2026   interval: 95% Wilson\nTwo measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some observed moment up to then. Observed moments: after setup, after each own-turn draw, after each completed action, after each individual Recon activation, and at turn end.\n    at end of turn 1: 79.19%   [78.383%, 79.974%]\n    ever reached by turn 1: 79.19%   [78.383%, 79.974%]\nExcluded effects that could matter (counted, drawn, prized, shuffled, never played): Crispin x2, Dudunsparce x1, Fezandipiti ex x1, Lillie's Determination x4, Special Red Card x1, Unfair Stamp x1",
+    "seededEstimate": true
+   },
+   "workspaceDecks": [
+    "andrew_worlds"
+   ],
+   "group": "sim",
+   "variations": [
+    {
+     "label": "Go second",
+     "from": "on_the_play_ultra",
+     "to": "on_the_draw_ultra"
+    },
+    {
+     "label": "Try Dreepy",
+     "from": "(budew)",
+     "to": "(dreepy)"
+    },
+    {
+     "label": "More trials",
+     "from": "10000",
+     "to": "20000"
+    }
+   ]
+  },
+  {
    "id": "dragapult-recon-paired",
    "category": "simulation",
    "question": "How much does using Recon Directive change the chance of having Dragapult ex in play at the end of my third turn, on the same deals?",
@@ -1459,7 +1525,7 @@
     "The first report inventories the deck without a pilot. The second uses the named scenario/pilot. Searchable means eligible to be fetched; cards' own effects can still be unmodeled."
    ],
    "resultKind": "deterministic",
-   "expected": "The pilot uses bench placement, Poffin and Lillie. Evolution, Recon and Pad are available elsewhere. Ultra Ball and Judge effects are unmodeled. Poffin and Pad list different eligible targets.",
+   "expected": "The pilot uses bench placement, Poffin and Lillie. Evolution, Recon, Pad and Ultra Ball are available elsewhere. Judge is unmodeled. Each search has its own eligible targets.",
    "cost": {
     "classification": "quick",
     "measuredMs": 836
@@ -1474,7 +1540,7 @@
     "interface": "workspace POST /api/explain logic → bin/pdl explain",
     "elapsedMs": 836,
     "status": "true",
-    "printed": "Effect coverage for deck riley\n  Executable here (the pilot plays these; the scenario enables them):\n    (no pilot given)\n  Implemented in the lab but not played by this pilot:\n    bench_from_hand: Budew x2, Dreepy x4, Dunsparce x1, Fezandipiti ex x1, Meowth ex x1, Munkidori x2\n    evolve: Dragapult ex x3, Drakloak x4, Dudunsparce x1\n    recon: Drakloak x4\n    poffin: Buddy-Buddy Poffin x4\n    pad: Poké Pad x4\n    lillie: Lillie's Determination x4\n  Effects NOT implemented (these cards are still legal, counted, drawn, prized and shuffled):\n    Trainers: Boss's Orders x3, Crispin x2, Crushing Hammer x4, Judge x1, Night Stretcher x3, Risky Ruins x2, Rosa's Encouragement x1, Ultra Ball x3, Unfair Stamp x1\n    Special Energy: none\n    Pokémon with abilities/rules (attacks and abilities are not modeled for any Pokémon): none\n  Searchable by implemented searches (legal and fetchable, whether or not their own effect is modeled):\n    Buddy-Buddy Poffin (Basic, HP <= 70): Budew x2, Dreepy x4, Dunsparce x1\n    Poké Pad (Pokémon without a Rule Box): Budew x2, Drakloak x4, Dreepy x4, Dudunsparce x1, Dunsparce x1, Munkidori x2\nEffect coverage for deck riley under pilot reach_basic, scenario on_the_draw\n  Executable here (the pilot plays these; the scenario enables them):\n    bench_from_hand [enabled]: Budew x2, Dreepy x4, Dunsparce x1, Fezandipiti ex x1, Meowth ex x1, Munkidori x2\n    poffin [enabled]: Buddy-Buddy Poffin x4\n    lillie [enabled]: Lillie's Determination x4\n  Implemented in the lab but not played by this pilot:\n    evolve: Dragapult ex x3, Drakloak x4, Dudunsparce x1\n    recon: Drakloak x4\n    pad: Poké Pad x4\n  Effects NOT implemented (these cards are still legal, counted, drawn, prized and shuffled):\n    Trainers: Boss's Orders x3, Crispin x2, Crushing Hammer x4, Judge x1, Night Stretcher x3, Risky Ruins x2, Rosa's Encouragement x1, Ultra Ball x3, Unfair Stamp x1\n    Special Energy: none\n    Pokémon with abilities/rules (attacks and abilities are not modeled for any Pokémon): none\n  Searchable by implemented searches (legal and fetchable, whether or not their own effect is modeled):\n    Buddy-Buddy Poffin (Basic, HP <= 70): Budew x2, Dreepy x4, Dunsparce x1\n    Poké Pad (Pokémon without a Rule Box): Budew x2, Drakloak x4, Dreepy x4, Dudunsparce x1, Dunsparce x1, Munkidori x2",
+    "printed": "Effect coverage for deck riley\n  Executable here (the pilot plays these; the scenario enables them):\n    (no pilot given)\n  Implemented in the lab but not played by this pilot:\n    bench_from_hand: Budew x2, Dreepy x4, Dunsparce x1, Fezandipiti ex x1, Meowth ex x1, Munkidori x2\n    evolve: Dragapult ex x3, Drakloak x4, Dudunsparce x1\n    recon: Drakloak x4\n    poffin: Buddy-Buddy Poffin x4\n    pad: Poké Pad x4\n    ultra_ball: Ultra Ball x3\n    lillie: Lillie's Determination x4\n  Effects NOT implemented (these cards are still legal, counted, drawn, prized and shuffled):\n    Trainers: Boss's Orders x3, Crispin x2, Crushing Hammer x4, Judge x1, Night Stretcher x3, Risky Ruins x2, Rosa's Encouragement x1, Unfair Stamp x1\n    Special Energy: none\n    Pokémon with abilities/rules (attacks and abilities are not modeled for any Pokémon): none\n  Searchable by implemented searches (legal and fetchable, whether or not their own effect is modeled):\n    Buddy-Buddy Poffin (Basic, HP <= 70): Budew x2, Dreepy x4, Dunsparce x1\n    Poké Pad (Pokémon without a Rule Box): Budew x2, Drakloak x4, Dreepy x4, Dudunsparce x1, Dunsparce x1, Munkidori x2\n    Ultra Ball (any Pokémon, simulator): Budew x2, Dragapult ex x3, Drakloak x4, Dreepy x4, Dudunsparce x1, Dunsparce x1, Fezandipiti ex x1, Meowth ex x1, Munkidori x2\nEffect coverage for deck riley under pilot reach_basic, scenario on_the_draw\n  Executable here (the pilot plays these; the scenario enables them):\n    bench_from_hand [enabled]: Budew x2, Dreepy x4, Dunsparce x1, Fezandipiti ex x1, Meowth ex x1, Munkidori x2\n    poffin [enabled]: Buddy-Buddy Poffin x4\n    lillie [enabled]: Lillie's Determination x4\n  Implemented in the lab but not played by this pilot:\n    evolve: Dragapult ex x3, Drakloak x4, Dudunsparce x1\n    recon: Drakloak x4\n    pad: Poké Pad x4\n    ultra_ball: Ultra Ball x3\n  Effects NOT implemented (these cards are still legal, counted, drawn, prized and shuffled):\n    Trainers: Boss's Orders x3, Crispin x2, Crushing Hammer x4, Judge x1, Night Stretcher x3, Risky Ruins x2, Rosa's Encouragement x1, Unfair Stamp x1\n    Special Energy: none\n    Pokémon with abilities/rules (attacks and abilities are not modeled for any Pokémon): none\n  Searchable by implemented searches (legal and fetchable, whether or not their own effect is modeled):\n    Buddy-Buddy Poffin (Basic, HP <= 70): Budew x2, Dreepy x4, Dunsparce x1\n    Poké Pad (Pokémon without a Rule Box): Budew x2, Drakloak x4, Dreepy x4, Dudunsparce x1, Dunsparce x1, Munkidori x2\n    Ultra Ball (any Pokémon, simulator): Budew x2, Dragapult ex x3, Drakloak x4, Dreepy x4, Dudunsparce x1, Dunsparce x1, Fezandipiti ex x1, Meowth ex x1, Munkidori x2",
     "seededEstimate": false
    },
    "workspaceDecks": [

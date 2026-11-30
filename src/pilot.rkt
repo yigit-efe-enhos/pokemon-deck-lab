@@ -7,7 +7,8 @@
 ;;                         turn(1, Stmt...))
 ;;   Stmt ::= try(Action) | unless(Cond, Stmt...) | when(Cond, Stmt...) | phase(Label) | proc(args)
 ;;   Action ::= bench_from_hand(F) | poffin(prefer(F...), limit(N)) | pad(prefer(F...)) | lillie
-;;            | evolve(F) | recon(prefer(F...))     (evolve/recon: simulator only)
+;;            | ultra_ball(discard(prefer(F...)), search(prefer(F...) | none))
+;;            | evolve(F) | recon(prefer(F...))     (Ultra Ball, evolve and Recon: simulator only)
 ;;   Cond   ::= in_play(F) | in_hand(F) | not(C) | and(C...) | or(C...) | true
 ;; Conditions may only read what the player has observed: hand and board.
 ;; There is no recursion and no loop, so every pilot is a finite script.
@@ -22,7 +23,7 @@
 ;; nodes: expanded list of (try ACT) | (if COND NODES) | (phase L)
 (struct compiled-pilot (name setup nodes-by-turn actions) #:transparent)
 
-(define action-kinds '(bench_from_hand poffin pad lillie evolve recon))
+(define action-kinds '(bench_from_hand poffin pad ultra_ball lillie evolve recon))
 
 (define hidden-functors '(in_deck in_prizes prizes deck top_card deck_order library))
 
@@ -93,6 +94,11 @@
     [(not and or) (append-map cond-atoms (if (eq? (car c) 'not) (list (cadr c)) (cdr c)))]
     [else '()]))
 
+(define (single-option t label)
+  (and (cmp? t) (eq? (cmp-f t) label) (= 1 (length (cmp-args t))) (car (cmp-args t))))
+(define (preferences t)
+  (and (cmp? t) (eq? (cmp-f t) 'prefer) (pair? (cmp-args t)) (cmp-args t)))
+
 (define (norm-action t)
   (cond
     [(eq? t 'lillie) '(lillie)]
@@ -118,6 +124,13 @@
         (unless (and (= 1 (length a)) (cmp? (car a)) (eq? (cmp-f (car a)) 'prefer))
           (pdl-fail "pad needs prefer(F...), got `~a`" (term->string t)))
         (list 'pad (cmp-args (car a)))]
+       [(ultra_ball)
+        (define discard-prefs (and (= 2 (length a)) (preferences (single-option (car a) 'discard))))
+        (define search-option (and (= 2 (length a)) (single-option (cadr a) 'search)))
+        (define search-prefs (if (eq? search-option 'none) '() (preferences search-option)))
+        (unless (and discard-prefs search-prefs)
+          (pdl-fail "ultra_ball needs discard(prefer(F...)) and search(prefer(F...)) or search(none), got `~a`" (term->string t)))
+        (list 'ultra_ball discard-prefs search-prefs)]
        [(evolve)
         (unless (= 1 (length a)) (pdl-fail "evolve takes the card to evolve into, e.g. evolve(drakloak)"))
         (list 'evolve (car a))]
@@ -204,6 +217,10 @@
     [(bench_from_hand) (format "bench_from_hand(~a)" (term->string (cadr a)))]
     [(poffin) (format "poffin(prefer(~a), limit(~a))" (render-filters (cadr a)) (caddr a))]
     [(pad) (format "pad(prefer(~a))" (render-filters (cadr a)))]
+    [(ultra_ball)
+     (format "ultra_ball(discard(prefer(~a)), search(~a))"
+             (render-filters (cadr a))
+             (if (null? (caddr a)) "none" (format "prefer(~a)" (render-filters (caddr a)))))]
     [(evolve) (format "evolve(~a)" (term->string (cadr a)))]
     [(recon) (format "recon(prefer(~a))" (render-filters (cadr a)))]
     [(lillie) "lillie"]))

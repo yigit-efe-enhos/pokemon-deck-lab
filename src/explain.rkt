@@ -295,7 +295,9 @@
 
 (define (number-term c n id prob?)
   (define t (node-term n))
-  (node-term! c n id "num" (literal-text t prob?)))
+  (cond [(var? t) (var-term c n id)]
+        [(number? t) (node-term! c n id "num" (literal-text t prob?))]
+        [else (generic-term c n id)]))
 
 (define (scenario-term c n id horizon-1?)
   (define t (node-term n))
@@ -725,6 +727,7 @@
      (define-values (pre-terms _pre) (describe-nodes sess src goals #f #f))
      (define options (for/hash ([t (with-option-phrases sess src pre-terms)]) (values (hash-ref t 'id) (hash-ref t 'edits))))
      (define checks '())
+     (define setup-coverage '())
      (define checked-requests (make-hash))
      (define (record-opening! request racket-answer deck-name)
        (hash-ref! checked-requests (list request racket-answer deck-name)
@@ -759,7 +762,8 @@
                      printing-reads))))
      (define-values (status vars sols output message)
        (parameterize ([current-opening-check (and check-opening? record-opening!)]
-                      [current-count-read record-count!])
+                      [current-count-read record-count!]
+                      [current-setup-coverage (lambda (coverage) (set! setup-coverage (cons coverage setup-coverage)))])
          (evaluate sess (map node-term goals))))
      (define sol (and (eq? status 'values) (= 1 (length sols)) (car sols)))
      (define-values (terms sentence) (describe-nodes sess src goals sol (eq? status 'error)))
@@ -776,7 +780,8 @@
                              (hash-set binding 'openingCheck (opening-pval-check-id x))
                              binding)))
                'output output
-               'estimate (regexp-match? #rx"^ESTIMATE" output)
+               'estimate (pair? setup-coverage)
+               'setupCoverage (reverse setup-coverage)
                'message (or message (json-null))))
      (define with-reads
        (if (null? printing-reads) result

@@ -160,6 +160,33 @@ pairs (b and c need not be independent). One trial gives "uncertainty unavailabl
 
 Turn three is the earliest possible Dragapult ex, and the simulator enforces evolution timing.
 
+### Ultra Ball on turn one
+
+    simulate(riley, on_the_play_ultra, in_play(budew),
+        reach_basic_with_ultra(budew), 10000, 2026).
+
+The shipped pilot starts Budew Active when it is in the kept seven and leaves the
+Bench empty. Going first, it draws for turn, then tries a Budew from hand,
+Buddy-Buddy Poffin, Poké Pad, and Ultra Ball in that order. It stops looking
+once Budew is in play. `on_the_draw_ultra` uses the same available actions going second.
+
+In your own pilot, use `try(ultra_ball(discard(prefer(basic_energy, not(budew)),
+search(prefer(budew)))))`. The discard priority is applied twice to the other
+cards in hand. Ultra Ball stays in hand if two cards do not match that priority
+list or if the deck is empty. After paying, the pilot can take a matching Pokémon
+from the live deck, including an Evolution or a Pokémon with a Rule Box. It can
+choose `search(none)` to take nothing. The deck is shuffled after either outcome.
+The model puts a found Pokémon into hand and assumes the quiet opponent observes
+it without reacting. The pilot cannot use hidden deck contents or Prizes to decide
+whether to pay. [Ultra Ball card text](https://www.pokemon.com/uk/pokemon-tcg/pokemon-cards/series/me01/131/)
+and [search rules](https://professorprogram.pokemon.com/news/11473085).
+
+In the browser, open **Examples** and choose the Andrew Budew versus Ultra Ball
+comparison. It makes a temporary copy of Andrew's Worlds list, swaps one Budew for
+one Ultra Ball, and compares exact kept-seven odds and separate turn-one estimates.
+Edit the swap, target, play order or pilot in the query editor and rerun. Open
+**Why?** for which search and draw effects each pilot can use.
+
 ## Deck discovery
 
     discover(name, core(card, n)..., candidate(card, min, max)..., fill(card),
@@ -172,9 +199,10 @@ objective (a metric expression or `opening(Scenario, Event, Pilot)`).
 
 Exact: raw/kept hands, Boolean events over card filters, and own-turn-1 play
 with bench placement, Buddy-Buddy Poffin, Poké Pad and Lillie's Determination.
-Estimated: multi-turn play with evolution and Recon Directive. Not modeled:
-Ultra Ball, Meowth ex, Judge, attacks, an acting opponent; the reports list
-them. A card can be legal and searchable while its effect is unmodeled; `coverage`
-says which. The 24-card Riley slice (`--catalog slice`) is NOT Standard coverage; its
+Estimated: turn play with Ultra Ball, evolution timing or Recon Directive.
+Meowth ex's ability, Judge, attacks and an acting opponent remain outside the
+model. A card can be legal and searchable while its effect is unmodeled.
+`coverage` lists these distinctions. The 24-card Riley slice (`--catalog slice`)
+has its own narrower coverage. Its
 HP/attack data was checked against the Standard snapshot (one correction: Dunsparce
 HP 60, no result changes).
