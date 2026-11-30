@@ -137,3 +137,19 @@ list that cannot be imported is skipped and reported as `deckIssues`.
 - Footage timestamps are PokeDojo's; the three videos are the official 2026 Worlds broadcasts.
 - The PokéBeach article could not be read (it sits behind a JavaScript challenge), so it is linked as
   further reading only; the list changes are verified from the lists themselves.
+
+## Animate explanations
+
+The switch in the header controls the step-by-step motion for every query: story questions, deck and
+card switches, and the player's own queries. On a first visit it follows the device's reduced-motion
+setting (and keeps following it, live, until the player chooses). Once the player changes the switch,
+that choice is stored (`localStorage` key `dl.animate`) and wins over the device from then on; an
+earlier "Reduce motion" tick counts as a choice.
+
+With it off, the query, the final sentence, the result and the Lean check appear as soon as the engine
+answers. There is no intermediate row, no arrows drawing in, no highlight sweep and no room reserved for
+them (the sentence sits close under the query). Editable terms keep their outline and arrow and work by
+hover, keyboard and touch. Turning it off during an introduction settles that introduction at once;
+turning it on makes the next query animate, even one that was animated before.
+
+    node ui/workspace/tests/motion.test.js       # both modes, mid-introduction, persistence (own server)

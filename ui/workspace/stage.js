@@ -194,6 +194,7 @@
 
     /* ----- layout of the query-order row: each meaning under its term, never overlapping ----- */
     function placeMiddle() {
+      if (root.classList.contains("xq-static")) return;   // no intermediate row without animation
       var base = root.getBoundingClientRect(), width = root.clientWidth, gap = 22, items = [];
       mid.classList.remove("flow");
       terms.forEach(function (T) { T.midEl.style.left = "0px"; T.midEl.style.top = "0px"; });
@@ -370,7 +371,9 @@
     }
     function rest() {
       cancelAnimationFrame(raf); phase = "rest";
-      root.classList.remove("intro"); en.classList.remove("hide-ph");
+      // Without animation the intermediate row and the room reserved for it are not in the layout.
+      root.classList.toggle("xq-static", reduced());
+      root.classList.remove("intro", "flipping"); en.classList.remove("hide-ph");
       actors.textContent = ""; actors.style.visibility = "";
       glue.forEach(function (s) { s.style.clipPath = ""; s.style.opacity = ""; });
       terms.forEach(function (T) {
@@ -630,6 +633,14 @@
     return {
       el: root, playIntro: playIntro, rest: rest, update: update, relayout: relayout,
       desc: function () { return D; }, closeMenu: closeMenu,
+      // Animation was turned off: finish an introduction or an edit transition at once.
+      settle: function () {
+        if (phase === "intro" || root.classList.contains("flipping")) {
+          var was = phase === "intro";
+          rest();
+          if (was && opts.onSentenceReady) opts.onSentenceReady();
+        }
+      },
       destroy: function () { cancelAnimationFrame(raf); if (ro) ro.disconnect(); root.remove(); }
     };
   }

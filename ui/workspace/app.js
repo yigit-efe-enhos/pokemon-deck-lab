@@ -3,7 +3,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var deckEl = $("deck"), nameEl = $("deck-name"), countEl = $("count"), revEl = $("rev"), issuesEl = $("issues");
   var gutter = $("gutter"), bands = $("bands"), transcript = $("transcript"), scrollEl = $("scroll");
-  var q = $("q"), form = $("prompt-form"), runBtn = $("run"), exampleBtn = $("example"), reduceBox = $("reduce");
+  var q = $("q"), form = $("prompt-form"), runBtn = $("run"), exampleBtn = $("example"), animBox = $("animate");
   var main = $("main"), moments = $("moments"), momentList = $("moment-list");
   var animate = window.Motion && window.Motion.animate;
   var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -16,9 +16,30 @@
 
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  reduceBox.checked = get("dl.reduce") === "1";
-  reduceBox.addEventListener("change", function () { put("dl.reduce", reduceBox.checked ? "1" : "0"); });
-  function reduced() { return reduceBox.checked || mq.matches || !animate; }
+  /* ---------- the "Animate explanations" switch ----------
+   * A stored choice always wins. Until the player has chosen, it follows the device's reduced-motion
+   * setting (live). An earlier "Reduce motion" tick counts as a choice. Turning it off settles any
+   * introduction that is playing; turning it on forgets which queries were already animated, so the
+   * next query animates even if it was run before. */
+  var animOn = true;
+  function storedAnimate() {
+    var v = get("dl.animate");
+    if (v === "1" || v === "0") return v === "1";
+    var old = get("dl.reduce");
+    return old === "1" || old === "0" ? old !== "1" : null;
+  }
+  function paintMotion() { animBox.checked = animOn; document.documentElement.dataset.motion = animOn ? "on" : "off"; }
+  function setMotion(on) {
+    var was = animOn; animOn = on; paintMotion();
+    if (!on) Object.keys(stages).forEach(function (k) { stages[k].settle(); });
+    else if (!was) S.animated = {};
+  }
+  animOn = storedAnimate() !== null ? storedAnimate() : !mq.matches;
+  paintMotion();
+  animBox.addEventListener("change", function () { put("dl.animate", animBox.checked ? "1" : "0"); setMotion(animBox.checked); });
+  function followDevice() { if (storedAnimate() === null) setMotion(!mq.matches); }
+  if (mq.addEventListener) mq.addEventListener("change", followDevice); else if (mq.addListener) mq.addListener(followDevice);
+  function reduced() { return !animOn || !animate; }
   function saveState() {
     put("dl.state.v2", JSON.stringify({ entries: S.entries.slice(-60), revs: S.revs, animated: S.animated, nextId: S.nextId }));
   }
@@ -573,7 +594,7 @@
       entry.status = "error"; entry.error = "The local engine server did not answer. Reopen it with ui/workspace/open.sh.";
     }).then(function () {
       var key = norm(text), first = (opts.story || !S.animated[key]) && entry.status === "ok";
-      if (first) S.animated[key] = true;
+      if (first && !reduced()) S.animated[key] = true;
       var li2 = render(entry, true); transcript.replaceChild(li2, li);
       paintChips(); paintCount();
       if (first && stages[entry.id]) { li2.classList.add("hidden-out"); stages[entry.id].playIntro(); }
@@ -786,5 +807,5 @@
     });
   });
   fetch("/api/engine").then(function (r) { return r.json(); }).then(function (r) { if (r.commit) $("engine").textContent = "Exact engine " + r.commit + " · Standard 2026-11-28"; });
-  window.__lab = { run: run, state: function () { return S; }, stages: function () { return stages; }, startStory: startStory, mineDeck: mineDeck };
+  window.__lab = { animating: function () { return animOn; }, run: run, state: function () { return S; }, stages: function () { return stages; }, startStory: startStory, mineDeck: mineDeck };
 })();
