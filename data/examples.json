@@ -25,7 +25,7 @@
   "The additional public capabilities beyond basic list queries and odds are partial-deck prompts, deck expressions and quantifiers, effect coverage, pilot and procedure authoring, and constrained deck discovery. The inventory includes each.",
   "card/1 uses the catalog’s designated printing ID. basic/1 and in_deck use canonical name IDs. Join basic(Card) to in_deck(Deck, Card, Copies). A direct card(Card) to in_deck join does not translate IDs.",
   "Goals are solved left to right. Bind a card variable before it appears inside in_hand. In a conjunction, a false policy or other false goal prevents subsequent goals from running.",
-  "The pinned Standard catalog has a partial-deck name/printing mismatch. The executable partial-deck recipe uses the slice catalog and includes the observed Standard diagnostic.",
+  "Partial-deck constraints use canonical card names in both the Standard and slice catalogs. The partial-deck recipe uses the slice catalog.",
   "The exact pilot models use a quiet opponent, hidden prizes, and only the enabled actions. The simulation adds modeled evolution and Recon behavior. The coverage example identifies searchable cards and modeled effects separately.",
   "Legality statements refer to this catalog snapshot. The checker reports the ban list as unchecked.",
   "The CLI shell commands check, run, and repl are entry points. They are separate from DSL goals. The listed deck import and description recipes cover the player-facing list check."
@@ -923,7 +923,7 @@
    "catalog": "slice",
    "dsl": "partial(notes, size(60), exactly(2, budew)).\nprob(notes, raw_seven, in_hand(budew), R).\nprob(notes, kept_seven, in_hand(budew), K), prob(riley, kept_seven, in_hand(budew), K).\nbasics(11).",
    "prerequisites": [
-    "Run bin/pdl repl --catalog slice. Riley is preloaded. Submit every line in order. The last line answers the kept-hand prompt on stdin. The default Standard catalog produces an internal error for this partial-deck constraint in this revision."
+    "Run bin/pdl repl --catalog slice. Riley is preloaded. Submit every line in order. The last line answers the kept-hand prompt on stdin. The same recipe also works in the default Standard catalog."
    ],
    "resultKind": "exact",
    "expected": "Raw R = 196/885 without prompting. The kept query asks for the total Basic count. Answering basics(11). yields K = 80997/284381 and unifies with Riley’s result.",
@@ -946,12 +946,6 @@
     "transcript": "?- partial(notes, size(60), exactly(2, budew)).\ntrue.\n?- prob(notes, raw_seven, in_hand(budew), R).\nR = 196/885  (22.146893%).\n?- prob(notes, kept_seven, in_hand(budew), K), prob(riley, kept_seven, in_hand(budew), K).\nneeds: total Basic count in notes\n| basics(11).\nK = 80997/284381  (28.481861%)."
    },
    "startingState": "Start a fresh REPL with the slice catalog. notes is a new partial deck and the last line supplies its missing Basic count.",
-   "standardFailure": {
-    "command": "bin/pdl repl",
-    "dsl": "partial(notes, size(60), exactly(2, budew)).",
-    "diagnostic": "internal error: card-or-fail: contract violation\n  expected: a catalog card id\n  given: 'budew",
-    "reason": "Feasibility checks read stored name IDs as printing IDs in src/partial.rkt:16 and :18."
-   },
    "group": "partial"
   },
   {

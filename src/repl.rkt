@@ -47,8 +47,11 @@
 (define (unify t v s)
   (define w (walk t s))
   (cond [(var? w) (if (equal? (var-name w) "_") s (hash-set s (var-name w) v))]
-        [(and (pval? v) (number? w)) (and (= w (pval-q v)) s)]
-        [(and (pval? v) (pval? w)) (and (equal? (pval-q v) (pval-q w)) s)]
+        [(or (pval? w) (pval? v))
+         ;; Keep the first binding, including its display kind and any check ID.
+         (define bound (unwrap-num w))
+         (define incoming (unwrap-num v))
+         (and (number? bound) (number? incoming) (= bound incoming) s)]
         [else (and (equal? w v) s)]))
 
 (define (ground-atom t s what)

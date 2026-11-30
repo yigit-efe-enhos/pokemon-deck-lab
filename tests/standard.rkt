@@ -158,6 +158,34 @@
   (has #rx"P = 5013141250677738267/7011895935754814104  \\(71.494804%\\)" out)
   (has #rx"Q = 5013141250677738267/7011895935754814104" out))
 
+(test-case "partial deck counts use canonical Trainer names in Standard"
+  (define out (session-output
+    (string-append
+     "partial(notes, size(60), exactly(2, bosss_orders), basics(0)).\n"
+     "prob(notes, raw_seven, in_hand(bosss_orders), P).\n"
+     "prob(notes, kept_seven, in_hand(bosss_orders), P).\n")))
+  (has #rx"basics\\(0\\)\\)\\.\ntrue\\." out)
+  (has #rx"P = 196/885  \\(22\\.146893%\\)" out)
+  (has #rx"error: keep condition has probability 0: .*conditional probability is undefined" out))
+
+(test-case "partial Basic counts combine all printings of a name in Standard"
+  (define out (session-output
+    (string-append
+     "partial(notes, size(60), basics(11)).\n"
+     "prob(notes, kept_seven, in_hand(gastly), P).\n"
+     "exactly(2, gastly).\n"
+     "partial(inconsistent, size(60), exactly(2, gastly), basics(1)).\n")))
+  (has #rx"needs: copies of gastly in notes\n\\| exactly\\(2, gastly\\)\\.\nP = 80997/284381" out)
+  (has #rx"error: inconsistent constraints on inconsistent: basics\\(1\\) but 2 Basic Pokémon copies are already named" out))
+
+(test-case "partial Standard constraints reject unknown names and printing IDs"
+  (define out (session-output
+    (string-append
+     "partial(unknown, size(60), exactly(2, test_unknown_card)).\n"
+     "partial(by_printing, size(60), exactly(2, tef_102)).\n")))
+  (has #rx"error: exactly\\(2, test_unknown_card\\) rejected: test_unknown_card is not in the .* catalog slice" out)
+  (has #rx"error: exactly\\(2, tef_102\\) rejected: tef_102 is a printing of gastly; name-based constraints use the card name" out))
+
 (test-case "frozen Riley under the Standard catalog: the five accepted examples keep their results"
   (in-std
    (define out (with-output-to-string (lambda () (run-script (build-path root "examples" "accepted.pdl")))))
