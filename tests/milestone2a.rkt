@@ -80,7 +80,7 @@
   (define (check-binding query var expected)
     (check-equal? (map (lambda (s) (hash-ref s var)) (query-solutions sess query))
                   (list expected)))
-  (parameterize ([current-opening-check (lambda (_request _answer) 17)])
+  (parameterize ([current-opening-check (lambda (_request _answer _deck-name) 17)])
     (check-binding "prob(riley, draw(0), in_hand(budew), N), count(riley, special_energy, N)."
                    "N" (opening-pval 0 17))
     (check-binding "count(riley, special_energy, N), prob(riley, draw(0), in_hand(budew), N)."
