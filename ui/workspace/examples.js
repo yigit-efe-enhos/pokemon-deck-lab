@@ -53,14 +53,44 @@
   }
   function codeBlock(dsl) {
     var pre = el("pre", "pk-code"), vars = variables(dsl), re = /'[^']*'|\b([A-Z][A-Za-z0-9_]*)\b/g, last = 0, m;
+    var ranges = PDLSyntax.ranges(dsl);
     pre.tabIndex = 0;
     while ((m = re.exec(dsl))) {
-      if (m.index > last) pre.appendChild(document.createTextNode(dsl.slice(last, m.index)));
+      if (m.index > last) PDLSyntax.append(pre, dsl, ranges, last, m.index);
       if (m[1]) { var i = vars.index.indexOf(m[1]) % 5, s = el("span", "v v" + i + (vars.shared.indexOf(m[1]) >= 0 ? " sh" : ""), m[0]); s.dataset.v = m[1]; pre.appendChild(s); }
       else pre.appendChild(document.createTextNode(m[0]));
       last = m.index + m[0].length;
     }
-    if (last < dsl.length) pre.appendChild(document.createTextNode(dsl.slice(last)));
+    if (last < dsl.length) PDLSyntax.append(pre, dsl, ranges, last, dsl.length);
+    return pre;
+  }
+  function codeSnippet(source, from, replacement) {
+    var code = el("code"), start = source.indexOf(from), snippet = replacement.trim();
+    if (start < 0) {
+      code.textContent = snippet;
+      return code;
+    }
+    // Resolve the fragment inside the query so, for example, draw keeps its observation role.
+    var changed = source.slice(0, start) + replacement + source.slice(start + from.length);
+    start += replacement.length - replacement.trimStart().length;
+    PDLSyntax.append(code, changed, PDLSyntax.ranges(changed), start, start + snippet.length);
+    return code;
+  }
+  function transcriptBlock(text) {
+    var pre = el("pre", "pk-code"), lines = text.replace(/\s+$/, "").split("\n");
+    for (var i = 0; i < lines.length; i++) {
+      if (i) pre.append("\n");
+      var line = lines[i];
+      if (!/^(?:\?- |\| )/.test(line)) {
+        pre.append(line);
+        continue;
+      }
+      // An echoed statement can span multiple lines. Keep its syntax context together.
+      while (!/\.\s*$/.test(lines[i]) && i + 1 < lines.length && lines[i + 1].startsWith("   ")) {
+        line += "\n" + lines[++i];
+      }
+      PDLSyntax.append(pre, line);
+    }
     return pre;
   }
 
@@ -195,7 +225,7 @@
       if (r.variations.length) {
         var tr = el("div", "pk-try"); tr.appendChild(el("h4", null, "Make it your own"));
         tr.appendChild(el("p", "pk-hint", "Change one thing and run it again. After you insert it, these become buttons above the query box."));
-        var ul = el("ul"); r.variations.forEach(function (x) { var li = el("li"); li.appendChild(el("b", null, x.label + ": ")); var c1 = el("code", null, x.from.trim()), c2 = el("code", null, x.to.trim()); li.appendChild(c1); li.appendChild(document.createTextNode(" → ")); li.appendChild(c2); ul.appendChild(li); });
+        var ul = el("ul"); r.variations.forEach(function (x) { var li = el("li"); li.appendChild(el("b", null, x.label + ": ")); li.appendChild(codeSnippet(r.dsl, x.from, x.from)); li.appendChild(document.createTextNode(" → ")); li.appendChild(codeSnippet(r.dsl, x.from, x.to)); ul.appendChild(li); });
         tr.appendChild(ul); D.appendChild(tr);
       }
     } else {
@@ -203,14 +233,19 @@
       D.appendChild(note);
       D.appendChild(needs(e));
       D.appendChild(el("h4", null, "The command"));
-      var cmd = command(e), pre = el("pre", "pk-code pk-cmd"); pre.tabIndex = 0; pre.textContent = cmd; pre.id = "pk-cmd-text"; D.appendChild(pre);
+      var cmd = command(e), pre = el("pre", "pk-code pk-cmd"), dslStart = cmd.indexOf("\n") + 1;
+      pre.tabIndex = 0; pre.id = "pk-cmd-text";
+      pre.append(cmd.slice(0, dslStart));
+      PDLSyntax.append(pre, e.dsl);
+      pre.append(cmd.slice(dslStart + e.dsl.length));
+      D.appendChild(pre);
       var act2 = el("div", "pk-actions"), cp = el("button", "pk-insert", "Copy command"); cp.type = "button"; cp.id = "pk-copy";
       var ok = el("span", "pk-copied"); ok.setAttribute("role", "status"); ok.setAttribute("aria-live", "polite");
       cp.addEventListener("click", function () { copyText(cmd).then(function (good) { ok.textContent = good ? "Copied. Paste it into a terminal in the project folder." : "Could not copy here: select the command above and copy it."; }); });
       act2.appendChild(cp); act2.appendChild(ok); D.appendChild(act2);
       var res2 = el("div", "pk-result"); res2.appendChild(el("h4", null, "What you get")); res2.appendChild(el("p", null, e.expected)); D.appendChild(res2);
       if (e.transcript) {
-        var det = el("details", "pk-trans"); det.appendChild(el("summary", null, "The session as recorded")); det.appendChild(el("pre", "pk-code", e.transcript.replace(/\s+$/, ""))); D.appendChild(det);
+        var det = el("details", "pk-trans"); det.appendChild(el("summary", null, "The session as recorded")); det.appendChild(transcriptBlock(e.transcript)); D.appendChild(det);
       }
     }
   }

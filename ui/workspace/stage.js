@@ -29,14 +29,14 @@
   function charBoxes(root, base) {
     var out = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), node, r = document.createRange();
     while ((node = walker.nextNode())) {
-      var s = node.data;
+      var s = node.data, keyword = node.parentElement.classList.contains("dsl-keyword");
       for (var i = 0; i < s.length; i++) {
         if (/\s/.test(s[i])) { out.push(null); continue; }
         r.setStart(node, i); r.setEnd(node, i + 1);
         var rs = r.getClientRects(), b = null;
         for (var k = 0; k < rs.length; k++) if (rs[k].width > 0) { b = rs[k]; break; }
         if (!b) b = r.getBoundingClientRect();
-        out.push({ x: b.left - base.left, y: b.top - base.top, w: b.width, h: b.height, ch: s[i] });
+        out.push({ x: b.left - base.left, y: b.top - base.top, w: b.width, h: b.height, ch: s[i], keyword: keyword });
       }
     }
     return out;
@@ -136,9 +136,13 @@
       terms.forEach(function (T) { byId[T.id] = T; });
       // source row
       code.textContent = "";
-      var pos = 0, q = d.query;
+      var pos = 0, q = d.query, highlights = PDLSyntax.ranges(q);
+      function append(parent, start, end) { PDLSyntax.append(parent, q, highlights, start, end); }
+      function plain(start, end) {
+        var span = el("span", "xq-plain"); append(span, start, end); code.appendChild(span);
+      }
       terms.forEach(function (T) {
-        if (T.start > pos) code.appendChild(el("span", "xq-plain", q.slice(pos, T.start)));
+        if (T.start > pos) plain(pos, T.start);
         var outer = el("span", "t r-" + T.role), inner = el("span", "ti");
         outer.dataset.id = T.id; T.srcEl = outer; T.srcInner = inner;
         var cuts = [];
@@ -147,10 +151,11 @@
         var p = T.start;
         cuts.forEach(function (c) {
           if (c[0] < p) return;
-          if (c[0] > p) inner.appendChild(document.createTextNode(q.slice(p, c[0])));
-          var sl = el("span", "slot", q.slice(c[0], c[1])); sl.dataset.slot = c[2]; inner.appendChild(sl); p = c[1];
+          if (c[0] > p) append(inner, p, c[0]);
+          var sl = el("span", "slot"); append(sl, c[0], c[1]);
+          sl.dataset.slot = c[2]; inner.appendChild(sl); p = c[1];
         });
-        if (p < T.end) inner.appendChild(document.createTextNode(q.slice(p, T.end)));
+        if (p < T.end) append(inner, p, T.end);
         outer.appendChild(inner);
         if (editable(T)) {
           outer.classList.add("edt");
@@ -163,7 +168,7 @@
         code.appendChild(outer);
         pos = T.end;
       });
-      if (pos < q.length) code.appendChild(el("span", "xq-plain", q.slice(pos)));
+      if (pos < q.length) plain(pos, q.length);
       // phrases in query order
       mid.textContent = "";
       terms.forEach(function (T) {
@@ -244,9 +249,10 @@
     }
 
     /* ----- glyph actors ----- */
-    function glyph(ch, cls, role, h) {
+    function glyph(ch, cls, role, box) {
       var g = el("span", "g " + cls + " r-" + role, ch);
-      g.style.lineHeight = h + "px";
+      if (box.keyword) g.classList.add("dsl-keyword");
+      g.style.lineHeight = box.h + "px";
       actors.appendChild(g);
       return g;
     }
@@ -257,8 +263,8 @@
     function makeActors() {
       actors.textContent = "";
       terms.forEach(function (T) {
-        T.oldG = T.text.split("").map(function (ch, i) { return T.src[i] ? glyph(ch, "code", T.role, T.src[i].h) : null; });
-        T.newG = T.phrase.split("").map(function (ch, i) { return T.mid[i] ? glyph(ch, "prose", T.role, T.mid[i].h) : null; });
+        T.oldG = T.text.split("").map(function (ch, i) { return T.src[i] ? glyph(ch, "code", T.role, T.src[i]) : null; });
+        T.newG = T.phrase.split("").map(function (ch, i) { return T.mid[i] ? glyph(ch, "prose", T.role, T.mid[i]) : null; });
         T.pairedOld = {}; T.pairedNew = {};
         (T.pairs || []).forEach(function (p) { T.pairedOld[p[0]] = p[1]; T.pairedNew[p[1]] = p[0]; });
       });
@@ -408,7 +414,7 @@
       function add(ch, from, to, kind) {
         var b = from || to; if (!b) return;
         if (kind === "move" && !(from && to)) return;   // whitespace has no box
-        list.push({ g: glyph(ch, cls, role, b.h), from: from, to: to, kind: kind, a0: dimFrom ? .3 : 1, a1: dimTo ? .3 : 1 });
+        list.push({ g: glyph(ch, cls, role, b), from: from, to: to, kind: kind, a0: dimFrom ? .3 : 1, a1: dimTo ? .3 : 1 });
       }
       for (var i = 0; i < oldText.length; i++) {
         var keep = i < p || i >= oldText.length - s;

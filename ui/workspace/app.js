@@ -177,11 +177,16 @@
     return "";
   }
   function validName() {
-    var why = nameProblem(), note = $("name-note"), ex = $("name-ex");
+    var why = nameProblem(), note = $("name-note");
     nameEl.setAttribute("aria-invalid", why ? "true" : "false");
     nameEl.title = why;
     if (why) { note.textContent = why; note.classList.add("bad"); }
-    else { note.classList.remove("bad"); note.textContent = ""; note.appendChild(document.createTextNode("in questions, as in ")); var c = el("code", null, "prob(" + nameEl.value + ", …)"); c.id = "name-ex"; note.appendChild(c); }
+    else {
+      note.classList.remove("bad"); note.textContent = "in questions, as in ";
+      var c = el("code"); c.id = "name-ex";
+      PDLSyntax.append(c, "prob(" + nameEl.value + ", …)");
+      note.appendChild(c);
+    }
     return !why;
   }
   // The library of example decks (data/collection.json, through Stories.load)
@@ -227,10 +232,19 @@
 
   /* ---------- transcript rendering ---------- */
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function partsInto(parent, parts, withTab) {
+  function partsInto(parent, parts, withTab, isQuery) {
+    var source = isQuery ? parts.map(function (p) { return p.t; }).join("") : "";
+    var highlights = isQuery ? PDLSyntax.ranges(source) : [];
+    var pos = 0;
     parts.forEach(function (p) {
-      if (p.p) { var s = el("span", "pair", p.t); s.dataset.p = p.p; s.tabIndex = withTab ? 0 : -1; parent.appendChild(s); }
-      else parent.appendChild(document.createTextNode(p.t));
+      var target = parent;
+      if (p.p) {
+        target = el("span", "pair"); target.dataset.p = p.p; target.tabIndex = withTab ? 0 : -1;
+        parent.appendChild(target);
+      }
+      if (isQuery) PDLSyntax.append(target, source, highlights, pos, pos + p.t.length);
+      else target.appendChild(document.createTextNode(p.t));
+      pos += p.t.length;
     });
   }
   function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
@@ -449,7 +463,8 @@
     var head = el("div", "q"); head.appendChild(el("span", "pre", "?-"));
     var code = el("span", "code");
     var res = entry.res;
-    if (res && res.parts) partsInto(code, res.parts, newest); else code.textContent = entry.query;
+    if (res && res.parts) partsInto(code, res.parts, newest, true);
+    else PDLSyntax.append(code, entry.query);
     head.appendChild(code);
     var rev = S.revs.filter(function (r) { return r.n === entry.rev; })[0];
     if (entry.status !== "error" && entry.rev != null) {
@@ -630,6 +645,7 @@
   }
   form.addEventListener("submit", function (e) { e.preventDefault(); run(q.value); });
   q.addEventListener("keydown", function (e) {
+    if (e.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); run(q.value); return; }
     var h = history();
     if (e.key === "ArrowUp" && q.selectionStart === 0 && (!q.value.includes("\n") || q.selectionEnd === 0) && h.length) {
@@ -638,8 +654,40 @@
       e.preventDefault(); histIdx--; q.value = histIdx === -1 ? histDraft : h[h.length - 1 - histIdx]; autosize();
     }
   });
-  function autosize() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight + 2, 260) + "px"; }
+  // The textarea remains the editor. The mirror only paints its current text.
+  var qEditor = q.parentElement, qHighlight = $("q-highlight"), paintedQuery = null;
+  function syncQueryScroll() {
+    qHighlight.scrollTop = q.scrollTop;
+    qHighlight.scrollLeft = q.scrollLeft;
+  }
+  function autosize() {
+    if (paintedQuery !== q.value) {
+      paintedQuery = q.value;
+      qHighlight.textContent = "";
+      PDLSyntax.append(qHighlight, paintedQuery);
+    }
+    if (!q.clientWidth) return;
+    var top = q.scrollTop, left = q.scrollLeft;
+    q.style.height = "auto";
+    q.style.height = Math.min(q.scrollHeight + 2, 260) + "px";
+    q.scrollTop = top; q.scrollLeft = left;
+    qHighlight.style.width = q.clientWidth + "px";
+    qHighlight.style.height = q.clientHeight + "px";
+    syncQueryScroll();
+  }
+  qEditor.classList.add("has-highlighting");
   q.addEventListener("input", autosize);
+  q.addEventListener("scroll", syncQueryScroll);
+  q.addEventListener("compositionstart", function () { qEditor.classList.add("composing"); });
+  q.addEventListener("compositionend", function () { qEditor.classList.remove("composing"); autosize(); });
+  var editorWidth = 0;
+  new ResizeObserver(function () {
+    if (editorWidth === qEditor.clientWidth) return;
+    editorWidth = qEditor.clientWidth;
+    autosize();
+  }).observe(qEditor);
+  document.fonts.ready.then(autosize);
+  autosize();
   document.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(q.value); }
     else if (e.altKey && e.code === "KeyE") { e.preventDefault(); tab("list"); deckEl.focus(); }

@@ -80,7 +80,10 @@
       </div>
       <form class="prompt" id="prompt-form" autocomplete="off">
         <label for="q" class="pre">?-</label>
-        <textarea id="q" rows="1" spellcheck="false" autocapitalize="off" aria-label="Query" aria-describedby="keys"></textarea>
+        <div class="q-editor">
+          <div id="q-highlight" aria-hidden="true"></div>
+          <textarea id="q" rows="1" spellcheck="false" autocapitalize="off" aria-label="Query" aria-describedby="keys"></textarea>
+        </div>
         <button type="button" class="exbtn" id="ex-open" hidden>Examples</button>
         <button type="submit" class="run" id="run">Run <kbd>⏎</kbd></button>
       </form>
@@ -105,6 +108,7 @@
   </div>
 </dialog>
 <script src="vendor/motion.js"></script>
+<script src="syntax.js"></script>
 <script src="stage.js"></script>
 <script src="check.js"></script>
 <script src="stories.js"></script>
