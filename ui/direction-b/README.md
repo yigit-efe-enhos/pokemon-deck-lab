@@ -1,10 +1,26 @@
-# Deck Lab workspace (UI prototype 2)
+# Pokémon Deck Lab · Pokédex interface (direction B)
 
-    ui/workspace/open.sh        # starts the bridge on http://127.0.0.1:4720/ and opens it
+From the repository root, start the preview at `http://127.0.0.1:4733/` with
+
+```sh
+PORT=4733 python3 ui/direction-b/server.py
+```
 
 `server.py` serves the page and forwards normal queries, term edits, and list checks to `bin/pdl explain`.
 The legacy opening-turn Why? endpoint uses `bin/pdl repl`. The browser renders engine results.
 Prototype 1 is tagged `ui-prototype-1` (5f0fc9e).
+
+## Conversations
+
+Run adds a question to the current conversation. The rail lists conversations, and **New chat**
+opens another one. Earlier answers fold when a follow-up runs. Open one to inspect its saved
+results, change an outlined term, or put its DSL back in the composer with **Edit and rerun**.
+Returning to a chat restores its draft and reading position. Every run has its own evaluator
+session, including follow-ups that use a temporary deck copy.
+
+```sh
+node ui/direction-b/tests/conversations.test.js http://127.0.0.1:4733/
+```
 
 ## Query animation (v5)
 
@@ -225,13 +241,14 @@ It leads with a relational query that returns several rows and groups the rest b
 shared variables, opening-hand odds, expressions, the catalog, deck edits and legality, the opening turn,
 simulations, coverage, discovery, metrics and policy comparisons, partial decks. Filter chips jump to any of
 them. For each example the pane shows the **question** beside the **editable DSL** (variables colour-linked,
-shared ones named), **what it needs**, **what you get**, how it is labelled (exact odds, direct answer,
-estimate, slow), and a **Make it your own** list of changes to try.
+shared ones named), **what it needs**, **what you get**, and how it is labelled (exact odds, direct answer,
+estimate, slow).
 
 - **Insert into the query box** puts exactly that DSL in the box (Enter, or double-click, from the list too).
-  Above the box the question stays beside it, with **Try a change** buttons that edit the query in place
-  and undo (`Copies >= 2` to `Copies >= 3`); after a run empties the box, they refill it, so "change one
-  condition and run again" is a click. The query is yours from there.
+  The composer shows the plain-English question until you edit or run it. Successful answers
+  have **Try a change** buttons underneath when a variation applies. Each button loads a
+  follow-up based on the query that produced that answer, including your edits. Press **Run**
+  to ask it in the same chat.
 - **Your deck.** *Ask about* in the picker starts on the deck you have selected in the deck dropdown. The
   examples were written for Riley's list; the picker rewrites the query *and the question* for the chosen
   deck (`riley` to `mine` or `diego_worlds`). The recorded result is only true for Riley's deck, so for

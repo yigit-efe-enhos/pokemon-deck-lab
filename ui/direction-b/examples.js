@@ -74,18 +74,6 @@
     if (last < dsl.length) PDLSyntax.append(pre, dsl, ranges, last, dsl.length);
     return pre;
   }
-  function codeSnippet(source, from, replacement) {
-    var code = el("code"), start = source.indexOf(from), snippet = replacement.trim();
-    if (start < 0) {
-      code.textContent = snippet;
-      return code;
-    }
-    // Resolve the fragment inside the query so, for example, draw keeps its observation role.
-    var changed = source.slice(0, start) + replacement + source.slice(start + from.length);
-    start += replacement.length - replacement.trimStart().length;
-    PDLSyntax.append(code, changed, PDLSyntax.ranges(changed), start, start + snippet.length);
-    return code;
-  }
   function transcriptBlock(text) {
     var pre = el("pre", "pk-code"), lines = text.replace(/\s+$/, "").split("\n");
     for (var i = 0; i < lines.length; i++) {
@@ -232,12 +220,6 @@
       // the recorded result is for the deck the example was written for; another deck gives its own answer
       var other = r.parameterized && d.id !== "riley", res = el("div", "pk-result");
       res.appendChild(el("h4", null, other ? "What Riley’s deck gives (yours will differ)" : "What you get")); res.appendChild(el("p", null, e.expected)); D.appendChild(res);
-      if (r.variations.length) {
-        var tr = el("div", "pk-try"); tr.appendChild(el("h4", null, "Make it your own"));
-        tr.appendChild(el("p", "pk-hint", "Change one thing and run it again. After you insert it, these become buttons above the query box."));
-        var ul = el("ul"); r.variations.forEach(function (x) { var li = el("li"); li.appendChild(el("b", null, x.label + ": ")); li.appendChild(codeSnippet(r.dsl, x.from, x.from)); li.appendChild(document.createTextNode(" → ")); li.appendChild(codeSnippet(r.dsl, x.from, x.to)); ul.appendChild(li); });
-        tr.appendChild(ul); D.appendChild(tr);
-      }
     } else {
       var note = el("p", "pk-tmp"); note.appendChild(el("b", null, "A recipe for a terminal. ")); note.appendChild(document.createTextNode("It is a whole session, not one query, so it is not inserted into the query box. Copy it and run it from the project folder."));
       D.appendChild(note);
@@ -280,6 +262,99 @@
       fallback: !st.explicit && d.id === "riley" && hooks.fallback ? hooks.fallback() : "" });
   }
 
+  // Keep the suggested edits attached to their original occurrences. Adding another
+  // identical condition to a query doesn't give a suggestion permission to edit it.
+  function draft(info) {
+    var ranges = info.variations.map(function (v) {
+      var spans = [];
+      for (var i = info.text.indexOf(v.from); i >= 0; i = info.text.indexOf(v.from, i + v.from.length)) {
+        var range = [i, i + v.from.length];
+        if (wholeFragment(info.text, range)) spans.push(range);
+      }
+      return spans;
+    });
+    return { info: info, text: info.text, ranges: ranges };
+  }
+
+  function wholeFragment(text, range) {
+    var start = range[0], end = range[1], word = /[a-z0-9_]/i;
+    return !(word.test(text.charAt(start)) && word.test(text.charAt(start - 1))) &&
+      !(word.test(text.charAt(end - 1)) && word.test(text.charAt(end)));
+  }
+
+  function spliceRange(range, start, end, size) {
+    if (!range) return null;
+    var delta = size - (end - start);
+    if (range[1] <= start) return range;
+    if (range[0] >= end) return [range[0] + delta, range[1] + delta];
+    if (range[0] <= start && range[1] >= end) return [range[0], range[1] + delta];
+    return null;
+  }
+
+  // A term edit can replace several non-adjacent occurrences in one response.
+  // When the token structure still matches, map their boundaries individually.
+  function tokenBoundaries(old, text) {
+    var pattern = /%[^\n]*|'[^']*(?:'|$)|[a-zA-Z_][a-zA-Z0-9_]*|\d+|\S/g;
+    var before = Array.from(old.matchAll(pattern)), after = Array.from(text.matchAll(pattern));
+    if (before.length !== after.length) return null;
+    var starts = new Map(), ends = new Map();
+    for (var i = 0; i < before.length; i++) {
+      var a = before[i], b = after[i];
+      if (a[0] !== b[0] && !(/^[a-z_]/i.test(a[0]) && /^[a-z_]/i.test(b[0])) &&
+          !(/^\d/.test(a[0]) && /^\d/.test(b[0]))) return null;
+      starts.set(a.index, b.index);
+      ends.set(a.index + a[0].length, b.index + b[0].length);
+    }
+    return { starts: starts, ends: ends };
+  }
+
+  function withText(ctx, text) {
+    if (!ctx || ctx.text === text) return ctx;
+    var old = ctx.text, start = 0, end = old.length, last = text.length;
+    while (start < end && start < last && old[start] === text[start]) start++;
+    while (start < end && start < last && old[end - 1] === text[last - 1]) { end--; last--; }
+    var bounds = tokenBoundaries(old, text);
+    var ranges = ctx.ranges.map(function (spans) {
+      return spans.map(function (r) {
+        if (r && bounds && bounds.starts.has(r[0]) && bounds.ends.has(r[1])) return [bounds.starts.get(r[0]), bounds.ends.get(r[1])];
+        return spliceRange(r, start, end, last - start);
+      });
+    });
+    return { info: ctx.info, text: text, ranges: ranges };
+  }
+
+  // If a player already changed the operand, the same suggestion can still apply
+  // to that whole operand (e.g. every selected Budew is now a different Basic).
+  function sameOperand(from, to, actual) {
+    var tokens = function (s) { return s.match(/[a-zA-Z_][a-zA-Z0-9_]*|\d+|\s+|./g) || []; };
+    var a = tokens(from), b = tokens(to), c = tokens(actual);
+    if (a.length !== b.length || a.length !== c.length) return false;
+    return a.every(function (word, i) {
+      return word === c[i] || (word !== b[i] &&
+        ((/^[a-z][a-z0-9_]*$/.test(word) && /^[a-z][a-z0-9_]*$/.test(c[i])) ||
+         (/^\d+$/.test(word) && /^\d+$/.test(c[i]))));
+    });
+  }
+
+  function suggestions(ctx) {
+    if (!ctx) return [];
+    var options = [];
+    ctx.info.variations.forEach(function (v, i) {
+      var spans = ctx.ranges[i];
+      if (!spans.length || !spans.every(function (r) { return r && wholeFragment(ctx.text, r); })) return;
+      var parts = spans.map(function (r) { return ctx.text.slice(r[0], r[1]); });
+      var reverse = parts.every(function (s) { return s === v.to; });
+      if (!reverse && !parts.every(function (s) { return s === v.from || sameOperand(v.from, v.to, s); })) return;
+      var next = ctx;
+      var replacement = reverse ? v.from : v.to;
+      spans.slice().reverse().forEach(function (r) {
+        next = withText(next, next.text.slice(0, r[0]) + replacement + next.text.slice(r[1]));
+      });
+      if (next.text !== ctx.text) options.push({ label: reverse ? "Restore " + v.from.trim() : v.label, draft: next });
+    });
+    return options;
+  }
+
   /* ---------- the dialog ---------- */
   function paintDeckSelect() {
     E.deck.textContent = "";
@@ -309,5 +384,5 @@
     E.deck.addEventListener("change", function () { st.deck = E.deck.value; st.explicit = true; paintList(); paintDetail(); });
   }
 
-  window.Examples = { load: load, init: init, open: open, rewrite: rewrite, command: command, variables: variables, ready: function () { return !!data; }, data: function () { return data; }, byId: byId, parameterized: parameterized };
+  window.Examples = { draft: draft, withText: withText, suggestions: suggestions, load: load, init: init, open: open, rewrite: rewrite, command: command, variables: variables, ready: function () { return !!data; }, data: function () { return data; }, byId: byId, parameterized: parameterized };
 })();

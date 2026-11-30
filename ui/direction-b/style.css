@@ -509,11 +509,9 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
 .pk-vars { margin: .5rem 0 0; font: 400 14px/1.5 var(--prose); color: var(--soft); }
 .pk-vars b.v { font-family: var(--mono); font-size: 13px; }
 .pk-vars .v0 { color: #2b3fb3; } .pk-vars .v1 { color: #a62b63; } .pk-vars .v2 { color: #17765b; } .pk-vars .v3 { color: #8a5a00; } .pk-vars .v4 { color: #783da6; }
-.pk-needs ul, .pk-try ul { margin: .2rem 0 0; padding-left: 1.2rem; font: 400 14.5px/1.5 var(--prose); }
-.pk-needs li, .pk-try li { margin: .2rem 0; }
+.pk-needs ul { margin: .2rem 0 0; padding-left: 1.2rem; font: 400 14.5px/1.5 var(--prose); }
+.pk-needs li { margin: .2rem 0; }
 .pk-result p { margin: 0; font: 400 15px/1.5 var(--prose); }
-.pk-hint { margin: 0 0 .2rem; font: 400 14px var(--prose); color: var(--soft); }
-.pk-try code { font: 400 12px var(--mono); background: var(--well); padding: .05em .35em; border-radius: 3px; }
 .pk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .7rem 0 .2rem; }
 .pk-acthint { font: 400 12.5px var(--mono); color: var(--soft); }
 .pk-insert { background: var(--ink); color: var(--sheet); border: 0; border-radius: 4px; padding: .55rem 1.1rem; cursor: pointer; font: 600 13px var(--mono); min-height: 40px; }
@@ -545,11 +543,8 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
 .ex-ctx-x { background: none; border: 0; cursor: pointer; font-size: 14px; color: var(--soft); min-width: 32px; min-height: 32px; }
 .ex-ctx-how { font: 400 12.5px var(--mono); color: var(--soft); }
 .ex-ctx-try { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin-top: .4rem; }
-.ex-ctx-try[hidden] { display: none; }
-#ex-ctx-chips { display: inline-flex; flex-wrap: wrap; gap: .35rem; }
 .ex-chip { background: #fff; border: 1px solid var(--ink); border-radius: 999px; padding: .25rem .8rem; cursor: pointer; font: 500 12px var(--mono); min-height: 32px; }
-.ex-chip:hover { background: var(--well); }
-.ex-chip[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.ex-chip:hover, .ex-chip:focus-visible { background: var(--well); }
 .ex-ctx-note { font: 400 12.5px/1.4 var(--mono); color: #8a5a00; }
 .ex-ctx-note:empty { display: none; }
 #q { max-height: 16.5rem; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }

@@ -158,8 +158,8 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
     check('and the terms are interactive straight away', await (async () => { await p.locator('.entry:not(.story-card)').last().locator('.t.r-event.edt').hover(); await p.waitForTimeout(420); return p.locator('.xq-menu').last().isVisible(); })());
     await p.reload(); await p.waitForSelector('.entry:last-child .xq-out');
     check('the unfinished multiline query restores exactly after reload', await p.inputValue('#q') === unfinished);
-    await p.locator('.rail-i').last().click(); await p.waitForTimeout(250);        // B: one answer at a time; bring the earliest one up from the rail
     const earlier = p.locator('.entry').first();
+    await earlier.locator('.row-sum').click();
     await earlier.getByRole('button', { name: 'Edit and rerun' }).click();
     check('an earlier answer loads its own DSL into the editable field', await p.inputValue('#q') === Q && await p.locator('#q').evaluate(el => el === document.activeElement));
     check('the choice was remembered', (await stored(p)) === '0');

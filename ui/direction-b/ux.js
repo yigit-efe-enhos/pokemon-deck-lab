@@ -1,28 +1,10 @@
-/* Deck Lab: exploration interaction layer, shared by direction A and direction B.
-   Loaded BEFORE app.js; app.js calls the hooks (UX.arrive / busy / runStart / beforeSwap / answered).
-
-   What it does (everything else is the untouched v5 workspace):
-     - keeps your place: you scroll, your scroll wins; a "New answer" pill appears when one lands out of view
-     - compresses answers into recognisable rows you can reopen (A: in place, B: swap into the stage)
-     - the busy runner beside Run (only while a real query is pending, after 150 ms)
-     - the Budeq -> Budew correction animation, built from .deck-correction[data-original|data-resolved]
-     - the Andrew Worlds decision card, which runs the real comparison, then hands the query to the editor
-
-   B only from here on (A stays frozen at the first checkpoint).
-
-   References that shaped the behaviour (ideas only, no code copied):
-     - xterm.js  BufferService.isUserScrolling: follow new output only if the user did not scroll away (MIT)
-     - marimo    scroll-to-bottom pill: a small round floating button that appears only when needed (Apache-2.0)
-     - JupyterLab Code Console: pinned prompt, executed cells above/below it, dimmed past cells (BSD-3-Clause)
-     - GraphiQL  history list: each past item reloads into the editor (MIT)
-*/
+/* Direction B's viewport, introductory motion, deck correction and story interactions. */
 window.UX = (function () {
   "use strict";
   var DIR = document.documentElement.dataset.dir || "a";
   var $ = function (id) { return document.getElementById(id); };
-  var scroller = $("scroll"), transcript = $("transcript"), form = $("prompt-form"), runBtn = $("run"), q = $("q");
-  var pend = null, holdTok = 0, busyTimer = 0, pill = null, rail = $("rail"), ST = { compact: {}, cur: null };
-  var FIND_Q = ".xq-code, .q .code";
+  var scroller = $("scroll"), transcript = $("transcript"), form = $("prompt-form"), q = $("q");
+  var holdTok = 0;
 
   function reduced() {
     var m = document.documentElement.dataset.motion;
@@ -31,18 +13,13 @@ window.UX = (function () {
     return !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function entries() { return [].slice.call(transcript.querySelectorAll(":scope > .entry:not(.story-card)")); }
-  function idOf(li) { return li.dataset.id; }
-
-  /* ---------- user intent: only real scrolling counts, never layout shifts ---------- */
-  function mark() { if (pend) pend.moved = true; holdTok++; }
+  function mark() { holdTok++; }
   scroller.addEventListener("wheel", mark, { passive: true });
   scroller.addEventListener("touchmove", mark, { passive: true });
   scroller.addEventListener("keydown", function (e) {
     if (/^(PageUp|PageDown|Home|End)$/.test(e.key) && !/TEXTAREA|INPUT/.test(e.target.tagName)) mark();
   });
-  scroller.addEventListener("pointerdown", function (e) { if (e.target === scroller && e.offsetX > scroller.clientWidth) mark(); });
-  scroller.addEventListener("scroll", function () { if (pill && !pill.hidden && DIR === "a" && scroller.scrollTop < 60) pill.hidden = true; }, { passive: true });
+  scroller.addEventListener("pointerdown", mark, { passive: true });
 
   /* ---------- keep my place: pin the thing I interacted with while the page settles ---------- */
   function hold(el, ms) {
@@ -54,18 +31,8 @@ window.UX = (function () {
       if (performance.now() - t0 < ms) requestAnimationFrame(f);
     })();
   }
-  // Hold an element at a known viewport position while the page keeps changing (the v5 stage and result grow for seconds).
-  function holdTo(el, y0, ms) {
-    var tok = ++holdTok, t0 = performance.now();
-    (function f() {
-      if (tok !== holdTok || !el.isConnected) return;
-      var d = el.getBoundingClientRect().top - y0;
-      if (Math.abs(d) > 1) scroller.scrollTop += d;
-      if (performance.now() - t0 < ms) requestAnimationFrame(f);
-    })();
-  }
   scroller.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest(".why-btn, .lc-why, .row-sum, .edit-query");
+    var t = e.target.closest && e.target.closest(".why-btn, .lc-why, .edit-query");
     if (t) hold(t, 1000);
     var o = e.target.closest && e.target.closest(".xq-opt");
     if (o) { var li = o.closest(".entry"); if (li) hold(li, 1200); }
@@ -76,138 +43,28 @@ window.UX = (function () {
     if (li && e.target.closest(".xq")) hold(li, 1200);
   }, true);
 
-  /* ---------- compressing answers into rows ---------- */
-  function sumOf(li) {
-    var code = li.querySelector(FIND_Q), out = li.querySelector(".xq-out");
-    var ot = out ? out.textContent : "", qt = code ? code.textContent.replace(/\s+/g, " ").trim() : "";
-    var pct = (ot.match(/(\d+(?:\.\d+)?)%/) || [])[1];
-    var failed = !!li.querySelector(".err, .diag");
-    var onw = li.querySelector(".xq-out .onwhich"), deck = onw ? onw.textContent.replace(/^on\s+/, "") : "";
-    return { q: qt, v: failed ? "error" : pct ? pct + "%" : "…", d: deck.replace(/\s+/g, " ").trim().slice(0, 40), failed: failed };
+  function inView(node) {
+    if (!node || !node.getClientRects().length) return false;
+    var r = node.getBoundingClientRect(), frame = scroller.getBoundingClientRect();
+    return r.bottom > frame.top && r.top < Math.min(frame.bottom, form.getBoundingClientRect().top);
   }
-  function buildRow(li) {
-    var s = sumOf(li), b = el("button", "row-sum"); b.type = "button";
-    var qs = el("span", "rs-q");
-    if (window.PDLSyntax && window.PDLSyntax.append) { try { PDLSyntax.append(qs, s.q); } catch (e) { qs.textContent = s.q; } } else qs.textContent = s.q;
-    var v = el("span", "rs-v", s.v); if (s.failed) v.classList.add("bad");
-    b.appendChild(qs); b.appendChild(v); b.appendChild(el("span", "rs-d", s.d)); b.appendChild(el("span", "rs-c", "▸"));
-    b.title = "Reopen this answer";
-    b.addEventListener("click", function () { DIR === "b" ? setCurrent(li) : toggle(li); });
-    return b;
-  }
-  function toggle(li) {
-    var id = idOf(li);
-    if (ST.compact[id]) { delete ST.compact[id]; if (pend) pend.reopened = true; } else ST.compact[id] = 1;
-    sync();
-  }
-  function setCurrent(li) { hideStories(); ST.cur = idOf(li); if (pend) pend.reopened = true; if (pill) pill.hidden = true; sync(); if (DIR === "b") scroller.scrollTop = 0; }
-
-  var syncQueued = false;
-  function sync() {
-    if (syncQueued) return; syncQueued = true;
-    requestAnimationFrame(function () { syncQueued = false; syncNow(); });
-  }
-  function syncNow() {
-    var list = entries(), last = list[list.length - 1];
-    [].forEach.call(transcript.querySelectorAll(".story-card"), function (c) {
-      var m = c.querySelector(".story-mine"), n = c.querySelector(".story-mine-note");
-      if (m && n) m.title = m.disabled ? n.textContent : "";
-    });
-    if (DIR === "b") {
-      if (!list.some(function (li) { return idOf(li) === ST.cur; })) ST.cur = last ? idOf(last) : null;
-      list.forEach(function (li) { li.classList.toggle("current", idOf(li) === ST.cur); });
-      buildRail(list);
-    } else {
-      list.forEach(function (li) {
-        var c = !!ST.compact[idOf(li)];
-        var done = !li.querySelector(".query-pending");
-        var row = li.querySelector(":scope > .row-sum");
-        if (c && done) {
-          var fresh = buildRow(li); if (row) li.replaceChild(fresh, row); else li.insertBefore(fresh, li.firstChild);
-          row = fresh;
-        } else if (row && c !== (li.classList.contains("compact"))) { /* keep, state changes below */ }
-        li.classList.toggle("compact", c && done);
-        if (row) { row.setAttribute("aria-expanded", String(!c)); row.classList.toggle("open", !c); }
-      });
+  function reveal(node) {
+    if (!node) return;
+    mark();
+    var frame = scroller.getBoundingClientRect(), r = node.getBoundingClientRect();
+    var bottom = Math.min(frame.bottom, form.getBoundingClientRect().top);
+    if (r.top < frame.top || r.top + Math.min(r.height, 60) > bottom) {
+      scroller.scrollTop += r.top - frame.top - 12;
     }
   }
-  function buildRail(list) {
-    if (!rail) return;
-    rail.textContent = "";
-    var title = el("p", "rail-h", "Asked"); rail.appendChild(title);
-    list.slice().reverse().forEach(function (li) {
-      var s = sumOf(li), b = el("button", "rail-i"); b.type = "button";
-      b.setAttribute("aria-current", String(idOf(li) === ST.cur));
-      var qs = el("span", "rs-q");
-      if (window.PDLSyntax && window.PDLSyntax.append) { try { PDLSyntax.append(qs, s.q); } catch (e) { qs.textContent = s.q; } } else qs.textContent = s.q;
-      var v = el("span", "rs-v", s.v); if (s.failed) v.classList.add("bad");
-      b.appendChild(qs); b.appendChild(v); if (s.d) b.appendChild(el("span", "rs-d", s.d));
-      if (li.dataset.fresh === "1" && idOf(li) !== ST.cur) b.appendChild(el("span", "rs-new", "new"));
-      b.addEventListener("click", function () { delete li.dataset.fresh; setCurrent(li); });
-      rail.appendChild(b);
-    });
-    rail.hidden = false;
-    document.documentElement.classList.toggle("has-rail", list.length > 0);
-  }
-  new MutationObserver(function () { sync(); }).observe(transcript, { childList: true });
-
-  /* ---------- new-answer pill ---------- */
-  function ensurePill() {
-    if (pill) return pill;
-    pill = el("button", "newpill", DIR === "b" ? "New answer" : "New answer ↑"); pill.type = "button"; pill.hidden = true;
-    pill.setAttribute("aria-live", "polite");
-    pill.addEventListener("click", function () {
-      pill.hidden = true; holdTok++;
-      if (DIR === "b") { var list = entries(), li = list[list.length - 1]; if (li) { delete li.dataset.fresh; setCurrent(li); } }
-      else { scroller.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" }); }
-    });
-    ($("console-pane") || document.body).appendChild(pill);
-    return pill;
-  }
-
-  /* ---------- hooks called from app.js ---------- */
   function runStart(li, opts) {
-    pend = { li: li, kbd: !!opts.kbd, moved: false, reopened: false, anchor: null, focusQ: document.activeElement === q };
-    entries().forEach(function (e) { if (e !== li) ST.compact[idOf(e)] = 1; });
-    delete ST.compact[idOf(li)];
-    ST.cur = idOf(li);
-    if (pill) pill.hidden = true;
-    if (startMode !== "hidden") setStart("hidden");
+    mark();
+    setStart("hidden", true);
     if (opts.story) {
       document.documentElement.classList.remove("story-pending");
       var shown = transcript.querySelector(".story-card.story-show"); if (shown) shown.classList.add("story-ran");
-      sync(); return;
-    }
-    hideStories();
-    scroller.scrollTop = 0;       // the answer lands right under the prompt (A) or in the stage (B)
-    sync();
-  }
-  // Called just before the pending row is swapped for the real answer.
-  function beforeSwap(li) {
-    if (!pend || !(pend.moved || pend.reopened)) return;
-    var sc = scroller.getBoundingClientRect(), best = null;
-    [].slice.call(scroller.querySelectorAll(".entry, .andrew, .moments, .decks")).forEach(function (n) {
-      if (n === li || li.contains(n)) return;
-      var r = n.getBoundingClientRect();
-      if (r.bottom > sc.top + 4 && !best) best = { n: n, top: r.top };
-    });
-    pend.anchor = best;
-  }
-  function answered(li2, entry, opts) {
-    var p = pend; pend = null;
-    if (!p) return;
-    ST.cur = ST.cur || idOf(li2);
-    var away = p.moved || p.reopened;
-    if (!away) {
-      scroller.scrollTop = 0;
-      if (DIR === "b") ST.cur = idOf(li2);
-    } else {
-      if (p.anchor && p.anchor.n.isConnected) holdTo(p.anchor.n, p.anchor.top, 7000);   // until the answer finishes growing, or I scroll again
-      if (DIR === "b") { li2.dataset.fresh = "1"; }
-      if (DIR === "b" || scroller.scrollTop > 60) { ensurePill().hidden = false; }
-    }
-    sync();
-    if (p.kbd && p.focusQ && document.activeElement !== q) q.focus({ preventScroll: true });   // keep typing
+    } else hideStories();
+    reveal(li.querySelector(".query-pending"));
   }
 
   /* ---------- the busy mascot: an original little Prolog owl (no Pokémon art is licensed for reuse) ---------- */
@@ -333,14 +190,16 @@ window.UX = (function () {
     setTimeout(function () { o.remove(); document.removeEventListener("keydown", kill, true); }, wait + 1060);
   }
   function arrive(firstRun, hasDraft) {
-    var list = entries(); ST.cur = list.length ? idOf(list[list.length - 1]) : null;
-    sync(); scroller.scrollTop = 0;
     if (!start) buildStart();
-    var working = list.length > 0 || !!q.value.trim() || !!hasDraft;
-    setStart(working ? "hidden" : "auto", true);
+    roomChanged(hasDraft);
     openShell();
-    [].forEach.call(transcript.querySelectorAll(".story-card"), function (c) { c.dataset.restored = "1"; });   // restored with the session: not a new moment
     armed = true;
+  }
+  function roomChanged(hasDraft) {
+    mark();
+    setStart(transcript.children.length || q.value.trim() || hasDraft ? "hidden" : "auto", true);
+    var pendingStory = transcript.querySelector(".story-show:not(.story-ran)");
+    document.documentElement.classList.toggle("story-pending", !!pendingStory);
   }
 
   /* ---------- deck spellcheck: a typo the importer resolved is a squiggle under the word ---------- */
@@ -523,5 +382,5 @@ window.UX = (function () {
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", andrewCard); else andrewCard();
 
-  return { arrive: arrive, busy: busy, runStart: runStart, beforeSwap: beforeSwap, answered: answered, hold: hold, deckMarks: deckMarks, dir: DIR };
+  return { arrive: arrive, busy: busy, runStart: runStart, roomChanged: roomChanged, inView: inView, reveal: reveal, hold: hold, deckMarks: deckMarks, dir: DIR };
 })();

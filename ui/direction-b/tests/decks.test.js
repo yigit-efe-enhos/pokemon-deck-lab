@@ -144,7 +144,7 @@ const editorText = p => p.inputValue('#deck');
     await p.reload(); await p.waitForSelector('#deck-pick', { state: 'attached' }); await p.waitForTimeout(800);
     check('reload: the unfinished draft is exactly as typed', (await editorText(p)) === partial && (await p.evaluate(() => window.__lab.view())) === 'mine' && (await p.locator('#deck-name').inputValue()) === 'mine');
     check('reload: the saved answers are back', (await p.locator('.entry:not(.story-card) .xq-out').count()) === 4);
-    await p.locator('.rail-i').nth(1).click(); await p.waitForTimeout(300);          // B shows one answer at a time: bring the third question up from the rail
+    await p.locator('.entry:not(.story-card)').nth(2).locator('.row-sum').click();
     await p.locator('.entry:not(.story-card)').nth(2).locator('.t.r-deck.edt').hover(); await p.waitForTimeout(450);
     o = (await optionRows(p.locator('.entry:not(.story-card)').nth(2)))[0];
     check('reload: “my list” still says what is missing', o.off && o.n.startsWith(`${n} of 60 cards`), o);

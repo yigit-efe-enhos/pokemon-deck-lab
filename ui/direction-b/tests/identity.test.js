@@ -99,9 +99,9 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   const whyTexts = await p.$$eval('.entry', es => es.filter(li => li.querySelector('.exact')).map(li => li.querySelector('.xq-out').innerText));
   check('3d the answers name list r1 and list r2', whyTexts.some(t => /list r1/.test(t)) && whyTexts.some(t => /list r2/.test(t)), whyTexts.map(t => t.slice(-90)));
   const first = p.locator('.entry').first();
-  // B: one Lean disclosure per value; the counting lives inside its Why? panel, and one answer shows at a time (rail)
-  for (const [en, which] of [[first, 'last'], [e, 'first']]) {
-    await p.locator('.rail-i')[which]().click(); await p.waitForTimeout(200);
+  // Each question keeps the counting inputs for the revision that produced its answer.
+  for (const en of [first, e]) {
+    if (await en.locator('.row-sum').isVisible()) await en.locator('.row-sum').click();
     const w = en.locator('.lc-why').first(); if ((await w.getAttribute('aria-expanded')) !== 'true') await w.click();
     await en.getByText('Source deck text', { exact: true }).click();
     await en.getByText('Resolved counting inputs', { exact: true }).click();

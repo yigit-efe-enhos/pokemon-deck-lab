@@ -420,6 +420,12 @@
       root.dataset.ready = "1";
       placeMiddle();
       restArrows();
+      // A story can finish animating under a stationary pointer. Its earlier hover
+      // happened during the intro, when the menu could not yet open.
+      if (wasIntro && window.matchMedia("(hover: hover)").matches) {
+        var hovered = code.querySelector(".t.edt:hover");
+        if (hovered) offerAfterHover(byId[hovered.dataset.id]);
+      }
     }
 
     /* ----- edits: move what stayed, hand off what changed ----- */
@@ -600,9 +606,7 @@
     }
     function termOf(e) { var t = e.target.closest && e.target.closest(".t.edt"); return t && root.contains(t) ? byId[t.dataset.id] : null; }
     var lastTouch = 0;
-    code.addEventListener("pointerover", function (e) {
-      if (e.pointerType === "touch" || Date.now() - lastTouch < 600) return;
-      var T = termOf(e); if (!T) return;
+    function offerAfterHover(T) {
       clearTimeout(closeTimer);
       if (openT === T) return;
       setHot(T, true);
@@ -610,6 +614,11 @@
       // Switching from an open menu to another term needs a short dwell too: on a wrapped line the pointer grazes the
       // neighbouring term on its way down to its own menu, and must not lose that menu to a pass-by.
       openTimer = setTimeout(function () { openMenu(T); }, openT ? 150 : 180);
+    }
+    code.addEventListener("pointerover", function (e) {
+      if (e.pointerType === "touch" || Date.now() - lastTouch < 600) return;
+      var T = termOf(e); if (!T) return;
+      offerAfterHover(T);
     });
     code.addEventListener("pointerout", function (e) {
       if (e.pointerType === "touch") return;
@@ -634,9 +643,10 @@
       e.preventDefault();
       if (openT === T) closeMenu(); else openMenu(T);
     });
-    document.addEventListener("pointerdown", function (e) {
+    function outsideMenu(e) {
       if (openT && !root.contains(e.target)) closeMenu();
-    });
+    }
+    document.addEventListener("pointerdown", outsideMenu);
     code.addEventListener("focusin", function (e) { var T = termOf(e); if (T && Date.now() - lastTouch > 600) openMenu(T); });
     code.addEventListener("focusout", function (e) {
       var T = termOf(e); if (!T) return;
@@ -699,7 +709,12 @@
           if (was && opts.onSentenceReady) opts.onSentenceReady();
         }
       },
-      destroy: function () { cancelAnimationFrame(raf); if (ro) ro.disconnect(); root.remove(); }
+      destroy: function () {
+        cancelAnimationFrame(raf); clearTimeout(collapseT); closeMenu(true);
+        document.removeEventListener("pointerdown", outsideMenu);
+        if (ro) ro.disconnect();
+        root.remove();
+      }
     };
   }
 
