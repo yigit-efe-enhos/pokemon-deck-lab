@@ -56,7 +56,7 @@
     <div class="scroll" id="scroll">
       <section class="welcome" id="welcome" aria-labelledby="welcome-h" hidden>
         <h2 id="welcome-h">Ask exact questions about a Pokémon TCG deck</h2>
-        <p>Bring your own list, or start from a real one.</p>
+        <p>Bring your own list, or start from a real one. <button type="button" class="linklike" id="welcome-examples" hidden>Or start from an example question.</button></p>
         <div class="doors">
           <button type="button" class="door" id="door-own"><b>Use my own deck</b><span>Paste a list or build one, then ask about it.</span></button>
           <button type="button" class="door" id="door-explore"><b>Explore example decks</b><span id="door-explore-s">Real lists from real events, with their sources.</span></button>
@@ -72,20 +72,43 @@
       </details>
       <p class="empty" id="empty">Or type a question below. Change the deck or the card inside the answer to see what that one change does.</p>
         <ol class="transcript" id="transcript" aria-label="Transcript"></ol>
+      <div class="ex-ctx" id="ex-ctx" hidden>
+        <p class="ex-ctx-q"><span class="ex-ctx-k">From an example</span><span id="ex-ctx-q"></span><button type="button" class="ex-ctx-x" id="ex-ctx-x" aria-label="Dismiss the example note">✕</button></p>
+        <p class="ex-ctx-how">The query below is yours now. Change anything in it, then Run. Shift+Enter starts a new line.</p>
+        <div class="ex-ctx-try" id="ex-ctx-try" hidden><span class="ex-ctx-k">Try a change</span><span id="ex-ctx-chips" role="group" aria-label="Changes to try"></span></div>
+        <p class="ex-ctx-note" id="ex-ctx-note"></p>
+      </div>
       <form class="prompt" id="prompt-form" autocomplete="off">
         <label for="q" class="pre">?-</label>
         <textarea id="q" rows="1" spellcheck="false" autocapitalize="off" aria-label="Query" aria-describedby="keys"></textarea>
+        <button type="button" class="exbtn" id="ex-open" hidden>Examples</button>
         <button type="submit" class="run" id="run">Run <kbd>⏎</kbd></button>
       </form>
-      <p class="example"><button type="button" id="example" class="linklike"></button></p>
+      <p class="example"><button type="button" id="example" class="linklike" hidden></button></p>
       <p class="keys" id="keys">Ctrl+Enter runs from the list too, and reruns the last query when the prompt is empty. Alt+E list, Alt+Q query.</p>
     </div>
   </section>
 </main>
+<dialog class="picker" id="picker" aria-labelledby="picker-h">
+  <div class="pk-head">
+    <div><h2 id="picker-h">Examples</h2><p class="pk-sub">What can this language tell me about my deck? Pick a question, read the query that asks it, change it, run it.</p></div>
+    <button type="button" class="pk-x" id="pk-close" aria-label="Close examples">✕</button>
+  </div>
+  <div class="pk-bar">
+    <label class="pk-deck" for="pk-deck">Ask about</label><select id="pk-deck"></select>
+    <p class="pk-note" id="pk-note"></p>
+    <div class="pk-chips" id="pk-chips" role="group" aria-label="Show examples about"></div>
+  </div>
+  <div class="pk-body" id="pk-body" data-pane="list">
+    <nav class="pk-list" id="pk-list" aria-label="Examples"></nav>
+    <section class="pk-detail" id="pk-detail" aria-label="Example"></section>
+  </div>
+</dialog>
 <script src="vendor/motion.js"></script>
 <script src="stage.js"></script>
 <script src="check.js"></script>
 <script src="stories.js"></script>
+<script src="examples.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

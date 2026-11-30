@@ -638,7 +638,7 @@
       e.preventDefault(); histIdx--; q.value = histIdx === -1 ? histDraft : h[h.length - 1 - histIdx]; autosize();
     }
   });
-  function autosize() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight + 2, 128) + "px"; }
+  function autosize() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight + 2, 260) + "px"; }
   q.addEventListener("input", autosize);
   document.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(q.value); }
@@ -946,18 +946,62 @@
   document.addEventListener("pointerdown", function (e) { if (menuOpen && !menuEl.contains(e.target) && !pickBtn.contains(e.target)) closeDeckMenu(); });
   pickBtn.addEventListener("blur", function () { setTimeout(function () { if (menuOpen && document.activeElement !== pickBtn) closeDeckMenu(); }, 120); });
 
-  /* ---------- the single example ---------- */
-  var EX = [
-    function (n) { return "prob(" + n + ", kept_seven, in_hand(budew), P)."; },
-    function (n) { return "prob(" + n + ", raw_seven, in_hand(budew), P)."; },
-    function (n) { return "prob(" + n + ", on_the_draw, in_play(budew), reach_basic(budew), P)."; }
-  ];
-  var exI = 0;
+  /* ---------- examples: the picker, and what happens after one is inserted ---------- */
   function exampleDeck() { return view === "mine" ? (nameEl.value || "mine") : view; }
-  function paintExample() { exampleBtn.textContent = "Insert example: " + EX[exI](exampleDeck()); }
-  exampleBtn.addEventListener("click", function () {
-    q.value = EX[exI](exampleDeck()); exI = (exI + 1) % EX.length; paintExample(); autosize(); q.focus();
+  function paintExample() {
+    var d = libDeckById(view), who = view === "mine" ? "my deck" : (d ? d.label : "my deck");
+    exampleBtn.textContent = "Not sure what to ask? Browse examples: what can this language tell me about " + who + "?";
+  }
+  // the decks an example can be asked about: the player's own first, then every example deck
+  function exampleDecks() {
+    var st = mineStatus(), mn = nameProblem() ? null : nameEl.value, out = [];
+    out.push({ id: "mine", name: mn || "mine", label: "my list", note: st.ok ? mn : "", usable: !!(st.ok && mn), why: st.note });
+    libDeckList().forEach(function (d) { out.push({ id: d.id, name: d.id, label: d.label, note: d.note, usable: true }); });
+    return out;
+  }
+  function exampleCurrent() { return view === "mine" ? (mineStatus().ok && !nameProblem() ? "mine" : "riley") : view; }
+  var exCtx = null, exBar = $("ex-ctx");
+  function showExampleContext(info) {
+    exCtx = { info: info, text: info.text };
+    $("ex-ctx-q").textContent = info.question;
+    var chips = $("ex-ctx-chips"); chips.textContent = "";
+    info.variations.forEach(function (v) {
+      var b = el("button", "ex-chip", v.label); b.type = "button"; b.setAttribute("aria-pressed", "false"); b.title = v.from.trim() + "  →  " + v.to.trim();
+      b.addEventListener("click", function () { toggleVariation(v, b); });
+      chips.appendChild(b);
+    });
+    $("ex-ctx-try").hidden = !info.variations.length;
+    var notes = [];
+    if (info.parameterized) notes.push("Asking about " + info.deckLabel + ".");
+    if (info.deckChanging) notes.push("This edits a temporary copy (" + info.temporary.join(", ") + ") inside one run. Your deck and your list in the editor are not touched.");
+    $("ex-ctx-note").textContent = notes.join(" ");
+    exBar.hidden = false;
+  }
+  // Applies one suggested change to the query as it is now (or, once a run has emptied the box, to the example as inserted).
+  function toggleVariation(v, btn) {
+    if (!exCtx) return;
+    var base = q.value.trim() ? q.value : exCtx.text, on = btn.getAttribute("aria-pressed") === "true";
+    var from = on ? v.to : v.from, to = on ? v.from : v.to;
+    if (base.indexOf(from) < 0) { btn.title = "The query no longer contains " + from.trim() + ", so this change cannot be applied."; return; }
+    var next = base.split(from).join(to);
+    q.value = next; exCtx.text = next; autosize(); btn.setAttribute("aria-pressed", on ? "false" : "true"); q.focus();
+  }
+  $("ex-ctx-x").addEventListener("click", function () { exBar.hidden = true; exCtx = null; q.focus(); });
+  Examples.init({
+    decks: exampleDecks, current: exampleCurrent,
+    note: function () { return view === "mine" && !mineStatus().ok ? "Your deck isn’t ready (" + mineStatus().note + "), so examples use Riley’s deck until it is." : ""; },
+    insert: function (info) {
+      tab("console"); q.value = info.text; autosize(); showExampleContext(info);
+      exBar.scrollIntoView({ block: "nearest" }); q.focus();
+      q.setSelectionRange(q.value.length, q.value.length);
+    }
   });
+  // the buttons appear only when there is something to show; without the data the workspace is as it was
+  Examples.load().then(function () { ["ex-open", "example", "welcome-examples"].forEach(function (id) { $(id).hidden = false; }); paintExample(); }, function () {});
+  function openPicker() { Examples.open(); }
+  exampleBtn.addEventListener("click", openPicker);
+  $("ex-open").addEventListener("click", openPicker);
+  $("welcome-examples").addEventListener("click", openPicker);
   nameEl.addEventListener("input", paintExample);
 
   /* ---------- start ---------- */

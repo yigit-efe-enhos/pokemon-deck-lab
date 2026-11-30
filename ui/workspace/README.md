@@ -203,3 +203,45 @@ All twelve import and finalize on the supported catalog (every printing eligible
 
 Adding a deck is an entry in the tool's list (or, for a one-off, in `data/collection.json` with its file in
 `data/decks/`); the dropdown, the grid, the menus and the tests pick it up.
+
+## Examples: what can this language tell me about my deck?
+
+**Examples** (beside Run, under the prompt, and in the welcome panel) opens a picker built for that question.
+It leads with a relational query that returns several rows and groups the rest by what you want to know:
+shared variables, opening-hand odds, expressions, the catalog, deck edits and legality, the opening turn,
+simulations, coverage, discovery, metrics and policy comparisons, partial decks. Filter chips jump to any of
+them. For each example the pane shows the **question** beside the **editable DSL** (variables colour-linked,
+shared ones named), **what it needs**, **what you get**, how it is labelled (exact odds, direct answer,
+estimate, slow), and a **Make it your own** list of changes to try.
+
+- **Insert into the query box** puts exactly that DSL in the box (Enter, or double-click, from the list too).
+  Above the box the question stays beside it, with **Try a change** buttons that edit the query in place
+  and undo (`Copies >= 2` to `Copies >= 3`); after a run empties the box, they refill it, so "change one
+  condition and run again" is a click. The query is yours from there.
+- **Your deck.** *Ask about* in the picker starts on the deck you have selected in the deck dropdown. The
+  examples were written for Riley's list; the picker rewrites the query *and the question* for the chosen
+  deck (`riley` to `mine` or `diego_worlds`). The recorded result is only true for Riley's deck, so for
+  another deck it is labelled "What Riley's deck gives (yours will differ)". If your own deck is not ready
+  the picker says so and uses Riley's. Examples that name their own decks (Andrew's two lists) keep them.
+- **Deck-changing examples run on a temporary copy.** A workspace run is its own evaluator session, so the
+  `copy`/`remove`/`add` an example does is gone when the run ends. The picker says which copy it edits, your
+  list in the editor and in storage is never touched, and if your deck is named like the example's copy the
+  copy is renamed.
+- **Command-line recipes** are their own section: seven terminal sessions (editing a fork, mixed printings,
+  importing a file, pasting a list, a partial deck on the slice catalog, a metric, a policy). They are not one
+  query, so they are not inserted; each shows what it needs and a **Copy command** that is the exact
+  `./bin/pdl repl [--catalog slice] <<'PDL' ... PDL` to run from the project folder, with the session as
+  recorded.
+
+The data is `data/examples.json` (30 entries from the audited inventory, with the result each recorded when it
+was first executed, groups, `{deck}` question templates and the suggested changes). It does not depend on
+the temporary inventory file. Add an entry and the picker, the chips and the tests pick it up.
+
+    raco test tests/examples.rkt                 # all 23 workspace examples and all 7 recipes against this commit
+    node ui/workspace/tests/examples.test.js     # the picker, deck rewriting, temporary copies, recipes, the same 23 through the page
+
+`tests/examples.rkt` reruns every workspace example through the explainer the browser calls and compares status,
+variables, exact rows, printed output and diagnostics with the recorded result; runs every recipe as the exact
+copyable command; and checks that every suggested change is still a valid question. The browser test inserts
+each example through the picker and runs it in the page, and fails if the reply differs or any Lean check
+disagrees. Recorded timings differ run to run and are ignored.

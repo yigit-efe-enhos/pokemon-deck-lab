@@ -1,0 +1,1622 @@
+{
+ "version": 1,
+ "title": "Pokémon Deck DSL Insert example inventory",
+ "revision": "6e5b1fd3d0e4db5449e356f8369b796bf3b95ee4",
+ "verifiedOn": "2026-11-30",
+ "note": "Curated examples for the Insert example picker. Each entry has the player's question, the DSL, what it needs, and the result recorded when it was run (observed), which tests/examples.rkt reruns. mode workspace: one query for the query box. mode repl: a recipe for a terminal session, not a query. {deck} in a question or variation is the deck the player chose; in the DSL that deck is written riley. Add an entry and the picker, its groups and the tests pick it up.",
+ "verifiedWith": {
+  "catalog": "English international Standard snapshot, 2026-11-28, except the explicitly labeled slice recipe.",
+  "racket": "9.3 CS",
+  "workspaceRoute": "Called ui/workspace/server.py api_explain for each workspace entry, which invokes bin/pdl explain, the browser endpoint’s evaluation path.",
+  "terminalRoute": "Fed each CLI recipe on stdin to bin/pdl repl with its declared catalog.",
+  "notes": "Lean comparison was disabled for the handoff replay. The Racket evaluator supplied the exact values and simulation output.",
+  "references": [
+   "src/parse.rkt public query grammar",
+   "src/repl.rkt public goal dispatcher and REPL entry points",
+   "src/expr.rkt filters, exact group counting, expressions, and metrics",
+   "src/tools-goals.rkt catalog, printing and coverage reports",
+   "src/engine-goals.rkt and src/pilot.rkt scenario, pilot and turn-query syntax",
+   "src/partial.rkt and src/discover.rkt partial constraints and candidate search",
+   "examples/accepted.pdl and examples/demo.pdl, both run at the pinned revision",
+   "tests/language.rkt, tests/milestone1.rkt, tests/milestone2a.rkt, tests/engine.rkt, tests/discover.rkt, tests/explain.rkt, tests/stories.rkt, and tests/sim.rkt"
+  ]
+ },
+ "integrationNotes": [
+  "The additional public capabilities beyond basic list queries and odds are partial-deck prompts, deck expressions and quantifiers, effect coverage, pilot and procedure authoring, and constrained deck discovery. The inventory includes each.",
+  "card/1 uses the catalog’s designated printing ID. basic/1 and in_deck use canonical name IDs. Join basic(Card) to in_deck(Deck, Card, Copies). A direct card(Card) to in_deck join does not translate IDs.",
+  "Goals are solved left to right. Bind a card variable before it appears inside in_hand. In a conjunction, a false policy or other false goal prevents subsequent goals from running.",
+  "The pinned Standard catalog has a partial-deck name/printing mismatch. The executable partial-deck recipe uses the slice catalog and includes the observed Standard diagnostic.",
+  "The exact pilot models use a quiet opponent, hidden prizes, and only the enabled actions. The simulation adds modeled evolution and Recon behavior. The coverage example identifies searchable cards and modeled effects separately.",
+  "Legality statements refer to this catalog snapshot. The checker reports the ban list as unchecked.",
+  "The CLI shell commands check, run, and repl are entry points. They are separate from DSL goals. The listed deck import and description recipes cover the player-facing list check."
+ ],
+ "groups": [
+  {
+   "id": "relational",
+   "chip": "Shared variables",
+   "label": "Ask which cards match",
+   "categories": [
+    "Relational queries"
+   ],
+   "blurb": "Several conditions about a deck's cards, joined by shared variables: each goal narrows the answers of the one before. A question can return several rows, or none."
+  },
+  {
+   "id": "odds",
+   "chip": "Opening-hand odds",
+   "label": "Opening-hand odds",
+   "categories": [
+    "Opening odds"
+   ],
+   "blurb": "Exact odds for what is in your first seven cards, with or without mulligans, or in a longer draw."
+  },
+  {
+   "id": "expressions",
+   "chip": "Expressions",
+   "label": "Work with counts and odds",
+   "categories": [
+    "Deck expressions"
+   ],
+   "blurb": "Counts, quantifiers, attack costs and arithmetic over exact odds."
+  },
+  {
+   "id": "catalog",
+   "chip": "Catalog",
+   "label": "Look up the catalog",
+   "categories": [
+    "Catalog and printings"
+   ],
+   "blurb": "Which snapshot is answering, and which printings of a card it accepts."
+  },
+  {
+   "id": "legality",
+   "chip": "Deck edits & legality",
+   "label": "Check and edit a deck",
+   "categories": [
+    "Deck editing and legality"
+   ],
+   "blurb": "What the deck checker verified, and what happens when you change a list. Edits run on a temporary copy."
+  },
+  {
+   "id": "turn",
+   "chip": "Opening turn",
+   "label": "Play out your first turn",
+   "categories": [
+    "opening-turn"
+   ],
+   "blurb": "Exact odds after a first turn played by a named pilot: bench, search, Lillie."
+  },
+  {
+   "id": "sim",
+   "chip": "Simulations",
+   "label": "Simulate several turns",
+   "categories": [
+    "simulation"
+   ],
+   "blurb": "Seeded simulations for what exact counting cannot reach, labelled as estimates, with intervals."
+  },
+  {
+   "id": "coverage",
+   "chip": "Coverage",
+   "label": "See what the engine models",
+   "categories": [
+    "coverage"
+   ],
+   "blurb": "Which card effects exist in the engine, which a pilot uses, and which are left out."
+  },
+  {
+   "id": "discovery",
+   "chip": "Discovery",
+   "label": "Find a better list",
+   "categories": [
+    "discovery"
+   ],
+   "blurb": "Rank the legal lists in a small space of choices for an objective you name."
+  },
+  {
+   "id": "metrics",
+   "chip": "Metrics & policies",
+   "label": "Metrics and policy comparisons",
+   "categories": [
+    "Metrics",
+    "Policies"
+   ],
+   "blurb": "Name an odds measure, set minimums as a policy, and compare two decks clause by clause."
+  },
+  {
+   "id": "partial",
+   "chip": "Partial decks",
+   "label": "Odds from a few counts",
+   "categories": [
+    "Partial decks"
+   ],
+   "blurb": "Answer from deck size and copy counts without recording the whole list."
+  }
+ ],
+ "examples": [
+  {
+   "id": "riley-basic-pairs",
+   "category": "Relational queries",
+   "question": "Which Basic Pokémon does Riley play at least twice, and how many copies of each?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "basic(Card), in_deck(riley, Card, Copies), Copies >= 2.",
+   "prerequisites": [
+    "Uses the default English Standard catalog (snapshot 2026-11-28).",
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead.",
+    "One query in the query box; its comma-separated goals share variable bindings."
+   ],
+   "resultKind": "deterministic",
+   "expected": "Three rows. Budew 2, Dreepy 4, and Munkidori 2.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1035
+   },
+   "capabilities": [
+    "basic/1",
+    "in_deck/3",
+    "shared variables",
+    "numeric comparison"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1035,
+    "status": "values",
+    "variables": [
+     "Card",
+     "Copies"
+    ],
+    "rows": [
+     {
+      "Card": "budew",
+      "Copies": "2"
+     },
+     {
+      "Card": "dreepy",
+      "Copies": "4"
+     },
+     {
+      "Card": "munkidori",
+      "Copies": "2"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "relational",
+   "questionTemplate": "Which Basic Pokémon does {deck} play at least twice, and how many copies of each?",
+   "variations": [
+    {
+     "label": "Three or more copies",
+     "from": "Copies >= 2",
+     "to": "Copies >= 3"
+    },
+    {
+     "label": "Include single copies",
+     "from": "Copies >= 2",
+     "to": "Copies >= 1"
+    }
+   ]
+  },
+  {
+   "id": "riley-no-three-of-basic",
+   "category": "Relational queries",
+   "question": "Which Basic Pokémon does Riley play exactly three times?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "basic(Card), in_deck(riley, Card, Copies), Copies =:= 3.",
+   "prerequisites": [
+    "Uses the default English Standard catalog (snapshot 2026-11-28).",
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead.",
+    "One query in the query box; its comma-separated goals share variable bindings."
+   ],
+   "resultKind": "deterministic",
+   "expected": "No answer rows. Riley has no Basic Pokémon with exactly three copies.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1029
+   },
+   "capabilities": [
+    "basic/1",
+    "in_deck/3",
+    "shared variables",
+    "numeric equality",
+    "empty result"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1029,
+    "status": "false",
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "relational",
+   "questionTemplate": "Which Basic Pokémon does {deck} play exactly three times?",
+   "variations": [
+    {
+     "label": "Exactly four copies",
+     "from": "Copies =:= 3",
+     "to": "Copies =:= 4"
+    },
+    {
+     "label": "Exactly one copy",
+     "from": "Copies =:= 3",
+     "to": "Copies =:= 1"
+    }
+   ]
+  },
+  {
+   "id": "relations-across-tournament-lists",
+   "category": "Relational queries",
+   "question": "Which cards already in Andrew’s NAIC list did he play more copies of at Worlds?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "in_deck(andrew_naic, C, N), in_deck(andrew_worlds, C, W),\nW > N.",
+   "prerequisites": [
+    "Uses two example decks, Andrew’s NAIC and Worlds lists, always available as andrew_naic and andrew_worlds."
+   ],
+   "resultKind": "deterministic",
+   "expected": "Two rows in engine order. Budew: NAIC 1, Worlds 2. Basic Darkness Energy: NAIC 2, Worlds 3. C is the shared card name, N is the NAIC quantity, and W is the Worlds quantity. Only names present in both decks are tested.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1018
+   },
+   "capabilities": [
+    "shared variables across two decks",
+    "in_deck/3",
+    "strict comparison goal",
+    "several answer rows",
+    "registered tournament decks"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1018,
+    "status": "values",
+    "variables": [
+     "C",
+     "N",
+     "W"
+    ],
+    "rows": [
+     {
+      "C": "budew",
+      "N": "1",
+      "W": "2"
+     },
+     {
+      "C": "darkness_energy",
+      "N": "2",
+      "W": "3"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "andrew_naic",
+    "andrew_worlds"
+   ],
+   "group": "relational",
+   "variations": [
+    {
+     "label": "Fewer copies at Worlds",
+     "from": "W > N",
+     "to": "W < N"
+    },
+    {
+     "label": "The same number in both",
+     "from": "W > N",
+     "to": "W =:= N"
+    }
+   ]
+  },
+  {
+   "id": "odds-03",
+   "category": "Relational queries",
+   "question": "Which of Riley’s Basics appear in more than one quarter of kept hands, and how many copies are in the deck?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "basic(Card), in_deck(riley, Card, Copies),\nprob(riley, kept_seven, in_hand(Card), P), P > 1/4.",
+   "prerequisites": [
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead. Default Standard catalog."
+   ],
+   "resultKind": "exact",
+   "expected": "Budew and Munkidori each have 2 copies and P = 80997/284381. Dreepy has 4 copies and P = 292215/568762.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1019
+   },
+   "capabilities": [
+    "basic/1",
+    "in_deck/3",
+    "left-to-right variable binding",
+    "prob/4",
+    "exact rational comparison",
+    "multiple rows"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1019,
+    "status": "values",
+    "variables": [
+     "Card",
+     "Copies",
+     "P"
+    ],
+    "rows": [
+     {
+      "Card": "budew",
+      "Copies": "2",
+      "P": "80997/284381"
+     },
+     {
+      "Card": "dreepy",
+      "Copies": "4",
+      "P": "292215/568762"
+     },
+     {
+      "Card": "munkidori",
+      "Copies": "2",
+      "P": "80997/284381"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "relational",
+   "questionTemplate": "Which Basic Pokémon in {deck} appear in more than one quarter of kept hands, and how many copies are in the deck?",
+   "variations": [
+    {
+     "label": "More than half of kept hands",
+     "from": "P > 1/4",
+     "to": "P > 1/2"
+    },
+    {
+     "label": "Before mulligans (raw seven)",
+     "from": "kept_seven",
+     "to": "raw_seven"
+    }
+   ]
+  },
+  {
+   "id": "budew-ids",
+   "category": "Relational queries",
+   "question": "Is ASC 16 the catalog’s designated Budew printing, and how many Budew does Riley play?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "card(asc_16), in_deck(riley, budew), in_deck(riley, budew, Copies).",
+   "prerequisites": [
+    "Uses the default English Standard catalog (snapshot 2026-11-28).",
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead."
+   ],
+   "resultKind": "deterministic",
+   "expected": "ASC 16 is Budew’s designated catalog printing. Budew is present, with two total copies under its canonical name.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1008
+   },
+   "capabilities": [
+    "card/1",
+    "in_deck/2",
+    "in_deck/3",
+    "printing ID",
+    "canonical name"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1008,
+    "status": "values",
+    "variables": [
+     "Copies"
+    ],
+    "rows": [
+     {
+      "Copies": "2"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "relational",
+   "questionTemplate": "Is ASC 16 the catalog’s designated Budew printing, and how many Budew does {deck} play?",
+   "variations": [
+    {
+     "label": "Ask about Dreepy",
+     "from": "budew",
+     "to": "dreepy"
+    }
+   ]
+  },
+  {
+   "id": "catalog-snapshot",
+   "category": "Catalog and printings",
+   "question": "Which Standard catalog snapshot is answering my queries?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "catalog_info.",
+   "prerequisites": [
+    "Uses the default English Standard catalog (snapshot 2026-11-28)."
+   ],
+   "resultKind": "deterministic",
+   "expected": "English international Standard dated November 28, 2026, with 20,961 printings and 4,462 card names. The report gives the source revision and corpus checksum.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1008
+   },
+   "capabilities": [
+    "catalog_info/0",
+    "snapshot metadata",
+    "catalog provenance"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1008,
+    "status": "true",
+    "printed": "Catalog: Standard (English, international)\n  date 2026-11-28; 20961 printings; 4462 card names\n  source https://github.com/PokemonTCG/pokemon-tcg-data @ 90f27d0e14\n  corpus sha256 ec6a9ada39745970d815c4d69fa981c8b16a794466406a260411cbc1badcf3e2\n  legality: regulation marks H+, Basic Energy, and eligible reprints (see data/catalog/COVERAGE.md)",
+    "seededEstimate": false
+   },
+   "group": "catalog",
+   "variations": [
+    {
+     "label": "Look up a card’s printings instead",
+     "from": "catalog_info.",
+     "to": "printings(dreepy)."
+    }
+   ]
+  },
+  {
+   "id": "budew-printings",
+   "category": "Catalog and printings",
+   "question": "Which Budew printings does this snapshot accept?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "printings(budew).",
+   "prerequisites": [
+    "Uses the default English Standard catalog (snapshot 2026-11-28)."
+   ],
+   "resultKind": "deterministic",
+   "expected": "Five printings. ASC 16, ASC 221, and PRE 4 are eligible in the snapshot. SF 33 and DP 43 are reported ineligible.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1008
+   },
+   "capabilities": [
+    "printings/1",
+    "canonical name",
+    "printing-level eligibility",
+    "catalog provenance"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1008,
+    "status": "true",
+    "printed": "Budew: 5 printing(s); canonical name `budew`\n  asc_16  ASC 16  H  legal (regulation mark H)\n  asc_221  ASC 221  H  legal (regulation mark H)\n  pre_4  PRE 4  H  legal (regulation mark H)\n  sf_33  SF 33  -  NOT Standard-legal: a different card that shares the name of eligible ASC 16: HP 40 vs 30, types, retreat cost 1 vs None differ\n  dp_43  DP 43  -  NOT Standard-legal: a different card that shares the name of eligible ASC 16: HP 40 vs 30, retreat cost 1 vs None, weakness differ",
+    "seededEstimate": false
+   },
+   "group": "catalog",
+   "variations": [
+    {
+     "label": "Another card",
+     "from": "budew",
+     "to": "lillies_determination"
+    }
+   ]
+  },
+  {
+   "id": "describe-riley",
+   "category": "Deck editing and legality",
+   "question": "What did the deck checker verify for Riley’s finalized list?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "describe(riley).",
+   "prerequisites": [
+    "Uses the default English Standard catalog (snapshot 2026-11-28).",
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead."
+   ],
+   "resultKind": "deterministic",
+   "expected": "60 cards, consisting of 19 Pokémon, 32 Trainers, and 9 Energy. The deck has 11 Basic Pokémon and all 24 printing rows pass the snapshot’s eligibility checks. The ban list is unchecked and 16 rows have no recorded first-eligible date.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1010
+   },
+   "capabilities": [
+    "describe/1",
+    "deck inventory",
+    "eligibility scope"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1010,
+    "status": "true",
+    "printed": "Deck riley (final): 60 cards = 19 Pokémon, 32 Trainers, 9 Energy\n  Eligibility on 2026-11-28 (regulation-mark / Basic-Energy / verified-reprint rules): all 24 printings pass\n  Not checked: banned list (unverified); first tournament-eligible date unknown for 16 of 24 printings\n  Banned list: NOT checked. Ban status for 2026-11-28 is unverified (no ban data in the sources); see data/catalog/COVERAGE.md\n  Basic Pokémon (11): Budew x2, Dreepy x4, Dunsparce x1, Fezandipiti ex x1, Meowth ex x1, Munkidori x2\n  Opening-hand odds that a given Basic is in the opening hand (exact):\n    Basic                   raw seven     kept seven (>= 1 Basic)\n    Budew                   22.146893%    28.481861%\n    Dreepy                  39.949963%    51.377378%\n    Dunsparce               11.666667%    15.003837%\n    Fezandipiti ex          11.666667%    15.003837%\n    Meowth ex               11.666667%    15.003837%\n    Munkidori               22.146893%    28.481861%\n  P(opening seven has a Basic) = 77.757886%",
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "legality",
+   "questionTemplate": "What did the deck checker verify for {deck}?",
+   "variations": [
+    {
+     "label": "Also check legality",
+     "from": "describe({deck}).",
+     "to": "describe({deck}), legal({deck})."
+    }
+   ]
+  },
+  {
+   "id": "edit-a-fork",
+   "category": "Deck editing and legality",
+   "question": "Can I trade one Crushing Hammer for another Boss’s Orders while keeping Riley’s original list intact?",
+   "mode": "repl",
+   "catalog": "standard",
+   "dsl": "copy(riley, more_boss).\nlegal(more_boss).\nremove(more_boss, 1, printing(por_71)).\nfinalize(more_boss).\nadd(more_boss, 1, printing(meg_114)).\nfinalize(more_boss).\nlegal(riley), legal(more_boss), in_deck(riley, bosss_orders, OriginalBoss), in_deck(riley, crushing_hammer, OriginalHammer), in_deck(more_boss, bosss_orders, EditedBoss), in_deck(more_boss, crushing_hammer, EditedHammer).",
+   "prerequisites": [
+    "Uses the default English Standard catalog (snapshot 2026-11-28).",
+    "Use the preloaded riley deck.",
+    "Run the statements in order in one fresh ./bin/pdl repl session."
+   ],
+   "resultKind": "deterministic",
+   "expected": "The copy starts as a draft. Finalization at 59 is rejected. After the Boss addition, the copy finalizes with four Boss and three Hammer. Riley still has three Boss and four Hammer.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1006
+   },
+   "capabilities": [
+    "copy/2",
+    "remove/3",
+    "add/3",
+    "finalize/1",
+    "legal/1",
+    "in_deck/3",
+    "printing ID",
+    "original versus draft"
+   ],
+   "observed": {
+    "interface": "bin/pdl repl --catalog standard",
+    "elapsedMs": 1006,
+    "transcript": "?- copy(riley, more_boss).\ntrue.\n?- legal(more_boss).\nfalse.\n?- remove(more_boss, 1, printing(por_71)).\ntrue.\n?- finalize(more_boss).\nerror: cannot finalize more_boss: 59 cards, need exactly 60\n?- add(more_boss, 1, printing(meg_114)).\ntrue.\n?- finalize(more_boss).\ntrue.\n?- legal(riley), legal(more_boss), in_deck(riley, bosss_orders, OriginalBoss), in_deck(riley, crushing_hammer, OriginalHammer), in_deck(more_boss, bosss_orders, EditedBoss), in_deck(more_boss, crushing_hammer, EditedHammer).\nOriginalBoss = 3, OriginalHammer = 4, EditedBoss = 4, EditedHammer = 3."
+   },
+   "startingState": "Start a fresh Standard REPL with bundled Riley finalized. more_boss is a disposable copy and is the only deck edited.",
+   "workspaceDecks": [],
+   "group": "legality"
+  },
+  {
+   "id": "draft-printing-limit",
+   "category": "Deck editing and legality",
+   "question": "Can I build a deck from two eligible Dreepy printings, and can I go over four by mixing the printings?",
+   "mode": "repl",
+   "catalog": "standard",
+   "dsl": "draft(printing_probe).\nadd(printing_probe, 1, dreepy).\nadd(printing_probe, 1, printing(fst_128)).\nadd(printing_probe, 3, printing(twm_128)).\nadd(printing_probe, 2, printing(asc_158)).\nadd(printing_probe, 1, printing(asc_158)).\nadd(printing_probe, 56, printing(mee_10)).\nfinalize(printing_probe).\nlegal(printing_probe), in_deck(printing_probe, dreepy, Copies).",
+   "prerequisites": [
+    "Uses the default English Standard catalog (snapshot 2026-11-28).",
+    "Run the statements in order in one fresh ./bin/pdl repl session."
+   ],
+   "resultKind": "deterministic",
+   "expected": "A bare Dreepy add is ambiguous and FST 128 is ineligible. Three TWM 128 plus two ASC 158 would exceed the common four-copy cap. Three TWM 128, one ASC 158, and 56 Fire Energy finalize, with four canonical Dreepy.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1011
+   },
+   "capabilities": [
+    "draft/1",
+    "add/3",
+    "printing/1",
+    "finalize/1",
+    "legal/1",
+    "in_deck/3",
+    "ambiguity error",
+    "printing eligibility refusal",
+    "shared-name copy cap"
+   ],
+   "observed": {
+    "interface": "bin/pdl repl --catalog standard",
+    "elapsedMs": 1011,
+    "transcript": "?- draft(printing_probe).\ntrue.\n?- add(printing_probe, 1, dreepy).\nerror: ambiguous card name dreepy: 8 printings exist: asc_158 (ASC 158), asc_247 (ASC 247), pre_71 (PRE 71), twm_128 (TWM 128), fst_128 (FST 128; not Standard-eligible), rcl_89 (RCL 89; not Standard-eligible), shf_sv060 (SHF SV060; not Standard-eligible), sit_87 (SIT 87; not Standard-eligible); choose one with printing(<id>)\n?- add(printing_probe, 1, printing(fst_128)).\nerror: row `add 1 fst_128` rejected: Dreepy FST 128 is not Standard-eligible on 2026-11-28: a different card that shares the name of eligible ASC 158: subtypes, HP 60 vs 70, types differ. Fix: use an eligible printing of the card (list them with printings(dreepy))\n?- add(printing_probe, 3, printing(twm_128)).\ntrue.\n?- add(printing_probe, 2, printing(asc_158)).\nerror: row `add 2 asc_158` rejected in deck printing_probe: Dreepy would have 5 copies (previous 3, adding 2); limit is 4 per card name\n?- add(printing_probe, 1, printing(asc_158)).\ntrue.\n?- add(printing_probe, 56, printing(mee_10)).\ntrue.\n?- finalize(printing_probe).\ntrue.\n?- legal(printing_probe), in_deck(printing_probe, dreepy, Copies).\nCopies = 4."
+   },
+   "startingState": "Start a fresh Standard REPL. printing_probe is a new empty draft. The three intentional rejections leave the current draft counts intact.",
+   "group": "legality"
+  },
+  {
+   "id": "second-ace-spec",
+   "category": "Deck editing and legality",
+   "question": "Can I fit Neo Upper Energy into a list that already plays Unfair Stamp?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "copy(riley, ace_probe),\nremove(ace_probe, 1, printing(por_76)),\nadd(ace_probe, 1, printing(tef_162)).",
+   "prerequisites": [
+    "Works on a temporary copy named ace_probe (one Judge removed to free a slot); the deck you chose is not changed."
+   ],
+   "resultKind": "deterministic",
+   "expected": "Neo Upper Energy is rejected even after the copy frees a slot. The draft already has Unfair Stamp, an ACE SPEC.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1011
+   },
+   "capabilities": [
+    "copy/2",
+    "remove/3",
+    "add/3",
+    "explicit printing",
+    "global ACE SPEC limit",
+    "intentional diagnostic"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1011,
+    "status": "error",
+    "diagnostic": "row `add 1 tef_162` rejected in deck ace_probe: a deck may hold only one ACE SPEC card, and it already holds Unfair Stamp",
+    "seededEstimate": false
+   },
+   "startingState": "Riley is finalized with one Unfair Stamp and no Neo Upper Energy. This query only edits the new ace_probe draft.",
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "legality",
+   "variations": [
+    {
+     "label": "Add a Boss’s Orders instead",
+     "from": "printing(tef_162)",
+     "to": "printing(meg_114)"
+    }
+   ]
+  },
+  {
+   "id": "import-riley-file",
+   "category": "Deck editing and legality",
+   "question": "How do I import a tournament export, finalize it, and check which kinds of cards it contains?",
+   "mode": "repl",
+   "catalog": "standard",
+   "dsl": "import(file_copy, 'data/riley.txt').\nlegal(file_copy).\nfinalize(file_copy).\nlegal(file_copy), count(file_copy, pokemon, Pokemon), count(file_copy, trainer, Trainers), count(file_copy, energy, Energy),\ncount(file_copy, stadium, Stadiums), count(file_copy, special_energy, Special).",
+   "prerequisites": [
+    "Uses the default English Standard catalog (snapshot 2026-11-28).",
+    "Run the statements in order in one fresh ./bin/pdl repl session.",
+    "Use the file data/riley.txt already in the repository."
+   ],
+   "resultKind": "deterministic",
+   "expected": "Import creates a draft. Finalization yields 19 Pokémon, 32 Trainers, 9 Energy, 2 Stadiums within the Trainer total, and 0 Special Energy.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1010
+   },
+   "capabilities": [
+    "import/2",
+    "finalize/1",
+    "legal/1",
+    "count/3",
+    "file-backed list",
+    "stadium filter",
+    "special_energy filter"
+   ],
+   "observed": {
+    "interface": "bin/pdl repl --catalog standard",
+    "elapsedMs": 1010,
+    "transcript": "?- import(file_copy, 'data/riley.txt').\ntrue.\n?- legal(file_copy).\nfalse.\n?- finalize(file_copy).\ntrue.\n?- legal(file_copy), count(file_copy, pokemon, Pokemon), count(file_copy, trainer, Trainers), count(file_copy, energy, Energy),\n   count(file_copy, stadium, Stadiums), count(file_copy, special_energy, Special).\nPokemon = 19, Trainers = 32, Energy = 9, Stadiums = 2, Special = 0."
+   },
+   "startingState": "Start a fresh Standard REPL at repository root. file_copy is a new name for an imported draft.",
+   "workspaceDecks": [],
+   "group": "legality"
+  },
+  {
+   "id": "paste-a-list",
+   "category": "Deck editing and legality",
+   "question": "How do I paste a list from the clipboard and verify its Basic Pokémon and Energy counts?",
+   "mode": "repl",
+   "catalog": "standard",
+   "dsl": "paste(pasted).\n1 Dreepy TWM 128\n59 Basic Fire Energy MEE 10\nend.\nfinalize(pasted).\nlegal(pasted), count(pasted, basic, Basics), count(pasted, basic_energy, Energy).",
+   "prerequisites": [
+    "Uses the default English Standard catalog (snapshot 2026-11-28).",
+    "Run the statements in order in one fresh ./bin/pdl repl session.",
+    "Supply the two raw list rows on the REPL input after paste(pasted). and finish with end."
+   ],
+   "resultKind": "deterministic",
+   "expected": "The two rows finalize as 60 cards with one Basic Pokémon and 59 Basic Energy.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1041
+   },
+   "capabilities": [
+    "paste/1",
+    "interactive input",
+    "finalize/1",
+    "legal/1",
+    "count/3",
+    "clipboard-style list"
+   ],
+   "observed": {
+    "interface": "bin/pdl repl --catalog standard",
+    "elapsedMs": 1041,
+    "transcript": "?- paste(pasted).\ntrue.\n?- finalize(pasted).\ntrue.\n?- legal(pasted), count(pasted, basic, Basics), count(pasted, basic_energy, Energy).\nBasics = 1, Energy = 59."
+   },
+   "startingState": "Start a fresh Standard REPL. pasted is a new draft name. Send the raw list rows on stdin between paste(pasted). and end.",
+   "group": "legality"
+  },
+  {
+   "id": "odds-01",
+   "category": "Opening odds",
+   "question": "How do mulligans change the chance of opening Budew or Lillie’s Determination?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "prob(riley, raw_seven, in_hand(budew), RawBudew),\nprob(riley, kept_seven, in_hand(budew), KeptBudew),\nprob(riley, raw_seven, in_hand(lillies_determination), RawLillie),\nprob(riley, kept_seven, in_hand(lillies_determination), KeptLillie).",
+   "prerequisites": [
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead. Default Standard catalog."
+   ],
+   "resultKind": "exact",
+   "expected": "Budew goes from 196/885 raw to 80997/284381 kept. Lillie goes from 38962/97527 raw to 861883/2275048 kept.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1087
+   },
+   "capabilities": [
+    "prob/4",
+    "raw_seven",
+    "kept_seven",
+    "in_hand",
+    "Basic and non-Basic targets",
+    "conjunction"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1087,
+    "status": "values",
+    "variables": [
+     "RawBudew",
+     "KeptBudew",
+     "RawLillie",
+     "KeptLillie"
+    ],
+    "rows": [
+     {
+      "RawBudew": "196/885",
+      "KeptBudew": "80997/284381",
+      "RawLillie": "38962/97527",
+      "KeptLillie": "861883/2275048"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "odds",
+   "variations": [
+    {
+     "label": "Compare Boss’s Orders",
+     "from": "lillies_determination",
+     "to": "bosss_orders"
+    },
+    {
+     "label": "Compare Buddy-Buddy Poffin",
+     "from": "budew",
+     "to": "buddy_buddy_poffin"
+    }
+   ]
+  },
+  {
+   "id": "odds-02",
+   "category": "Opening odds",
+   "question": "In ten cards, how often do I draw exactly two Items including a Hammer, with either no Supporter or one Supporter plus a Poffin?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "prob(riley, draw(10),\n  and(exactly(2, item),\n      at_least(1, crushing_hammer),\n      or(not(in_hand(supporter)),\n         and(at_most(1, supporter), in_hand(buddy_buddy_poffin)))), P).",
+   "prerequisites": [
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead. Default Standard catalog."
+   ],
+   "resultKind": "exact",
+   "expected": "P = 525/53159 (0.99%). Hammer and Poffin also count as Items.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1062
+   },
+   "capabilities": [
+    "draw(K)",
+    "overlapping selectors",
+    "exactly",
+    "at_least",
+    "at_most",
+    "in_hand",
+    "event and/or/not",
+    "Item and Supporter filters"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1062,
+    "status": "values",
+    "variables": [
+     "P"
+    ],
+    "rows": [
+     {
+      "P": "525/53159"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "odds",
+   "variations": [
+    {
+     "label": "Seven cards instead of ten",
+     "from": "draw(10)",
+     "to": "draw(7)"
+    },
+    {
+     "label": "Allow two Supporters",
+     "from": "at_most(1, supporter)",
+     "to": "at_most(2, supporter)"
+    }
+   ]
+  },
+  {
+   "id": "odds-10",
+   "category": "Opening odds",
+   "question": "How often does a raw seven include both a Basic with at most 70 HP and no Rule Box, and a Fire or Psychic Basic Energy?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "count(riley, and(basic, hp_at_most(70), not(rulebox)), SmallBasics),\ncount(riley, and(basic_energy, or(type(fire), type(psychic))), Energy),\nprob(riley, raw_seven,\n  and(in_hand(and(basic, hp_at_most(70), not(rulebox))),\n      in_hand(and(basic_energy, or(type(fire), type(psychic))))), P).",
+   "prerequisites": [
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead. Default Standard catalog."
+   ],
+   "resultKind": "exact",
+   "expected": "Seven Basics qualify (four Dreepy, two Budew, one Dunsparce) and six Basic Energy qualify. P = 117854779/386206920 (30.52%).",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 987
+   },
+   "capabilities": [
+    "count/3",
+    "hp_at_most",
+    "type",
+    "basic_energy",
+    "rulebox",
+    "compound filter and/or/not",
+    "printing-level selector flags"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 987,
+    "status": "values",
+    "variables": [
+     "SmallBasics",
+     "Energy",
+     "P"
+    ],
+    "rows": [
+     {
+      "SmallBasics": "7",
+      "Energy": "6",
+      "P": "117854779/386206920"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "odds",
+   "variations": [
+    {
+     "label": "Basics up to 100 HP",
+     "from": "hp_at_most(70)",
+     "to": "hp_at_most(100)"
+    },
+    {
+     "label": "Count Darkness Energy too",
+     "from": "or(type(fire), type(psychic))",
+     "to": "or(type(fire), type(psychic), type(darkness))"
+    }
+   ]
+  },
+  {
+   "id": "odds-04",
+   "category": "Partial decks",
+   "question": "Can I compute Budew’s opening odds from a few counts without recording the whole deck?",
+   "mode": "repl",
+   "catalog": "slice",
+   "dsl": "partial(notes, size(60), exactly(2, budew)).\nprob(notes, raw_seven, in_hand(budew), R).\nprob(notes, kept_seven, in_hand(budew), K), prob(riley, kept_seven, in_hand(budew), K).\nbasics(11).",
+   "prerequisites": [
+    "Run bin/pdl repl --catalog slice. Riley is preloaded. Submit every line in order. The last line answers the kept-hand prompt on stdin. The default Standard catalog produces an internal error for this partial-deck constraint in this revision."
+   ],
+   "resultKind": "exact",
+   "expected": "Raw R = 196/885 without prompting. The kept query asks for the total Basic count. Answering basics(11). yields K = 80997/284381 and unifies with Riley’s result.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 151
+   },
+   "capabilities": [
+    "partial",
+    "size",
+    "exactly card count",
+    "interactive basics constraint",
+    "raw_seven",
+    "kept_seven",
+    "probability unification"
+   ],
+   "observed": {
+    "interface": "bin/pdl repl --catalog slice",
+    "elapsedMs": 151,
+    "transcript": "?- partial(notes, size(60), exactly(2, budew)).\ntrue.\n?- prob(notes, raw_seven, in_hand(budew), R).\nR = 196/885  (22.146893%).\n?- prob(notes, kept_seven, in_hand(budew), K), prob(riley, kept_seven, in_hand(budew), K).\nneeds: total Basic count in notes\n| basics(11).\nK = 80997/284381  (28.481861%)."
+   },
+   "startingState": "Start a fresh REPL with the slice catalog. notes is a new partial deck and the last line supplies its missing Basic count.",
+   "standardFailure": {
+    "command": "bin/pdl repl",
+    "dsl": "partial(notes, size(60), exactly(2, budew)).",
+    "diagnostic": "internal error: card-or-fail: contract violation\n  expected: a catalog card id\n  given: 'budew",
+    "reason": "Feasibility checks read stored name IDs as printing IDs in src/partial.rkt:16 and :18."
+   },
+   "group": "partial"
+  },
+  {
+   "id": "odds-05",
+   "category": "Deck expressions",
+   "question": "Do all Riley’s evolving names have at least as many immediate predecessors in the deck, and does any Stage 2 have at least three copies?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "eval(riley, all(Card, or(stage1, stage2), count(pre(Card)) >= count(Card)), Covered),\neval(riley, some(Card, stage2, count(Card) >= 3), StageTwo),\neval(riley, distinct(or(stage1, stage2)), Names).",
+   "prerequisites": [
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead. Default Standard catalog."
+   ],
+   "resultKind": "deterministic",
+   "expected": "Both checks return true. There are three evolving names (Drakloak, Dragapult ex, and Dudunsparce).",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1004
+   },
+   "capabilities": [
+    "eval",
+    "all",
+    "some",
+    "distinct",
+    "count",
+    "pre",
+    "stage filters",
+    "Boolean filters",
+    "comparisons"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1004,
+    "status": "values",
+    "variables": [
+     "Covered",
+     "StageTwo",
+     "Names"
+    ],
+    "rows": [
+     {
+      "Covered": "true",
+      "StageTwo": "true",
+      "Names": "3"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "expressions",
+   "questionTemplate": "Do all the evolving names in {deck} have at least as many immediate predecessors in the deck, and does any Stage 2 have at least three copies?",
+   "variations": [
+    {
+     "label": "Four copies of a Stage 2?",
+     "from": "count(Card) >= 3",
+     "to": "count(Card) >= 4"
+    }
+   ]
+  },
+  {
+   "id": "odds-06",
+   "category": "Deck expressions",
+   "question": "How many Energy copies can contribute to Dragapult ex’s Phantom Dive, and how many printed Energy symbols does it cost?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "eval(riley, compatible_energy(dragapult_ex, phantom_dive), Compatible),\neval(riley, attack_cost(dragapult_ex, phantom_dive), Cost),\neval(riley, compatible_energy(dragapult_ex, phantom_dive) /\n            attack_cost(dragapult_ex, phantom_dive), Ratio).",
+   "prerequisites": [
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead. Default Standard catalog."
+   ],
+   "resultKind": "deterministic",
+   "expected": "Six Energy copies match (three Fire and three Psychic). The printed cost has two symbols, so the ratio is 3.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 960
+   },
+   "capabilities": [
+    "eval",
+    "compatible_energy",
+    "attack_cost",
+    "exact division"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 960,
+    "status": "values",
+    "variables": [
+     "Compatible",
+     "Cost",
+     "Ratio"
+    ],
+    "rows": [
+     {
+      "Compatible": "6",
+      "Cost": "2",
+      "Ratio": "3"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "expressions",
+   "variations": [
+    {
+     "label": "Ask about Jet Headbutt",
+     "from": "phantom_dive",
+     "to": "jet_headbutt"
+    }
+   ]
+  },
+  {
+   "id": "odds-09",
+   "category": "Deck expressions",
+   "question": "How many percentage points more likely would I be to see Lillie’s Determination in a random ten-card sample than in an unconditioned seven?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "eval(riley,\n  100 * (prob(draw(10), in_hand(lillies_determination)) -\n         prob(raw_seven, in_hand(lillies_determination))), Gain).",
+   "prerequisites": [
+    "Written for Riley’s deck, which is always available; the picker uses the deck you choose instead. Default Standard catalog."
+   ],
+   "resultKind": "exact",
+   "expected": "Gain = 1250500/97527 percentage points (approximately 12.82). The two static samples are from the same deck.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 974
+   },
+   "capabilities": [
+    "eval",
+    "probability expression prob/2",
+    "exact arithmetic",
+    "draw(K)",
+    "raw_seven"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 974,
+    "status": "values",
+    "variables": [
+     "Gain"
+    ],
+    "rows": [
+     {
+      "Gain": "1250500/97527"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "expressions",
+   "variations": [
+    {
+     "label": "Twelve cards instead of ten",
+     "from": "draw(10)",
+     "to": "draw(12)"
+    },
+    {
+     "label": "Another card",
+     "from": "lillies_determination",
+     "to": "bosss_orders"
+    }
+   ]
+  },
+  {
+   "id": "odds-07",
+   "category": "Metrics",
+   "question": "How does trading one Crushing Hammer for one Boss’s Orders change the opening access to each card?",
+   "mode": "repl",
+   "catalog": "standard",
+   "dsl": "copy(riley, more_boss).\nremove(more_boss, 1, crushing_hammer).\nadd(more_boss, 1, bosss_orders).\nfinalize(more_boss).\nmetric(access(Card), prob(raw_seven, in_hand(Card))).\nmetric(boss_minus_hammer, value(access(bosss_orders)) - value(access(crushing_hammer))).\nvalue(riley, access(bosss_orders), Boss), value(riley, access(crushing_hammer), Hammer).\ncompare(riley, more_boss, access(bosss_orders)).\ncompare(riley, more_boss, boss_minus_hammer).",
+   "prerequisites": [
+    "Riley is preloaded. Uses the default Standard catalog."
+   ],
+   "resultKind": "exact",
+   "expected": "Riley Boss = 5397/17110 and Hammer = 38962/97527. Adding a Boss raises access to 38962/97527. The Boss-minus-Hammer exact gap moves from -81991/975270 to 81991/975270.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 985
+   },
+   "capabilities": [
+    "metric definition",
+    "parameterized metric",
+    "metric composition",
+    "value/3",
+    "compare metric",
+    "copy/remove/add/finalize",
+    "probability subtraction"
+   ],
+   "observed": {
+    "interface": "bin/pdl repl --catalog standard",
+    "elapsedMs": 985,
+    "transcript": "?- copy(riley, more_boss).\ntrue.\n?- remove(more_boss, 1, crushing_hammer).\ntrue.\n?- add(more_boss, 1, bosss_orders).\ntrue.\n?- finalize(more_boss).\ntrue.\n?- metric(access(Card), prob(raw_seven, in_hand(Card))).\ntrue.\n?- metric(boss_minus_hammer, value(access(bosss_orders)) - value(access(crushing_hammer))).\ntrue.\n?- value(riley, access(bosss_orders), Boss), value(riley, access(crushing_hammer), Hammer).\nBoss = 5397/17110  (31.542957%), Hammer = 38962/97527  (39.949963%).\n?- compare(riley, more_boss, access(bosss_orders)).\nMetric access(bosss_orders): riley = 31.542957%, more_boss = 39.949963%\n  delta (more_boss - riley) = +8.407005 pp\ntrue.\n?- compare(riley, more_boss, boss_minus_hammer).\nMetric boss_minus_hammer: riley = -81991/975270 (-0.084070), more_boss = 81991/975270 (0.084070)\n  delta (more_boss - riley) = +0.168140\ntrue."
+   },
+   "startingState": "Start a fresh REPL with bundled Riley finalized. The transcript creates more_boss as a disposable copy.",
+   "workspaceDecks": [],
+   "group": "metrics"
+  },
+  {
+   "id": "odds-08",
+   "category": "Policies",
+   "question": "Would swapping one Crushing Hammer for one Boss’s Orders still meet both opening-odds minimums?",
+   "mode": "repl",
+   "catalog": "standard",
+   "dsl": "copy(riley, more_boss).\nremove(more_boss, 1, crushing_hammer).\nadd(more_boss, 1, bosss_orders).\nfinalize(more_boss).\nmetric(boss_access, prob(raw_seven, in_hand(bosss_orders))).\nmetric(hammer_access, prob(raw_seven, in_hand(crushing_hammer))).\npolicy(disruption_balance,\n  clause(boss_minimum, value(boss_access) >= 30/100),\n  clause(hammer_minimum, value(hammer_access) >= 35/100)).\ncheck(riley, disruption_balance).\ncheck(more_boss, disruption_balance).\npasses(riley, disruption_balance).\npasses(more_boss, disruption_balance).\ncompare(riley, more_boss, disruption_balance).",
+   "prerequisites": [
+    "Riley is preloaded. Uses the default Standard catalog."
+   ],
+   "resultKind": "exact",
+   "expected": "Riley passes both clauses (Boss 31.542957%, Hammer 39.949963%). The fork passes Boss (39.949963%) and fails Hammer (31.542957%). The passes queries return true for Riley and false for the fork. The comparison shows the clause results for both decks.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 978
+   },
+   "capabilities": [
+    "policy",
+    "labeled clauses",
+    "check",
+    "passes",
+    "compare policy",
+    "metric values",
+    "exact rational comparisons"
+   ],
+   "observed": {
+    "interface": "bin/pdl repl --catalog standard",
+    "elapsedMs": 978,
+    "transcript": "?- copy(riley, more_boss).\ntrue.\n?- remove(more_boss, 1, crushing_hammer).\ntrue.\n?- add(more_boss, 1, bosss_orders).\ntrue.\n?- finalize(more_boss).\ntrue.\n?- metric(boss_access, prob(raw_seven, in_hand(bosss_orders))).\ntrue.\n?- metric(hammer_access, prob(raw_seven, in_hand(crushing_hammer))).\ntrue.\n?- policy(disruption_balance,\n     clause(boss_minimum, value(boss_access) >= 30/100),\n     clause(hammer_minimum, value(hammer_access) >= 35/100)).\ntrue.\n?- check(riley, disruption_balance).\nPolicy disruption_balance on riley: PASS\n  boss_minimum    PASS  31.542957% >= 30%   margin +1.542957 pp\n  hammer_minimum  PASS  39.949963% >= 35%   margin +4.949963 pp\ntrue.\n?- check(more_boss, disruption_balance).\nPolicy disruption_balance on more_boss: FAIL\n  boss_minimum    PASS  39.949963% >= 30%   margin +9.949963 pp\n  hammer_minimum  FAIL  31.542957% >= 35%   margin -3.457043 pp\nfalse.\n?- passes(riley, disruption_balance).\ntrue.\n?- passes(more_boss, disruption_balance).\nfalse.\n?- compare(riley, more_boss, disruption_balance).\nPolicy disruption_balance: riley vs more_boss\n  clause          riley                    more_boss\n  boss_minimum    PASS  31.542957% >= 30%  PASS  39.949963% >= 30%\n  hammer_minimum  PASS  39.949963% >= 35%  FAIL  31.542957% >= 35%\n  riley satisfies policy: true\n  more_boss satisfies policy: false\n  both decks satisfy policy: false\ntrue."
+   },
+   "startingState": "Start a fresh REPL with bundled Riley finalized. The transcript creates more_boss as a disposable copy.",
+   "workspaceDecks": [],
+   "group": "metrics"
+  },
+  {
+   "id": "budew-seat-with-pad",
+   "category": "opening-turn",
+   "question": "If Poké Pad is allowed, how often is Budew in play by the end of my first turn going first versus second?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "prob(riley, on_the_play_pad, in_play(budew), reach_basic_with_pad(budew), First),\nprob(riley, on_the_draw_pad, in_play(budew), reach_basic_with_pad(budew), Second).",
+   "prerequisites": [
+    "Written for Riley’s deck (data/riley.txt), which is always available; the picker uses the deck you choose instead.",
+    "Seven-card hands are kept only with a Basic Pokémon. Six Prizes stay hidden. The opponent makes no state-changing play and supplies no bonus draws.",
+    "Set the target Active if held, otherwise choose the first Basic. Leave the Bench empty during setup.",
+    "Try the target from hand, then Buddy-Buddy Poffin, then Poké Pad and bench from hand. If still missing, try Lillie and retry the sequence. Lillie cannot be played on own turn 1 going first."
+   ],
+   "resultKind": "exact",
+   "expected": "78.546667% going first and 86.697028% going second, each among kept games under the named pilot.",
+   "cost": {
+    "classification": "expensive",
+    "measuredMs": 5373,
+    "note": "Two exact opening-turn runs with branching search and Lillie."
+   },
+   "capabilities": [
+    "prob/5",
+    "seat comparison",
+    "Board event in_play",
+    "reusable target pilot",
+    "conjunction"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 5373,
+    "status": "values",
+    "variables": [
+     "First",
+     "Second"
+    ],
+    "rows": [
+     {
+      "First": "460478279813/586248018928",
+      "Second": "352485941827275907019/406572117283262330400"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "turn",
+   "variations": [
+    {
+     "label": "Aim for Dreepy",
+     "from": "budew",
+     "to": "dreepy"
+    }
+   ]
+  },
+  {
+   "id": "budew-lillie-routes",
+   "category": "opening-turn",
+   "question": "What changes in the first-success routes if I replace one Lillie with a fourth Boss's Orders?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "copy(riley, budew_three_lillie),\nremove(budew_three_lillie, 1, lillies_determination),\nadd(budew_three_lillie, 1, bosss_orders),\nfinalize(budew_three_lillie),\nreport(riley, on_the_draw, in_play(budew), reach_basic(budew)),\nreport(budew_three_lillie, on_the_draw, in_play(budew), reach_basic(budew)).",
+   "prerequisites": [
+    "Written for Riley’s deck (data/riley.txt), which is always available; the picker uses the deck you choose instead.",
+    "Seven-card hands are kept only with a Basic Pokémon. Six Prizes stay hidden. The opponent makes no state-changing play and supplies no bonus draws.",
+    "Set the target Active if held, otherwise choose the first Basic. Leave the Bench empty during setup.",
+    "After the own-turn draw, try to bench the target from hand, then search it with Buddy-Buddy Poffin. If the target is still absent, try Lillie when playable and retry once. With six Prizes remaining, Lillie shuffles the remaining hand into the deck and draws eight.",
+    "Both scenarios exclude Poké Pad. The replacement Boss's Orders is counted but its effect is unmodeled."
+   ],
+   "resultKind": "exact",
+   "expected": "Four Lillie gives 71.494804%, versus 69.325436% with three. The displayed setup and pre-Lillie routes are identical. The increase comes from the post-Lillie bench and Poffin routes, each measured as a disjoint share of kept games.",
+   "cost": {
+    "classification": "moderate",
+    "measuredMs": 2047,
+    "note": "Two exact opening-turn reports. The time depends on deck and pilot branching."
+   },
+   "capabilities": [
+    "copy/2",
+    "remove/3",
+    "add/3",
+    "finalize/1",
+    "report/4",
+    "disjoint first-success routes"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 2047,
+    "status": "true",
+    "printed": "Question: P(in_play(budew)) by the end of own turn 1, going second (on the draw)\nHand: kept seven (reshuffle until the seven holds a Basic Pokémon); opponent mulligan bonus draws: 0; deck riley, 60 cards, six hidden prizes\nOpponent: quiet (no state-changing play, no restriction on you)\nScenario on_the_draw: enabled actions: bench_from_hand, poffin, lillie\nPilot reach_basic(budew) (expanded; it reads only the hand and the board):\n    setup: Active = first of [budew] held, otherwise first_basic; Bench: nothing\n    own turn 1:\n        phase pre_lillie\n        if not(in_play(budew)):\n            try bench_from_hand(budew)\n        if not(in_play(budew)):\n            try poffin(prefer(budew), limit(1))\n        if not(in_play(budew)):\n            try bench_from_hand(budew)\n        if not(in_play(budew)):\n            phase post_lillie\n            try lillie\n            if not(in_play(budew)):\n                try bench_from_hand(budew)\n            if not(in_play(budew)):\n                try poffin(prefer(budew), limit(1))\n            if not(in_play(budew)):\n                try bench_from_hand(budew)\nExcluded (counted, drawn, prized and shuffled, but their effects are never played):\n    effects that could matter: Crispin x2, Judge x1, Poké Pad x4, Ultra Ball x3, Unfair Stamp x1\n    other unmodeled trainers: Boss's Orders x3, Crushing Hammer x4, Night Stretcher x3, Risky Ruins x2, Rosa's Encouragement x1\nResult: P = 5013141250677738267/7011895935754814104  (71.494804%)\nDisjoint first-success routes (share of kept games):\n    setup/active        28.481861%\n    pre_lillie/bench    2.698798%\n    pre_lillie/poffin   29.584189%\n    post_lillie/bench   4.598965%\n    post_lillie/poffin  6.130991%\n    total               71.494804%   (failure 28.505196%)\nEngine: 5 classes, 150404 states explored, 628 ms\nQuestion: P(in_play(budew)) by the end of own turn 1, going second (on the draw)\nHand: kept seven (reshuffle until the seven holds a Basic Pokémon); opponent mulligan bonus draws: 0; deck budew_three_lillie, 60 cards, six hidden prizes\nOpponent: quiet (no state-changing play, no restriction on you)\nScenario on_the_draw: enabled actions: bench_from_hand, poffin, lillie\nPilot reach_basic(budew) (expanded; it reads only the hand and the board):\n    setup: Active = first of [budew] held, otherwise first_basic; Bench: nothing\n    own turn 1:\n        phase pre_lillie\n        if not(in_play(budew)):\n            try bench_from_hand(budew)\n        if not(in_play(budew)):\n            try poffin(prefer(budew), limit(1))\n        if not(in_play(budew)):\n            try bench_from_hand(budew)\n        if not(in_play(budew)):\n            phase post_lillie\n            try lillie\n            if not(in_play(budew)):\n                try bench_from_hand(budew)\n            if not(in_play(budew)):\n                try poffin(prefer(budew), limit(1))\n            if not(in_play(budew)):\n                try bench_from_hand(budew)\nExcluded (counted, drawn, prized and shuffled, but their effects are never played):\n    effects that could matter: Crispin x2, Judge x1, Poké Pad x4, Ultra Ball x3, Unfair Stamp x1\n    other unmodeled trainers: Boss's Orders x4, Crushing Hammer x4, Night Stretcher x3, Risky Ruins x2, Rosa's Encouragement x1\nResult: P = 176764633951315434041/254978034027447785600  (69.325436%)\nDisjoint first-success routes (share of kept games):\n    setup/active        28.481861%\n    pre_lillie/bench    2.698798%\n    pre_lillie/poffin   29.584189%\n    post_lillie/bench   3.669153%\n    post_lillie/poffin  4.891435%\n    total               69.325436%   (failure 30.674564%)\nEngine: 5 classes, 107136 states explored, 429 ms",
+    "seededEstimate": false
+   },
+   "startingState": "Start with bundled Riley. The query creates and edits a disposable three-Lillie copy before producing both reports.",
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "turn",
+   "variations": [
+    {
+     "label": "Cut an Ultra Ball instead",
+     "from": "remove(budew_three_lillie, 1, lillies_determination)",
+     "to": "remove(budew_three_lillie, 1, ultra_ball)"
+    }
+   ]
+  },
+  {
+   "id": "poffin-pad-destination",
+   "category": "opening-turn",
+   "question": "If I try at most one search Item for Budew, what are the odds of ending with Budew in my hand or in play?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "scenario(one_item, seat(second), opponent(quiet), bonus_draws(0),\n  through(own_turn(1)), effects(poffin, pad)),\nprocedure(look_with_poffin(T), unless(in_play(T), try(poffin(prefer(T), limit(1))))),\npilot(poffin_search(T), setup(active(prefer(T), otherwise(first_basic)), bench(none)),\n  turn(1, look_with_poffin(T))),\npilot(pad_search(T), setup(active(prefer(T), otherwise(first_basic)), bench(none)),\n  turn(1, unless(in_play(T), try(pad(prefer(T)))))),\nprob(riley, one_item, in_hand(budew), poffin_search(budew), PoffinHand),\nprob(riley, one_item, in_play(budew), poffin_search(budew), PoffinPlay),\nprob(riley, one_item, in_hand(budew), pad_search(budew), PadHand),\nprob(riley, one_item, in_play(budew), pad_search(budew), PadPlay).",
+   "prerequisites": [
+    "Written for Riley’s deck (data/riley.txt), which is always available; the picker uses the deck you choose instead.",
+    "Seven-card hands are kept only with a Basic Pokémon. Six Prizes stay hidden. The opponent makes no state-changing play and supplies no bonus draws.",
+    "Set the target Active if held, otherwise choose the first Basic. Leave the Bench empty during setup.",
+    "Both pilots skip the Item when Budew is already in play. No Lillie or manual benching is enabled. Poffin limits its search to one eligible Basic and puts it on the Bench. Pad can find a Pokémon without a Rule Box and puts it into hand."
+   ],
+   "resultKind": "exact",
+   "expected": "With only the named search opportunity and no manual benching, Poffin gives 4.73% in hand and 58.99% in play. Pad gives 34.32% in hand and 28.48% in play. Hand and play are separate end-state events and can overlap when two copies are present.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1099
+   },
+   "capabilities": [
+    "scenario/…",
+    "procedure/…",
+    "pilot/…",
+    "prob/5",
+    "Board zone distinction",
+    "reusable target parameter"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1099,
+    "status": "values",
+    "variables": [
+     "PoffinHand",
+     "PoffinPlay",
+     "PadHand",
+     "PadPlay"
+    ],
+    "rows": [
+     {
+      "PoffinHand": "1426799/30144386",
+      "PoffinPlay": "345823327039/586248018928",
+      "PadHand": "201185111701/586248018928",
+      "PadPlay": "80997/284381"
+     }
+    ],
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "turn",
+   "variations": [
+    {
+     "label": "Aim for Dreepy",
+     "from": "budew",
+     "to": "dreepy"
+    }
+   ]
+  },
+  {
+   "id": "lillie-hand-transient",
+   "category": "simulation",
+   "question": "Going second and playing Lillie when I can, how often is it in hand at turn-one end, and how often was it seen by then?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "scenario(lillie_only, seat(second), opponent(quiet), bonus_draws(0),\n  through(own_turn(1)), effects(lillie)),\npilot(play_lillie_once, setup(active(prefer(budew), otherwise(first_basic)), bench(none)),\n  turn(1, try(lillie))),\nprob(riley, lillie_only, in_hand(lillies_determination), play_lillie_once, ExactEnd),\nsimulate(riley, lillie_only, in_hand(lillies_determination), play_lillie_once, 5000, 2026).",
+   "prerequisites": [
+    "Written for Riley’s deck (data/riley.txt), which is always available; the picker uses the deck you choose instead.",
+    "Seven-card hands are kept only with a Basic Pokémon. Six Prizes stay hidden. The opponent makes no state-changing play and supplies no bonus draws.",
+    "Set Budew Active if held, otherwise choose the first Basic. Leave the Bench empty during setup.",
+    "The pilot goes second, draws for turn and uses Lillie once if held. Lillie leaves the hand when played, shuffles the remaining hand into the deck and draws eight with six Prizes remaining.",
+    "The exact result describes the end-of-turn hand. The simulation observes the hand after setup, after the draw, after the action and at turn end."
+   ],
+   "resultKind": "mixed",
+   "expected": "The exact turn-end probability is 15.456806%. In 5,000 trials at seed 2026, 15.36% still held a copy at turn end, while 42.9% held one at some observed point. Each simulated rate has its own 95% Wilson interval.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 1074
+   },
+   "capabilities": [
+    "simulate/6",
+    "prob/5",
+    "custom scenario and pilot",
+    "end and ever checkpoints",
+    "Wilson intervals"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 1074,
+    "status": "values",
+    "variables": [
+     "ExactEnd"
+    ],
+    "rows": [
+     {
+      "ExactEnd": "22756776823751/147228195662600"
+     }
+    ],
+    "printed": "ESTIMATE (seeded simulation on labeled cards; not an exact value)\nQuestion: P(in_hand(lillies_determination)) for each own turn 1..1, going second (on the draw)\nDeck riley (60 cards), kept seven, six hidden prizes, opponent quiet (no state-changing play)\nScenario lillie_only: enabled actions: lillie\nPilot play_lillie_once (expanded; it reads only the hand and the board):\n    setup: Active = first of [budew] held, otherwise first_basic; Bench: nothing\n    own turn 1:\n        try lillie\nTrials: 5000   seed: 2026   interval: 95% Wilson\nTwo measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some observed moment up to then. Observed moments: after setup, after each own-turn draw, after each completed action, after each individual Recon activation, and at turn end.\n    at end of turn 1: 15.36%   [14.387%, 16.386%]\n    ever reached by turn 1: 42.9%   [41.534%, 44.277%]\nExcluded effects that could matter (counted, drawn, prized, shuffled, never played): Buddy-Buddy Poffin x4, Crispin x2, Dudunsparce x1, Fezandipiti ex x1, Judge x1, Poké Pad x4, Ultra Ball x3, Unfair Stamp x1",
+    "seededEstimate": true
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "sim",
+   "variations": [
+    {
+     "label": "Fewer trials (faster)",
+     "from": "5000",
+     "to": "1000"
+    },
+    {
+     "label": "Another seed",
+     "from": "2026",
+     "to": "7"
+    }
+   ]
+  },
+  {
+   "id": "dragapult-recon-paired",
+   "category": "simulation",
+   "question": "How much does using Recon Directive change the chance of having Dragapult ex in play at the end of my third turn, on the same deals?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "simulate_compare(riley, dragapult_by_three, in_play(dragapult_ex),\n  dragapult_with_recon, dragapult_recon_unused, 20000, 2026).",
+   "prerequisites": [
+    "Written for Riley’s deck (data/riley.txt), which is always available; the picker uses the deck you choose instead.",
+    "Seven-card hands are kept only with a Basic Pokémon. Six Prizes stay hidden. The opponent makes no state-changing play and supplies no bonus draws.",
+    "The shipped pilot develops Dreepy using bench placement, Buddy-Buddy Poffin, Poké Pad, and Lillie. An evolution cannot happen on own turn 1 or on a Pokémon that entered play or evolved that turn. There are no attacks or opponent interference.",
+    "The pilots share starting deals and seeds by trial. They follow the same authored procedure except that one uses Recon whenever that procedure tries it and an eligible Drakloak can act. This is a pilot-specific setup estimate."
+   ],
+   "resultKind": "estimate",
+   "expected": "20,000 matched trials at seed 2026 give 50.335% with Recon and 36.275% with it unused. Gain is (A-only successes − B-only successes)/20,000, +14.06 percentage points with paired pointwise 95% interval [13.288, 14.827] points at each turn-three checkpoint.",
+   "cost": {
+    "classification": "expensive",
+    "measuredMs": 4005,
+    "note": "20,000 matched trials, with both pilot variants evaluated for every trial."
+   },
+   "capabilities": [
+    "simulate_compare/7",
+    "paired seeds",
+    "Wilson rate intervals",
+    "pointwise paired Clopper–Pearson interval"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 4005,
+    "status": "true",
+    "printed": "ESTIMATE (seeded simulation on labeled cards; not an exact value)\nQuestion: P(in_play(dragapult_ex)) for each own turn 1..3, going second (on the draw)\nDeck riley (60 cards), kept seven, six hidden prizes, opponent quiet (no state-changing play)\nScenario dragapult_by_three: enabled actions: bench_from_hand, evolve, recon, poffin, pad, lillie\nPilot dragapult_with_recon (expanded; it reads only the hand and the board):\n    setup: Active = first of [dreepy] held, otherwise first_basic; Bench: nothing\n    own turn 1:\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        try recon(prefer(dragapult_ex, drakloak, dreepy))\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        try bench_from_hand(dreepy)\n        try bench_from_hand(dreepy)\n        if not(in_play(dragapult_ex)):\n            try poffin(prefer(dreepy), limit(2))\n        if and(in_play(dreepy), not(in_hand(drakloak))):\n            try pad(prefer(drakloak, dreepy))\n        if not(in_play(or(dreepy, drakloak, dragapult_ex))):\n            try pad(prefer(dreepy))\n        try bench_from_hand(dreepy)\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        try recon(prefer(dragapult_ex, drakloak, dreepy))\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        if not(or(in_play(dragapult_ex), in_hand(dragapult_ex))):\n            try lillie\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n            try recon(prefer(dragapult_ex, drakloak, dreepy))\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n            try bench_from_hand(dreepy)\n            try bench_from_hand(dreepy)\n            if not(in_play(dragapult_ex)):\n                try poffin(prefer(dreepy), limit(2))\n            if and(in_play(dreepy), not(in_hand(drakloak))):\n                try pad(prefer(drakloak, dreepy))\n            if not(in_play(or(dreepy, drakloak, dragapult_ex))):\n                try pad(prefer(dreepy))\n            try bench_from_hand(dreepy)\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n            try recon(prefer(dragapult_ex, drakloak, dreepy))\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n    own turn 2:\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        try recon(prefer(dragapult_ex, drakloak, dreepy))\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        try bench_from_hand(dreepy)\n        try bench_from_hand(dreepy)\n        if not(in_play(dragapult_ex)):\n            try poffin(prefer(dreepy), limit(2))\n        if and(in_play(dreepy), not(in_hand(drakloak))):\n            try pad(prefer(drakloak, dreepy))\n        if not(in_play(or(dreepy, drakloak, dragapult_ex))):\n            try pad(prefer(dreepy))\n        try bench_from_hand(dreepy)\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        try recon(prefer(dragapult_ex, drakloak, dreepy))\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        if not(or(in_play(dragapult_ex), in_hand(dragapult_ex))):\n            try lillie\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n            try recon(prefer(dragapult_ex, drakloak, dreepy))\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n            try bench_from_hand(dreepy)\n            try bench_from_hand(dreepy)\n            if not(in_play(dragapult_ex)):\n                try poffin(prefer(dreepy), limit(2))\n            if and(in_play(dreepy), not(in_hand(drakloak))):\n                try pad(prefer(drakloak, dreepy))\n            if not(in_play(or(dreepy, drakloak, dragapult_ex))):\n                try pad(prefer(dreepy))\n            try bench_from_hand(dreepy)\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n            try recon(prefer(dragapult_ex, drakloak, dreepy))\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n    own turn 3:\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        try recon(prefer(dragapult_ex, drakloak, dreepy))\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        try bench_from_hand(dreepy)\n        try bench_from_hand(dreepy)\n        if not(in_play(dragapult_ex)):\n            try poffin(prefer(dreepy), limit(2))\n        if and(in_play(dreepy), not(in_hand(drakloak))):\n            try pad(prefer(drakloak, dreepy))\n        if not(in_play(or(dreepy, drakloak, dragapult_ex))):\n            try pad(prefer(dreepy))\n        try bench_from_hand(dreepy)\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        try recon(prefer(dragapult_ex, drakloak, dreepy))\n        try evolve(dragapult_ex)\n        try evolve(drakloak)\n        if not(or(in_play(dragapult_ex), in_hand(dragapult_ex))):\n            try lillie\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n            try recon(prefer(dragapult_ex, drakloak, dreepy))\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n            try bench_from_hand(dreepy)\n            try bench_from_hand(dreepy)\n            if not(in_play(dragapult_ex)):\n                try poffin(prefer(dreepy), limit(2))\n            if and(in_play(dreepy), not(in_hand(drakloak))):\n                try pad(prefer(drakloak, dreepy))\n            if not(in_play(or(dreepy, drakloak, dragapult_ex))):\n                try pad(prefer(dreepy))\n            try bench_from_hand(dreepy)\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\n            try recon(prefer(dragapult_ex, drakloak, dreepy))\n            try evolve(dragapult_ex)\n            try evolve(drakloak)\nTrials: 20000   seed: 2026   interval: 95% Wilson\nTwo measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some observed moment up to then. Observed moments: after setup, after each own-turn draw, after each completed action, after each individual Recon activation, and at turn end.\nCompared pilots, same deals (paired by trial):\n  A = dragapult_with_recon\n  B = dragapult_recon_unused\n    A at end of turn 1: 0.0%   [0.0%, 0.019%]\n    A ever reached by turn 1: 0.0%   [0.0%, 0.019%]\n    B at end of turn 1: 0.0%   [0.0%, 0.019%]\n    B ever reached by turn 1: 0.0%   [0.0%, 0.019%]\n    A - B  at end of turn 1: 0.0 points  (95% interval [-0.022, 0.022] points; exact Clopper-Pearson on the A-only and B-only counts, combined)\n    A - B  ever reached by turn 1: 0.0 points  (95% interval [-0.022, 0.022] points; exact Clopper-Pearson on the A-only and B-only counts, combined)\n    A at end of turn 2: 0.0%   [0.0%, 0.019%]\n    A ever reached by turn 2: 0.0%   [0.0%, 0.019%]\n    B at end of turn 2: 0.0%   [0.0%, 0.019%]\n    B ever reached by turn 2: 0.0%   [0.0%, 0.019%]\n    A - B  at end of turn 2: 0.0 points  (95% interval [-0.022, 0.022] points; exact Clopper-Pearson on the A-only and B-only counts, combined)\n    A - B  ever reached by turn 2: 0.0 points  (95% interval [-0.022, 0.022] points; exact Clopper-Pearson on the A-only and B-only counts, combined)\n    A at end of turn 3: 50.335%   [49.642%, 51.028%]\n    A ever reached by turn 3: 50.335%   [49.642%, 51.028%]\n    B at end of turn 3: 36.275%   [35.611%, 36.944%]\n    B ever reached by turn 3: 36.275%   [35.611%, 36.944%]\n    A - B  at end of turn 3: 14.06 points  (95% interval [13.288, 14.827] points; exact Clopper-Pearson on the A-only and B-only counts, combined)\n    A - B  ever reached by turn 3: 14.06 points  (95% interval [13.288, 14.827] points; exact Clopper-Pearson on the A-only and B-only counts, combined)\nExcluded effects that could matter (counted, drawn, prized, shuffled, never played): Crispin x2, Dudunsparce x1, Fezandipiti ex x1, Judge x1, Ultra Ball x3, Unfair Stamp x1",
+    "seededEstimate": true
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "sim",
+   "variations": [
+    {
+     "label": "Fewer trials (faster)",
+     "from": "20000",
+     "to": "2000"
+    }
+   ]
+  },
+  {
+   "id": "riley-effect-coverage",
+   "category": "coverage",
+   "question": "Which effects exist in the engine, and which does the no-Pad Budew pilot actually use?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "coverage(riley), coverage(riley, on_the_draw, reach_basic(budew)).",
+   "prerequisites": [
+    "Written for Riley’s deck (data/riley.txt), which is always available; the picker uses the deck you choose instead.",
+    "The first report inventories the deck without a pilot. The second uses the named scenario/pilot. Searchable means eligible to be fetched; cards' own effects can still be unmodeled."
+   ],
+   "resultKind": "deterministic",
+   "expected": "The pilot uses bench placement, Poffin and Lillie. Evolution, Recon and Pad are available elsewhere. Ultra Ball and Judge effects are unmodeled. Poffin and Pad list different eligible targets.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 836
+   },
+   "capabilities": [
+    "coverage/1",
+    "coverage/3",
+    "supported actions and pilot actions",
+    "search eligibility"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 836,
+    "status": "true",
+    "printed": "Effect coverage for deck riley\n  Executable here (the pilot plays these; the scenario enables them):\n    (no pilot given)\n  Implemented in the lab but not played by this pilot:\n    bench_from_hand: Budew x2, Dreepy x4, Dunsparce x1, Fezandipiti ex x1, Meowth ex x1, Munkidori x2\n    evolve: Dragapult ex x3, Drakloak x4, Dudunsparce x1\n    recon: Drakloak x4\n    poffin: Buddy-Buddy Poffin x4\n    pad: Poké Pad x4\n    lillie: Lillie's Determination x4\n  Effects NOT implemented (these cards are still legal, counted, drawn, prized and shuffled):\n    Trainers: Boss's Orders x3, Crispin x2, Crushing Hammer x4, Judge x1, Night Stretcher x3, Risky Ruins x2, Rosa's Encouragement x1, Ultra Ball x3, Unfair Stamp x1\n    Special Energy: none\n    Pokémon with abilities/rules (attacks and abilities are not modeled for any Pokémon): none\n  Searchable by implemented searches (legal and fetchable, whether or not their own effect is modeled):\n    Buddy-Buddy Poffin (Basic, HP <= 70): Budew x2, Dreepy x4, Dunsparce x1\n    Poké Pad (Pokémon without a Rule Box): Budew x2, Drakloak x4, Dreepy x4, Dudunsparce x1, Dunsparce x1, Munkidori x2\nEffect coverage for deck riley under pilot reach_basic, scenario on_the_draw\n  Executable here (the pilot plays these; the scenario enables them):\n    bench_from_hand [enabled]: Budew x2, Dreepy x4, Dunsparce x1, Fezandipiti ex x1, Meowth ex x1, Munkidori x2\n    poffin [enabled]: Buddy-Buddy Poffin x4\n    lillie [enabled]: Lillie's Determination x4\n  Implemented in the lab but not played by this pilot:\n    evolve: Dragapult ex x3, Drakloak x4, Dudunsparce x1\n    recon: Drakloak x4\n    pad: Poké Pad x4\n  Effects NOT implemented (these cards are still legal, counted, drawn, prized and shuffled):\n    Trainers: Boss's Orders x3, Crispin x2, Crushing Hammer x4, Judge x1, Night Stretcher x3, Risky Ruins x2, Rosa's Encouragement x1, Ultra Ball x3, Unfair Stamp x1\n    Special Energy: none\n    Pokémon with abilities/rules (attacks and abilities are not modeled for any Pokémon): none\n  Searchable by implemented searches (legal and fetchable, whether or not their own effect is modeled):\n    Buddy-Buddy Poffin (Basic, HP <= 70): Budew x2, Dreepy x4, Dunsparce x1\n    Poké Pad (Pokémon without a Rule Box): Budew x2, Drakloak x4, Dreepy x4, Dudunsparce x1, Dunsparce x1, Munkidori x2",
+    "seededEstimate": false
+   },
+   "workspaceDecks": [
+    "riley"
+   ],
+   "interpretation": "The Pokémon effects list filters out every card with any modeled role, including basic bench placement. Meowth ex and Fezandipiti ex are omitted on that basis even though their abilities and attacks are unmodeled.",
+   "group": "coverage",
+   "variations": [
+    {
+     "label": "A Dreepy pilot",
+     "from": "reach_basic(budew)",
+     "to": "reach_basic(dreepy)"
+    }
+   ]
+  },
+  {
+   "id": "discover-lillie-access",
+   "category": "discovery",
+   "question": "Which feasible one-slot choice maximizes raw opening-seven access to Lillie?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "discover(lillie_choice,\n  core(dreepy, 4), core(drakloak, 4), core(dragapult_ex, 3), core(munkidori, 2),\n  core(budew, 2), core(dunsparce, 1), core(dudunsparce, 1), core(meowth_ex, 1), core(fezandipiti_ex, 1),\n  core(bosss_orders, 3), core(crispin, 2), core(rosas_encouragement, 1), core(judge, 1),\n  core(poke_pad, 4), core(crushing_hammer, 4), core(ultra_ball, 3), core(night_stretcher, 3),\n  core(unfair_stamp, 1), core(risky_ruins, 2), core(fire_energy, 3), core(psychic_energy, 3), core(darkness_energy, 4),\n  candidate(lillies_determination, 3, 4), candidate(buddy_buddy_poffin, 3, 4), fill(water_energy),\n  objective(prob(raw_seven, in_hand(lillies_determination))), baseline(riley), top(2)),\nin_deck(lillie_choice_1, lillies_determination, Lillie), in_deck(lillie_choice_1, buddy_buddy_poffin, Poffin).",
+   "prerequisites": [
+    "Written for Riley’s deck (data/riley.txt), which is always available; the picker uses the deck you choose instead.",
+    "Standard catalog. This Riley-like core occupies 53 slots. Lillie and Poffin each range from 3 to 4 copies. Basic Water Energy fills any remaining slots. Candidate decks use designated legal printings for card names.",
+    "Raw seven is an unordered opening draw before mulligans. Riley is the substitutions baseline, outside this candidate space."
+   ],
+   "resultKind": "exact",
+   "expected": "Four Lillie and three Poffin rank first at 39.949963%. The two three-Lillie candidates tie at 31.542957% for this objective. top(2) prints only the first tied candidate. Four copies of both would make 61 cards, so that assignment is rejected.",
+   "cost": {
+    "classification": "quick",
+    "measuredMs": 788,
+    "note": "This three-candidate grid is quick. Time grows with the candidate grid."
+   },
+   "capabilities": [
+    "discover/…",
+    "bounded grid",
+    "raw opening objective",
+    "baseline substitutions",
+    "top(k) registration",
+    "in_deck/3"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 788,
+    "status": "values",
+    "variables": [
+     "Lillie",
+     "Poffin"
+    ],
+    "rows": [
+     {
+      "Lillie": "4",
+      "Poffin": "3"
+     }
+    ],
+    "printed": "Deck discovery lillie_choice: best among the 3 evaluated legal candidates for this objective\n  (a setup/opening metric only: it says nothing about matchups or tournament win rate)\nObjective: prob(raw_seven, in_hand(lillies_determination)) (exact)\nCore: Dreepy x4, Drakloak x4, Dragapult ex x3, Munkidori x2, Budew x2, Dunsparce x1, Dudunsparce x1, Meowth ex x1, Fezandipiti ex x1, Boss's Orders x3, Crispin x2, Rosa's Encouragement x1, Judge x1, Poké Pad x4, Crushing Hammer x4, Ultra Ball x3, Night Stretcher x3, Unfair Stamp x1, Risky Ruins x2, Basic Fire Energy x3, Basic Psychic Energy x3, Basic Darkness Energy x4; filler: Basic Water Energy to 60; candidates: Lillie's Determination 3..4, Buddy-Buddy Poffin 3..4\nRejected as illegal or over 60 cards: 1\nBaseline for substitutions: riley\n  #1  38962/97527  (39.949963%)   -1 Buddy-Buddy Poffin, +1 Basic Darkness Energy\n  #2  5397/17110  (31.542957%)   -1 Buddy-Buddy Poffin, +1 Basic Darkness Energy, -1 Lillie's Determination, +1 Basic Water Energy\nDecks registered as lillie_choice_1 .. lillie_choice_2; query them like any deck.",
+    "seededEstimate": false
+   },
+   "startingState": "The query registers its ranked candidate decks under fresh names in the current query session.",
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "discovery",
+   "variations": [
+    {
+     "label": "Allow two to four Lillie",
+     "from": "candidate(lillies_determination, 3, 4)",
+     "to": "candidate(lillies_determination, 2, 4)"
+    },
+    {
+     "label": "Optimize Poffin access instead",
+     "from": "objective(prob(raw_seven, in_hand(lillies_determination)))",
+     "to": "objective(prob(raw_seven, in_hand(buddy_buddy_poffin)))"
+    }
+   ]
+  },
+  {
+   "id": "discover-budew-setup",
+   "category": "discovery",
+   "question": "Which feasible one-slot choice maximizes putting Budew in play going second?",
+   "mode": "workspace",
+   "catalog": "standard",
+   "dsl": "discover(budew_choice,\n  core(dreepy, 4), core(drakloak, 4), core(dragapult_ex, 3), core(munkidori, 2),\n  core(budew, 2), core(dunsparce, 1), core(dudunsparce, 1), core(meowth_ex, 1), core(fezandipiti_ex, 1),\n  core(bosss_orders, 3), core(crispin, 2), core(rosas_encouragement, 1), core(judge, 1),\n  core(poke_pad, 4), core(crushing_hammer, 4), core(ultra_ball, 3), core(night_stretcher, 3),\n  core(unfair_stamp, 1), core(risky_ruins, 2), core(fire_energy, 3), core(psychic_energy, 3), core(darkness_energy, 4),\n  candidate(lillies_determination, 3, 4), candidate(buddy_buddy_poffin, 3, 4), fill(water_energy),\n  objective(opening(on_the_draw, in_play(budew), reach_basic(budew))), baseline(riley), top(2)),\nin_deck(budew_choice_1, lillies_determination, Lillie), in_deck(budew_choice_1, buddy_buddy_poffin, Poffin).",
+   "prerequisites": [
+    "Written for Riley’s deck (data/riley.txt), which is always available; the picker uses the deck you choose instead.",
+    "Standard catalog. This Riley-like core occupies 53 slots. Lillie and Poffin each range from 3 to 4 copies. Basic Water Energy fills any remaining slots. Candidate decks use designated legal printings for card names.",
+    "Seven-card hands are kept only with a Basic Pokémon. Six Prizes stay hidden. The opponent makes no state-changing play and supplies no bonus draws.",
+    "Set the target Active if held, otherwise choose the first Basic. Leave the Bench empty during setup.",
+    "After the own-turn draw, try to bench the target from hand, then search it with Buddy-Buddy Poffin. If the target is still absent, try Lillie when playable and retry once. With six Prizes remaining, Lillie shuffles the remaining hand into the deck and draws eight.",
+    "The opening objective's pilot excludes Poké Pad. Riley is the baseline for substitutions and route deltas, outside this candidate space."
+   ],
+   "resultKind": "exact",
+   "expected": "Three Lillie and four Poffin rank first at 69.325436%, ahead of 65.504672% with four Lillie and three Poffin. The winner is best for the named opening objective among three legal candidates. Riley is a separate comparison baseline.",
+   "cost": {
+    "classification": "expensive",
+    "measuredMs": 2573,
+    "note": "Runs the full exact opening objective for each feasible candidate. Time grows with the candidate grid."
+   },
+   "capabilities": [
+    "discover/…",
+    "bounded grid",
+    "exact opening(Scenario, Event, Pilot)",
+    "baseline route deltas",
+    "top(k) registration",
+    "in_deck/3"
+   ],
+   "observed": {
+    "interface": "workspace POST /api/explain logic → bin/pdl explain",
+    "elapsedMs": 2573,
+    "status": "values",
+    "variables": [
+     "Lillie",
+     "Poffin"
+    ],
+    "rows": [
+     {
+      "Lillie": "3",
+      "Poffin": "4"
+     }
+    ],
+    "printed": "Deck discovery budew_choice: best among the 3 evaluated legal candidates for this objective\n  (a setup/opening metric only: it says nothing about matchups or tournament win rate)\nObjective: opening(on_the_draw, in_play(budew), reach_basic(budew)) (exact)\nCore: Dreepy x4, Drakloak x4, Dragapult ex x3, Munkidori x2, Budew x2, Dunsparce x1, Dudunsparce x1, Meowth ex x1, Fezandipiti ex x1, Boss's Orders x3, Crispin x2, Rosa's Encouragement x1, Judge x1, Poké Pad x4, Crushing Hammer x4, Ultra Ball x3, Night Stretcher x3, Unfair Stamp x1, Risky Ruins x2, Basic Fire Energy x3, Basic Psychic Energy x3, Basic Darkness Energy x4; filler: Basic Water Energy to 60; candidates: Lillie's Determination 3..4, Buddy-Buddy Poffin 3..4\nRejected as illegal or over 60 cards: 1\nBaseline for substitutions: riley\n  #1  176764633951315434041/254978034027447785600  (69.325436%)   +1 Basic Darkness Energy, -1 Lillie's Determination\n  #2  1323175267542473/2019970844490872  (65.504672%)   -1 Buddy-Buddy Poffin, +1 Basic Darkness Energy\nDecks registered as budew_choice_1 .. budew_choice_2; query them like any deck.\nRoutes, #1 vs baseline (share of kept games; +/- percentage points):\n    setup/active        28.481861% vs 28.481861%  (+0.0 pp)\n    pre_lillie/bench    2.698798% vs 2.698798%  (+0.0 pp)\n    pre_lillie/poffin   29.584189% vs 29.584189%  (+0.0 pp)\n    post_lillie/bench   3.669153% vs 4.598965%  (-0.929813 pp)\n    post_lillie/poffin  4.891435% vs 6.130991%  (-1.239555 pp)",
+    "seededEstimate": false
+   },
+   "startingState": "Start with bundled Riley as the comparison baseline. The ranked candidates get fresh names within this query.",
+   "workspaceDecks": [
+    "riley"
+   ],
+   "group": "discovery",
+   "variations": [
+    {
+     "label": "Aim for Dreepy",
+     "from": "in_play(budew), reach_basic(budew)",
+     "to": "in_play(dreepy), reach_basic(dreepy)"
+    }
+   ]
+  }
+ ]
+}

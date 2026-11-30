@@ -284,6 +284,18 @@ def load_stories():
     data["decks"] = load_collection()["decks"]
     return data
 
+def load_examples():
+    """data/examples.json for the Insert example picker. The recorded results (observed) stay on the
+    server for the tests, except a recipe's transcript, which the picker shows as its expected output."""
+    with open(os.path.join(ROOT, "data", "examples.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    for e in data["examples"]:
+        obs = e.pop("observed", {})
+        if e["mode"] == "repl":
+            e["transcript"] = obs.get("transcript", "")
+    data.pop("verifiedWith", None)
+    return data
+
 def api_explain(body):
     """Annotated description + evaluation from the Racket explainer (`bin/pdl explain`).
     The query, the optional edits and the editor's list go to the engine unchanged; the engine
@@ -342,6 +354,8 @@ class H(SimpleHTTPRequestHandler):
         if self.path == "/api/riley":
             with open(os.path.join(ROOT, "data", "riley.txt"), encoding="utf-8") as f:
                 return self._json(200, {"name": "riley", "text": f.read()})
+        if self.path == "/api/examples":
+            return self._json(200, load_examples())
         if self.path == "/api/stories":
             return self._json(200, load_stories())
         if self.path == "/api/engine":
