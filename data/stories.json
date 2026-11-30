@@ -104,6 +104,67 @@
             }
           ],
           "trail": "holds {card}"
+        },
+        {
+          "id": "both-prized",
+          "label": "What are the odds both Budew are Prized?",
+          "moment": {
+            "kicker": "World Championships 2026 · Masters final, Game 2",
+            "paragraphs": [
+              {
+                "text": "Andrew Hedrick had both copies of Budew in his Prizes against Diego Cassiraga in Game 2. He still won by deck-out.",
+                "sources": [
+                  {
+                    "kind": "report",
+                    "label": "Finals report (TCMG)",
+                    "url": "https://tcmgtopcut.com/en/articles/pokemon-tcg-worlds-2026-recap-san-francisco"
+                  },
+                  {
+                    "kind": "footage",
+                    "label": "Watch Game 2",
+                    "url": "https://www.youtube.com/watch?v=KQ-32rHXKM8&t=1878s",
+                    "at": "31:18"
+                  }
+                ]
+              }
+            ],
+            "distinction": "Keep a seven with at least one Basic Pokémon, then deal six Prizes from the cards left in the deck."
+          },
+          "prompt": "Start with both Budew on Andrew’s Worlds list, then change the card or deck.",
+          "query": {
+            "template": "prob({deck}, prizes, exactly(2, {card}), P).",
+            "bind": {
+              "deck": "andrew_worlds",
+              "card": "budew"
+            }
+          },
+          "expect": [
+            {
+              "bind": {
+                "deck": "andrew_worlds",
+                "card": "budew"
+              },
+              "fraction": "1525380/195938509",
+              "percent": "0.78%"
+            },
+            {
+              "bind": {
+                "deck": "andrew_worlds",
+                "card": "ultra_ball"
+              },
+              "fraction": "5128848825/213181097792",
+              "percent": "2.41%"
+            },
+            {
+              "bind": {
+                "deck": "andrew_naic",
+                "card": "budew"
+              },
+              "fraction": "0",
+              "percent": "0.00%"
+            }
+          ],
+          "trail": "exactly 2 copies of {card} in Prizes"
         }
       ]
     },

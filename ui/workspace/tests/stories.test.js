@@ -50,7 +50,7 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
   try {
     // ---- the data is the contract: the brief's expectations, run through the browser's own path
     const total = STORIES.stories.reduce((n, s) => n + s.steps.reduce((m, st) => m + st.expect.length, 0), 0);
-    check('story data has expectations for every step', total === 9, total);
+    check('story data has expectations for every step', total === 12, total);
 
     // ---- first visit: moments are the front door; the default list is untouched
     let p = await b.newPage({ viewport: { width: 1280, height: 900 } });
@@ -132,6 +132,33 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     r = await read(last(p));
     check('the story still runs, without offering the invalid list', r.exact === '682689/4338220' && !(await p.locator('.xq-opt .lab').allInnerTexts().catch(() => [])).includes('my list'));
     check('the invalid list is exactly as the player left it', (await p.inputValue('#deck')) === short);
+
+    // Follow Andrew's second step through the same browser route, then edit its card and deck.
+    await p.locator('.story-next', { hasText: 'both Budew are Prized' }).click();
+    await p.locator('.story-card').last().locator('.story-run').click();
+    await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length === 5);
+    await settle(p);
+    e = last(p); r = await read(e);
+    check('Prize answer on Andrew’s Worlds list is exact', r.query === 'prob(andrew_worlds, prizes, exactly(2, budew), P).' &&
+      r.english.endsWith('my six Prize cards contain exactly 2 copies of Budew is 0.78%.') &&
+      r.exact === '1525380/195938509' && r.lean[0] === 'Not checked by Lean', r);
+    await e.locator('.lc-why').click();
+    const prizeWhy = await e.locator('.lc-panel:not([hidden])').innerText();
+    check('Why? explains deal order, exact arithmetic and Lean scope',
+      /Andrew’s Worlds list/.test(prizeWhy) && /then set aside six Prize cards/.test(prizeWhy) &&
+      /exact arithmetic/.test(prizeWhy) && /single-hand draws/.test(prizeWhy), prizeWhy);
+    await pick(p, e, 'event', 'Ultra Ball');
+    r = await read(e);
+    check('Prize answer can edit the card', r.query.includes('exactly(2, ultra_ball)') &&
+      r.exact === '5128848825/213181097792', r);
+    check('Prize trail keeps both events', (await e.locator('.story-trail th').allInnerTexts()).join('|') === 'List|Event|Answer' &&
+      r.trail.some(row => row.includes('2 copies of Budew in Prizes')) &&
+      r.trail.some(row => row.includes('2 copies of Ultra Ball in Prizes')), r.trail);
+    await pick(p, e, 'event', 'Budew');
+    await pick(p, e, 'deck', 'Andrew’s NAIC list');
+    r = await read(e);
+    check('Prize answer can edit the deck and show zero', r.query.includes('andrew_naic, prizes, exactly(2, budew)') &&
+      r.exact === '0' && r.english.endsWith('0.00%.'), r);
     await p.close();
 
     // ---- story 2: the Round 3 observation and the semifinal comparison stay separate

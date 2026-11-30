@@ -1072,7 +1072,7 @@
     var rows = entry.trail || []; if (rows.length < 2) return null;
     var cur = entry.res && entry.res.query, t = el("table", "story-trail");
     t.appendChild(el("caption", null, "What you’ve tried"));
-    var hr = el("tr"); ["List", "Kept seven", "Answer"].forEach(function (h) { hr.appendChild(el("th", null, h)); }); t.appendChild(hr);
+    var hr = el("tr"); ["List", "Event", "Answer"].forEach(function (h) { hr.appendChild(el("th", null, h)); }); t.appendChild(hr);
     rows.forEach(function (r) {
       var tr = el("tr"); if (r.query === cur) tr.setAttribute("aria-current", "true");
       tr.appendChild(el("td", null, r.deck)); tr.appendChild(el("td", null, r.what));

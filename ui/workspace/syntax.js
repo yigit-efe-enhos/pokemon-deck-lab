@@ -18,9 +18,9 @@
       eval: ["", "expression"], metric: ["", "expression"], value: [],
       policy: ["", "policy*"], check: [], passes: [], compare: [], discover: ["", "discovery*"]
     },
-    observation: { draw: [] },
+    observation: { draw: [], prizes: ["event"] },
     event: {
-      in_hand: ["filter"], in_play: ["filter"], at_least: ["", "filter"],
+      in_hand: ["filter"], in_prizes: ["filter"], in_play: ["filter"], at_least: ["", "filter"],
       at_most: ["", "filter"], exactly: ["", "filter"],
       and: ["event*"], or: ["event*"], not: ["event"]
     },
@@ -49,7 +49,7 @@
   };
   var atoms = {
     goal: "catalog_info end halt", // end and halt are REPL line commands in examples.
-    observation: "raw_seven kept_seven",
+    observation: "raw_seven kept_seven prizes",
     filter: "pokemon trainer energy basic stage1 stage2 supporter item stadium basic_energy special_energy rulebox",
     expression: "true false",
     event: "true false",

@@ -1,12 +1,12 @@
 #lang racket/base
 ;; Expressions over a finalized deck: card filters, counts, exact hand
-;; probabilities for Boolean events over filters, attack/Energy primitives,
+;; and Prize probabilities for Boolean events over filters, attack/Energy primitives,
 ;; finite quantifiers, named metrics. Everything is exact rational arithmetic.
 (require racket/list racket/string
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "prob.rkt")
 (provide (struct-out pval) (struct-out opening-pval) (struct-out ctx)
          filter->pred deck-count-matching eval-expr check-expr
-         event-prob event-pval current-opening-check current-count-read
+         event-prob event-pval current-opening-check current-count-read prize-observation?
          subst-term draw-count-of-observation unwrap-num)
 
 ;; A probability result, so the REPL can show exact fraction + rounded percent.
@@ -95,11 +95,15 @@
          (unless (and (exact-integer? k) (<= 0 k N))
            (pdl-fail "draw(~a) rejected: the draw count must be an integer from 0 through the deck size ~a" k N))
          k]
-        [else (pdl-fail "unknown observation `~a`; supported: raw_seven, kept_seven, draw(K)" (term->string obs))]))
+        [else (pdl-fail "unknown observation `~a`; supported: raw_seven, kept_seven, draw(K), prizes, prizes(HandEvent)" (term->string obs))]))
+
+(define (prize-observation? obs)
+  (or (eq? obs 'prizes)
+      (and (cmp? obs) (eq? (cmp-f obs) 'prizes) (= (length (cmp-args obs)) 1))))
 
 ;; Compile the evaluator and wire event together, sharing a single atom index.
-(define (compile-event ev)
-  (define atoms '())
+(define (compile-event ev [atoms '()] [presence 'in_hand])
+  (define zone (if (eq? presence 'in_prizes) "Prize" "hand"))
   (define (atom-index f)
     (or (for/first ([a (in-list atoms)] [i (in-naturals)] #:when (equal? a f)) i)
         (begin (set! atoms (append atoms (list f))) (sub1 (length atoms)))))
@@ -118,8 +122,11 @@
       [(cmp? e)
        (define a (cmp-args e))
        (case (cmp-f e)
-         [(in_hand) (unless (= 1 (length a)) (pdl-fail "in_hand takes one filter"))
-                    (test-threshold "atLeast" >= 1 (car a))]
+         [(in_hand in_prizes)
+          (unless (eq? (cmp-f e) presence)
+            (pdl-fail "use ~a(Filter) in a ~a event" presence zone))
+          (unless (= 1 (length a)) (pdl-fail "~a takes one filter" presence))
+          (test-threshold "atLeast" >= 1 (car a))]
          [(at_least at_most exactly)
           (define op (cmp-f e))
           (unless (= 2 (length a)) (pdl-fail "~a takes (K, Filter)" op))
@@ -142,16 +149,12 @@
          [(not) (unless (= 1 (length a)) (pdl-fail "not takes one event"))
                 (define-values (f wire) (comp (car a)))
                 (values (lambda (tot) (not (f tot))) (hasheq 'op "not" 'event wire))]
-         [else (pdl-fail "unsupported hand event `~a`; use in_hand, at_least, at_most, exactly, and, or, not" (term->string e))])]
-      [else (pdl-fail "unsupported hand event `~a`" (term->string e))]))
+         [else (pdl-fail "unsupported ~a event `~a`; use ~a, at_least, at_most, exactly, and, or, not" zone (term->string e) presence)])]
+      [else (pdl-fail "unsupported ~a event `~a`" zone (term->string e))]))
   (define-values (f wire) (comp ev))
   (values atoms f wire))
 
-(define (resolve-event deck obs ev capture?)
-  (define kept? (eq? obs 'kept_seven))
-  (define-values (atoms0 f wire) (compile-event ev))
-  (define atoms (if kept? (append atoms0 (list 'basic)) atoms0))
-  (define keep-idx (and kept? (length atoms0)))
+(define (group-event-printings deck atoms capture?)
   (define preds (map filter->pred atoms))
   ;; Each class groups printings with identical membership across all atoms.
   (define classes (make-hash))
@@ -168,10 +171,18 @@
                         'flags (list->string (map (lambda (hit?) (if hit? #\1 #\0)) sig)))
                 rows)
           rows)))
+  (values (sort (hash->list classes) > #:key cdr) (reverse wire-rows)))
+
+(define (resolve-event deck obs ev capture?)
+  (define kept? (eq? obs 'kept_seven))
+  (define-values (atoms0 f wire) (compile-event ev))
+  (define atoms (if kept? (append atoms0 (list 'basic)) atoms0))
+  (define keep-idx (and kept? (length atoms0)))
+  (define-values (classes wire-rows) (group-event-printings deck atoms capture?))
   (define request
     (and capture?
          (hasheq 'atoms (map term->string atoms)
-                 'printings (reverse wire-rows)
+                 'printings wire-rows
                  'observation
                  (cond [kept? (hasheq 'kind "kept_seven" 'basic keep-idx)]
                        [(eq? obs 'raw_seven) (hasheq 'kind "raw_seven")]
@@ -189,44 +200,115 @@
       (define-values (_classes _f _na _keep-idx request) (resolve-event deck obs ev #t))
       (check request (hasheq 'status "oversizedDraw")))))
 
-;; P(event | observation) for a finalized deck. obs: raw_seven | kept_seven | draw(K)
-(define (run-event-prob deck obs ev check)
+;; A composition contributes one binomial factor per printing class. The
+;; visitor sees the selector totals and can also inspect the remaining masses.
+(define (for-draws classes atom-count size visit #:remaining? [remaining? #f])
+  (define sizes (list->vector (map cdr classes)))
+  (define n (vector-length sizes))
+  (define selectors
+    (list->vector
+     (for/list ([class (in-list classes)])
+       (for/list ([hit? (in-list (car class))] [idx (in-naturals)] #:when hit?) idx))))
+  (define capacity (make-vector (add1 n) 0))
+  (for ([i (in-range (sub1 n) -1 -1)])
+    (vector-set! capacity i (+ (vector-ref sizes i) (vector-ref capacity (add1 i)))))
+  (define totals (make-vector atom-count 0))
+  (define remaining (and remaining? (make-vector n 0)))
+  (define (walk i r weight)
+    (cond
+      [(= i n)
+       (when (zero? r) (visit totals weight remaining))]
+      [else
+       (define sz (vector-ref sizes i))
+       (define flags (vector-ref selectors i))
+       (for ([x (in-range (max 0 (- r (vector-ref capacity (add1 i))))
+                          (add1 (min sz r)))])
+         (when remaining (vector-set! remaining i (- sz x)))
+         (for ([a (in-list flags)]) (vector-set! totals a (+ (vector-ref totals a) x)))
+         (walk (add1 i) (- r x) (* weight (choose sz x)))
+         (for ([a (in-list flags)]) (vector-set! totals a (- (vector-ref totals a) x))))]))
+  (walk 0 size 1))
+
+(define (run-hand-prob deck obs ev check)
   (define N (deck-size deck))
   (capture-oversized-draw deck obs ev N check)
   (define K (draw-count-of-observation obs N))
   (define kept? (eq? obs 'kept_seven))
   (define-values (classes f na keep-idx request) (resolve-event deck obs ev check))
-  (define cl (sort (hash->list classes) > #:key cdr))
-  (define n (length cl))
-  (define sizes (list->vector (map cdr cl)))
-  (define sigs (list->vector (map (lambda (e) (list->vector (car e))) cl)))
-  (define tot (make-vector na 0))
-  (define num 0) (define keep 0)
-  (define (walk i r w)
-    (cond
-      [(= i n)
-       (when (= r 0)
-         (define ok-keep (or (not kept?) (>= (vector-ref tot keep-idx) 1)))
-         (when ok-keep
-           (set! keep (+ keep w))
-           (when (f tot) (set! num (+ num w))))
-         (void))]
-      [else
-       (define sz (vector-ref sizes i))
-       (define sg (vector-ref sigs i))
-       ;; remaining classes must be able to absorb what's left
-       (for ([x (in-range 0 (add1 (min sz r)))])
-         (define rest-cap (for/sum ([j (in-range (add1 i) n)]) (vector-ref sizes j)))
-         (when (<= (- r x) rest-cap)
-           (for ([a (in-range na)]) (when (vector-ref sg a) (vector-set! tot a (+ (vector-ref tot a) x))))
-           (walk (add1 i) (- r x) (* w (choose sz x)))
-           (for ([a (in-range na)]) (when (vector-ref sg a) (vector-set! tot a (- (vector-ref tot a) x))))))]))
-  (walk 0 K 1)
+  (define num 0)
+  (define keep 0)
+  (for-draws classes na K
+             (lambda (totals weight _remaining)
+               (when (or (not kept?) (positive? (vector-ref totals keep-idx)))
+                 (set! keep (+ keep weight))
+                 (when (f totals) (set! num (+ num weight))))))
   (when (and kept? (zero? keep))
     (when check (check request (hasheq 'status "zeroKeptMass")))
     (pdl-fail "keep condition has probability 0: the deck has no Basic Pokémon, so every opening seven is a mulligan and the conditional probability is undefined"))
   (define q (/ num (if kept? keep (choose N K))))
   (values q (and check (check request (hasheq 'status "ok" 'fraction (number->string q))))))
+
+(define (run-prize-prob deck obs ev check)
+  (define hand-size 7)
+  (define prize-size 6)
+  (define size (deck-size deck))
+  (define basics (deck-basic-count deck))
+  (unless (>= size (+ hand-size prize-size))
+    (pdl-fail "Prize probability is undefined: the deck cannot supply a seven-card hand and six Prize cards"))
+  (define-values (prize-atoms prize-event? prize-wire) (compile-event ev '() 'in_prizes))
+  (define-values (atoms hand-condition? hand-wire)
+    (if (cmp? obs)
+        (compile-event (car (cmp-args obs)) prize-atoms)
+        (values prize-atoms #f #f)))
+  (define keep-idx (length atoms))
+  (define all-atoms (append atoms (list 'basic)))
+  (define atom-count (length all-atoms))
+  (define-values (classes wire-rows) (group-event-printings deck all-atoms check))
+  (define request
+    (and check
+         (hasheq 'atoms (map term->string all-atoms)
+                 'event prize-wire
+                 'printings wire-rows
+                 'observation (if hand-wire
+                                  (hasheq 'kind "prizes" 'basic keep-idx 'handEvent hand-wire)
+                                  (hasheq 'kind "prizes" 'basic keep-idx)))))
+  (define (kept-mass available available-basics)
+    (- (choose available hand-size) (choose (- available available-basics) hand-size)))
+  (define (conditioned-hand-mass draw-classes)
+    (define mass 0)
+    (for-draws draw-classes atom-count hand-size
+               (lambda (totals weight _remaining)
+                 (when (and (positive? (vector-ref totals keep-idx)) (hand-condition? totals))
+                   (set! mass (+ mass weight)))))
+    mass)
+  (when (zero? basics)
+    (when check (check request (hasheq 'status "zeroKeptMass")))
+    (pdl-fail "Prize probability is undefined: no opening seven can be kept because the deck has no Basic Pokémon"))
+  (define eligible (if hand-condition? (conditioned-hand-mass classes) (kept-mass size basics)))
+  (when (zero? eligible)
+    (when check (check request (hasheq 'status "zeroConditionedMass")))
+    (pdl-fail "Prize probability is undefined: no kept opening seven satisfies ~a"
+              (term->string (car (cmp-args obs)))))
+  ;; Every eligible hand has the same number of Prize sets from its remainder.
+  ;; To count winning pairs efficiently, enumerate matching Prize sets and
+  ;; multiply each by the number of eligible hands left in its complement.
+  (define wins 0)
+  (for-draws classes atom-count prize-size
+             (lambda (totals weight remaining)
+               (when (prize-event? totals)
+                 (define hands
+                   (if hand-condition?
+                       (conditioned-hand-mass
+                        (for/list ([class (in-list classes)] [qty (in-vector remaining)] #:when (positive? qty))
+                          (cons (car class) qty)))
+                       (kept-mass (- size prize-size) (- basics (vector-ref totals keep-idx)))))
+                 (set! wins (+ wins (* weight hands)))))
+             #:remaining? (and hand-condition? #t))
+  (define q (/ wins (* eligible (choose (- size hand-size) prize-size))))
+  (values q (and check (check request (hasheq 'status "ok" 'fraction (number->string q))))))
+
+(define (run-event-prob deck obs ev check)
+  ((if (prize-observation? obs) run-prize-prob run-hand-prob) deck obs ev check))
 
 (define (event-prob deck obs ev)
   (define-values (q _id) (run-event-prob deck obs ev #f))

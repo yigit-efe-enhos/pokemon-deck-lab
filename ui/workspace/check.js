@@ -25,7 +25,8 @@
   }
   var ERRORS = {
     oversizedDraw: "undefined: the draw is larger than the deck",
-    zeroKeptMass: "undefined: no opening hand can be kept, so there is nothing to divide by"
+    zeroKeptMass: "undefined: no opening hand can be kept, so there is nothing to divide by",
+    zeroConditionedMass: "undefined: no kept opening hand satisfies the condition"
   };
   function outcomeText(o) {
     if (!o) return "no answer";
@@ -81,6 +82,7 @@
     if (!o) return "the cards drawn";
     if (o.kind === "raw_seven") return "your first seven cards";
     if (o.kind === "kept_seven") return "your kept opening seven";
+    if (o.kind === "prizes") return "your six Prize cards";
     if (o.kind === "draw") return o.k === 1 ? "your first card" : "your first " + o.k + " cards";
     return o.kind;
   }
@@ -122,7 +124,12 @@
   // "your first seven cards contain Budew"
   function question(check, labels) {
     var o = check.observation, plural = !(o && o.kind === "draw" && o.k === 1);
-    return observation(o) + " " + clause(check.event, check.atoms || [], labels, plural, false);
+    var atoms = check.atoms || [];
+    var q = observation(o) + " " + clause(check.event, atoms, labels, plural, false);
+    if (o && o.kind === "prizes" && o.handEvent) {
+      q += ", given that your kept opening hand " + clause(o.handEvent, atoms, labels, false, false);
+    }
+    return q;
   }
 
   /* ---------- model: which check covers which answer ---------- */
@@ -201,7 +208,7 @@
   }
   function technical(item, ctx) {
     var c = item.check, d = el("details", "lc-tech"); d.appendChild(el("summary", null, "Technical details"));
-    var atoms = c.atoms || [], kept = c.observation && c.observation.kind === "kept_seven";
+    var atoms = c.atoms || [], kept = c.observation && (c.observation.kind === "kept_seven" || c.observation.kind === "prizes");
     d.appendChild(dl([
       ["Check", "#" + c.id + " · " + c.scope + " · " + c.status + (c.reason ? " · " + c.reason : ""), "mono"],
       ["Observation", JSON.stringify(c.observation), "mono"],
@@ -264,6 +271,12 @@
       p.appendChild(el("p", "lc-h", "Lean did not check this answer"));
       p.appendChild(el("p", null, "The engine's answer is exact and is shown as usual. Lean could not check it because " + (REASONS[c.reason] || "the check could not run (" + c.reason + ")") + "."));
       if (q) p.appendChild(el("p", "lc-note", "Question: how often " + q + "."));
+    } else if (c.reason === "prize-observation") {
+      p.appendChild(el("p", "lc-h", "How Prizes were counted"));
+      p.appendChild(el("p", null, "How often " + q + " with " + (ctx.deckName || "this deck") + "."));
+      p.appendChild(el("p", null, "Keep a seven-card hand with at least one Basic Pokémon, then set aside six Prize cards from the remaining deck."));
+      p.appendChild(el("p", "lc-frac", (c.racket.status === "ok" ? "Exact answer: " : "Result: ") + outcomeText(c.racket) + "."));
+      p.appendChild(el("p", "lc-note", "Racket counts these deals with exact arithmetic. The current Lean theorem and checker cover single-hand draws."));
     } else if (c.status === "unsupported") {
       p.appendChild(el("p", "lc-h", "No Lean check for this question"));
       p.appendChild(el("p", null, "Lean checks opening-hand probabilities: how often a hand of cards drawn from the deck holds certain cards. This answer comes from a different kind of question, so it has no Lean check. " + (ctx.estimate ? "The engine's estimate (a seeded simulation, not an exact value) is shown as usual." : "The engine's exact result is shown as usual.")));

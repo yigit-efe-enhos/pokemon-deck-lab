@@ -99,10 +99,14 @@ The automatic Basic requirement for kept hands is included in counting inputs.
 
 A first visit opens on a gallery of moments (on a phone, on the Queries tab). Picking one adds a story
 card to the transcript: what happened, with its source links and timestamped footage, and a box
-**What we can ask** that says exactly what the question does and does not cover (the Andrew story is
-about Prize cards; the question runs on the opening seven). **Run the question** runs it on the
+**What we can ask** that explains the setup being counted. Andrew’s story first compares the opening
+seven, then asks for both copies of Budew in the six Prizes. **Run the question** runs it on the
 ordinary path (`/api/explain`, the Racket engine, the Lean check) in the animated query workspace.
 Every outlined part can then be changed; **What you've tried** keeps each answer reached.
+
+Run `prob(andrew_worlds, prizes, exactly(2, budew), P).` in the query box or start from the story.
+The exact answer comes from Racket. **Why?** explains the sequence from a kept seven to six Prize
+cards from the remainder and shows the checker’s single-hand scope.
 
 The player's own list is never touched. Story runs go to the engine with their own named lists
 (`decks`), so they do not use the editor's revisions or its issue strip. **Try it on my list** reruns

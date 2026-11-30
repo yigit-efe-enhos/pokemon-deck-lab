@@ -223,6 +223,7 @@
 (define (observation-np t)
   (cond [(eq? t 'kept_seven) (values "kept opening hand" #f)]
         [(eq? t 'raw_seven) (values "first seven cards" #t)]
+        [(prize-observation? t) (values "six Prize cards" #t)]
         [(and (cmp? t) (eq? (cmp-f t) 'draw) (= 1 (length (cmp-args t))) (exact-integer? (car (cmp-args t))))
          (define k (car (cmp-args t)))
          (values (if (= k 1) "first card" (format "first ~a cards" k)) (not (= k 1)))]
@@ -279,6 +280,10 @@
   (define t (node-term n))
   (cond
     [(var? t) (var-term c n id)]
+    [(prize-observation? t)
+     (if (cmp? t)
+         (head-term! c n id "obs" "six Prize cards")
+         (node-term! c n id "obs" "six Prize cards"))]
     [else
      (define-values (np pl?) (observation-np t))
      (node-term! c n id "obs" np
@@ -338,7 +343,7 @@
         [(null? (cddr kids)) (P (car kids) " " conn " " (cadr kids))]
         [else (P (add-between (drop-right kids 1) ", ") " " conn " " (last kids))]))
 
-;; hand events (prob/4, metric expressions). pl?: plural subject; base?: under "does not"
+;; Hand and Prize events (prob/4, metric expressions). pl?: plural subject; base?: under "does not"
 (define (hand-event c n path deck-t pl? base?)
   (define t (node-term n))
   (define verb (if (or pl? base?) "contain" "contains"))
@@ -362,16 +367,22 @@
      (define both (and (cmp? ct) (memq (cmp-f ct) '(and or)) (if (eq? (cmp-f ct) 'and) " both" " either")))
      (P (head-term! c n path "logic" (string-append (if pl? "do not" "does not") (or both "")))
         " " (hand-event c (car (node-kids n)) (sub path 0) deck-t pl? #t))]
-    [(and (cmp? t) (eq? (cmp-f t) 'in_hand) (= 1 (length a)))
+    [(and (cmp? t) (memq (cmp-f t) '(in_hand in_prizes)) (= 1 (length a)))
      (define fn (car (node-kids n)))
      (node-term! c n path "event" (format "~a ~a" verb (filter-np c (node-term fn) 'sg))
-                 #:edits (edits (filter-edit c fn deck-t "Card in hand" any-card)))]
+                 #:edits (edits (filter-edit c fn deck-t (if (eq? (cmp-f t) 'in_prizes) "Card in Prizes" "Card in hand") any-card)))]
     [(and (cmp? t) (eq? (cmp-f t) 'at_least) (= 2 (length a))) (count-leaf "at least")]
     [(and (cmp? t) (eq? (cmp-f t) 'at_most) (= 2 (length a))) (count-leaf "at most")]
     [(and (cmp? t) (eq? (cmp-f t) 'exactly) (= 2 (length a))) (count-leaf "exactly")]
     [(eq? t 'true) (node-term! c n path "event" (if pl? "are any cards at all" "is any hand at all"))]
     [(eq? t 'false) (node-term! c n path "event" "is impossible")]
     [else (node-term! c n path "event" (format "~a ~a" verb (term->string t)))]))
+
+(define (prize-condition c n id deck-t)
+  (define t (node-term n))
+  (and (cmp? t) (prize-observation? t)
+       (P ", given that my kept opening hand "
+          (hand-event c (car (node-kids n)) (sub id 0) deck-t #f #f))))
 
 ;; board conditions (opening-turn engine, simulation): in_play / in_hand over the board
 (define (board-event c n path deck-t)
@@ -411,9 +422,12 @@
      (case f
        [(prob) (if (= 2 (length a))
                    (let-values ([(np pl?) (observation-np (car a))])
-                     (format "the probability that my ~a ~a" np
-                             (parts->text (parameterize ([text-mode #t])
-                                            (hand-event c (node (cadr a) 0 0 0 0 (fake-kids (cadr a))) "x" #f pl? #f)))))
+                     (parameterize ([text-mode #t])
+                       (define obs (node (car a) 0 0 0 0 (fake-kids (car a))))
+                       (define event (node (cadr a) 0 0 0 0 (fake-kids (cadr a))))
+                       (parts->text (P "the probability that my " np " "
+                                       (hand-event c event "event" #f pl? #f)
+                                       (prize-condition c obs "obs" #f)))))
                    (term->string t*))]
        [(count) (format "the number of ~a" (filter-np c (car a) 'pl))]
        [(distinct) (format "the number of different ~a" (filter-np c (car a) 'pl))]
@@ -458,8 +472,11 @@
      (case (list f ar)
        [((prob 4))
         (define-values (np pl?) (observation-np (node-term (A 1))))
+        (define deck-t (node-term (A 0)))
+        (define condition (prize-condition c (A 1) (I 1) deck-t))
         (P "with " (deck 0) ", " (head "the probability") " that my " (observation-term c (A 1) (I 1)) " "
-           (hand-event c (A 2) (I 2) (node-term (A 0)) pl? #f) " is " (result-term c (A 3) (I 3) #t))]
+           (hand-event c (A 2) (I 2) deck-t pl? #f)
+           condition (if condition ", is " " is ") (result-term c (A 3) (I 3) #t))]
        [((prob 5))
         (P "with " (deck 0) ", " (head "the probability") " that " (board-event c (A 2) (I 2) (node-term (A 0)))
            " at the end of my first turn " (scenario-term c (A 1) (I 1) #t) ", when I follow "
@@ -713,14 +730,18 @@
        (hash-ref! checked-requests (list request racket-answer deck-name)
                   (lambda ()
                     (define id (hash-count checked-requests))
-                    (define check (compare-opening-check request racket-answer))
+                    (define observation (hash-ref request 'observation))
+                    (define check
+                      (if (equal? (hash-ref observation 'kind) "prizes")
+                          (hasheq 'status "unsupported" 'reason "prize-observation" 'racket racket-answer)
+                          (compare-opening-check request racket-answer)))
                     (set! checks
                           (cons (hash-set* check
                                            'id id
                                            'deck (symbol->string deck-name)
                                            'printingMatches (printing-matches request)
                                            'scope "opening_probability"
-                                           'observation (hash-ref request 'observation)
+                                           'observation observation
                                            'event (hash-ref request 'event)
                                            'atoms (hash-ref request 'atoms)
                                            'printings (hash-ref request 'printings))

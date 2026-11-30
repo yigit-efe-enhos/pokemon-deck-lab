@@ -93,6 +93,30 @@ can share a numeric variable with counts in either goal order.
     prob(mine, draw(10), and(in_hand(budew), in_hand(dragapult_ex)), P).
     basic(C), in_deck(riley, C), prob(riley, kept_seven, in_hand(C), P), P > 3/10.   % -> Dreepy
 
+## Prize odds
+
+Import Andrew Hedrick’s Worlds list in the CLI, then ask for both copies of Budew in the six Prizes.
+In the browser, the same question is available from Andrew’s Worlds story, and the deck and card
+terms are editable.
+
+    import(andrew_worlds, 'data/decks/andrew-hedrick-worlds-2026.txt').
+    finalize(andrew_worlds).
+    prob(andrew_worlds, prizes, exactly(2, budew), P).  % 1525380/195938509 (0.78%)
+    prob(andrew_worlds, prizes, in_prizes(budew), P).    % at least one copy
+
+The model redraws until it keeps a seven with a Basic Pokémon, then deals six Prizes from the
+remaining cards. An optional condition restricts the kept seven. For two Budew in a 60-card deck
+and neither in the kept seven, both are Prized with probability `(6/53) × (5/52) = 15/1378`.
+With one already in hand, the probability is zero.
+
+    prob(andrew_worlds, prizes(not(in_hand(budew))), exactly(2, budew), P).
+    prob(andrew_worlds, prizes(exactly(1, budew)), exactly(2, budew), P).
+
+Prize events accept `in_prizes`, `at_least`, `at_most`, `exactly`, and Boolean combinations.
+A condition with no possible kept hand makes the probability undefined. Racket evaluates these
+odds as exact fractions. The Lean theorem and checker currently cover single-hand draws. Pilots
+still observe only the hand and board.
+
 ## Metrics and policies
 
     metric(boss_access, prob(raw_seven, in_hand(bosss_orders))).

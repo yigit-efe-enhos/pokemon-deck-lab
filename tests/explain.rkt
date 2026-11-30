@@ -21,6 +21,9 @@
 
 (define own-forms
   '("prob(riley, kept_seven, in_hand(budew), P)."
+    "prob(riley, prizes, exactly(2, budew), P)."
+    "prob(riley, prizes(not(in_hand(budew))), in_prizes(budew), P)."
+    "eval(riley, 2 * prob(prizes(exactly(1, budew)), exactly(2, budew)), V)."
     "prob(riley, draw(10), and(in_hand(budew), in_hand(dragapult_ex)), P)."
     "prob(riley, raw_seven, at_least(2, crushing_hammer), P)."
     "prob(riley, raw_seven, not(or(in_hand(budew), at_most(0, supporter))), P)."
