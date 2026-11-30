@@ -1,7 +1,9 @@
 #lang racket/base
 (require rackunit racket/list racket/port
          "../src/errors.rkt" "../src/catalog.rkt" "../src/deck.rkt"
-         "../src/prob.rkt" "../src/repl.rkt")
+         "../src/prob.rkt" "../src/repl.rkt"
+         (only-in "../src/expr.rkt" current-opening-check opening-pval)
+         (only-in "../src/parse.rkt" parse-query))
 
 (define (session-output input)
   (with-output-to-string
@@ -57,6 +59,38 @@
                 "?- basic(C), in_deck(riley, C, N), N > 3.\nC = dreepy, N = 4.\n\n")
   (check-equal? (session-output "in_deck(riley, dreepy, N).\n")
                 "?- in_deck(riley, dreepy, N).\nN = 4.\n\n"))
+
+(define (query-solutions sess query)
+  (define-values (_vars sols) (solve-goals sess (parse-query query)))
+  sols)
+
+(test-case "a probability of one joins to the same seven one-copy cards in either order"
+  (define sess (make-session #:load-lib? #f))
+  (define one-copy-cards
+    '(dudunsparce dunsparce fezandipiti_ex judge meowth_ex rosas_encouragement unfair_stamp))
+  (for ([query (in-list '("prob(riley, draw(60), in_hand(budew), N), in_deck(riley, C, N)."
+                          "in_deck(riley, C, N), prob(riley, draw(60), in_hand(budew), N)."))]
+        [first-binding (in-list (list (pval 1) 1))])
+    (define sols (query-solutions sess query))
+    (check-equal? (map (lambda (s) (hash-ref s "C")) sols) one-copy-cards)
+    (check-equal? (map (lambda (s) (hash-ref s "N")) sols) (make-list 7 first-binding))))
+
+(test-case "wrapped probabilities unify with exact zero and fractions without rebinding"
+  (define sess (make-session #:load-lib? #f))
+  (define (check-binding query var expected)
+    (check-equal? (map (lambda (s) (hash-ref s var)) (query-solutions sess query))
+                  (list expected)))
+  (parameterize ([current-opening-check (lambda (_request _answer) 17)])
+    (check-binding "prob(riley, draw(0), in_hand(budew), N), count(riley, special_energy, N)."
+                   "N" (opening-pval 0 17))
+    (check-binding "count(riley, special_energy, N), prob(riley, draw(0), in_hand(budew), N)."
+                   "N" 0)
+    (check-binding "prob(riley, raw_seven, in_hand(budew), P), eval(riley, 196/885, P)."
+                   "P" (opening-pval 196/885 17))
+    (check-binding "eval(riley, 196/885, P), prob(riley, raw_seven, in_hand(budew), P)."
+                   "P" 196/885)
+    (check-equal? (query-solutions sess "prob(riley, raw_seven, in_hand(budew), P), eval(riley, 196/886, P).") '())
+    (check-equal? (query-solutions sess "eval(riley, 196/886, P), prob(riley, raw_seven, in_hand(budew), P).") '())))
 
 ;; ---- 2. cross-printing legality ----------------------------------------
 (define test-catalog

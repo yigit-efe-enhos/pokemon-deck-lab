@@ -5,17 +5,17 @@
 (require racket/list "errors.rkt" "catalog.rkt" "deck.rkt")
 (provide (struct-out partial) empty-partial partial-add-constraint)
 
-;; size: #f | 60.  counts: hasheq id -> exact copies.  basics: #f | total Basic Pokémon.
+;; size: #f | 60.  counts: hasheq name ID -> exact copies.  basics: #f | total Basic Pokémon.
 (struct partial (name size counts basics) #:transparent)
 
 (define (empty-partial name) (partial name #f (hasheq) #f))
 
 (define (check-feasible p)
-  (define counts (partial-counts p))
-  (define named-basic
-    (for/sum ([(id n) (in-hash counts)]) (if (basic-pokemon? (card-or-fail id)) n 0)))
-  (define named-other
-    (for/sum ([(id n) (in-hash counts)]) (if (basic-pokemon? (card-or-fail id)) 0 n)))
+  (define-values (named-basic named-other)
+    (for/fold ([basics 0] [other 0]) ([(name-id n) (in-hash (partial-counts p))])
+      (if (basic-pokemon? (lookup-name name-id))
+          (values (+ basics n) other)
+          (values basics (+ other n)))))
   (define b (partial-basics p))
   (when (> (+ named-basic named-other) deck-limit)
     (pdl-fail "inconsistent constraints on ~a: ~a named cards exceed the ~a-card deck"
