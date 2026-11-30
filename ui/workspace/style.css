@@ -536,3 +536,21 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
 .prompt .exbtn { margin-top: 0; }
 /* the DSL always reads literally: no >= ligature, wherever it is shown (after every `font` shorthand above) */
 .picker code, .picker pre, .ex-ctx code, .xq-code, #q { font-variant-ligatures: none !important; font-feature-settings: "liga" 0, "calt" 0 !important; }
+
+/* ---- which deck an answer belongs to, what the importer did, printing-dependent answers ---- */
+.xq-out .onwhich { color: var(--soft); font-size: 12px; }
+.xq-out td .onwhich { display: block; margin: 0; }
+.xq-out .onwhich.fb { color: #8a5a00; border: 1px solid currentColor; border-radius: 3px; padding: 0 .4em; font-weight: 500; }
+.xq-out .rnote, .xq-out .pnote { margin: .5rem 0 0; padding: .4rem .7rem; max-width: 76ch; border: 1px solid var(--blue); background: var(--blue-wash); color: var(--ink); }
+.xq-out .rnote p, .xq-out .pnote p { margin: .15rem 0; }
+.gutter > div.note { color: var(--blue); font-weight: 700; }
+.gutter > div.note:not(.bad)::before { content: "i"; position: absolute; left: 9px; }
+.bands > div.note:not(.bad) { background: var(--blue-wash); box-shadow: inset 0 0 0 1px var(--blue); }
+.issues button.iss.note { border-bottom-color: var(--rule); }
+.issues button.iss.note:hover { background: var(--blue-wash); }
+.issues button.iss.note .rn { color: var(--blue); }
+.xq-out .est-h { margin: .4rem 0 .2rem; color: var(--ink); }
+.xq-out .est-t td.mono { font-family: var(--mono); white-space: nowrap; }
+.xq-out .est-d { margin: .3rem 0; }
+.xq-out .est-d summary { cursor: pointer; color: var(--soft); }
+.xq-out .fbnote { margin: .4rem 0 0; color: #8a5a00; font-weight: 500; }

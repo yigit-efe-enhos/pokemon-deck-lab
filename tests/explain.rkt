@@ -134,3 +134,42 @@
   (define short (explain-request (hasheq 'query "count(mine, supporter, N)."
                                          'deck (hasheq 'name "mine" 'text "4 Dreepy TWM 128"))))
   (check-equal? (hash-ref short 'stage) "deck"))
+
+;; ---- which deck produced each answer, what the importer did, printing-dependent answers ----
+(define riley-text (file->string (build-path root "data" "riley.txt")))
+(define (checks-of r) (hash-ref (hash-ref r 'result) 'openingChecks))
+
+(test-case "each opening check names the deck that produced it, even for identical lists"
+  (define r (explain-request
+             (hasheq 'query "prob(a, raw_seven, in_hand(budew), X), prob(b, raw_seven, in_hand(budew), Y), prob(riley, raw_seven, in_hand(budew), Z)."
+                     'checkOpening #t
+                     'decks (list (hasheq 'name "a" 'text riley-text) (hasheq 'name "b" 'text riley-text)))))
+  (define cs (checks-of r))
+  ;; a and b hold the same cards, so both answers are 196/885, but they are two checks, one per deck
+  (check-equal? (map (lambda (c) (hash-ref c 'deck)) cs) '("a" "b" "riley"))
+  (check-equal? (length (remove-duplicates (map (lambda (c) (hash-ref c 'id)) cs))) 3))
+
+(test-case "an accepted typo is reported with its row; the text is the player's"
+  (define typo (regexp-replace #rx"2 Budew ASC 16" riley-text "2 Budeq ASC 16"))
+  (check-true (string-contains? typo "Budeq"))
+  (define r (explain-request (hasheq 'query "prob(mine, kept_seven, in_hand(budew), P)."
+                                     'decks (list (hasheq 'name "mine" 'text typo)))))
+  (check-equal? (hash-ref (car (car (hash-ref (hash-ref r 'result) 'rows))) 'exact) "80997/284381")
+  (define notes (hash-ref (hash-ref r 'deckNotes) 'mine))
+  (check-equal? (length notes) 1)
+  (check-regexp-match #rx"Budeq.*using Budew" (hash-ref (car notes) 'message))
+  (check-equal? (hash-ref (car notes) 'line) 8)
+  ;; a list with nothing to report carries no notes
+  (check-false (hash-has-key? (explain-request (hasheq 'query "prob(mine, kept_seven, in_hand(budew), P)."
+                                                       'decks (list (hasheq 'name "mine" 'text riley-text))))
+                              'deckNotes)))
+
+(test-case "HP questions name the imported printings they read"
+  (define r (explain-request (hasheq 'query "prob(riley, raw_seven, in_hand(hp_at_most(60)), P)." 'checkOpening #t)))
+  (define pm (hash-ref (car (checks-of r)) 'printingMatches))
+  (check-equal? (length pm) 1)
+  (check-equal? (hash-ref (car pm) 'atom) "hp_at_most(60)")
+  (define named (for/list ([p (hash-ref (car pm) 'printings)]) (list (hash-ref p 'name) (hash-ref p 'printing) (hash-ref p 'qty))))
+  (check-not-false (member '("Budew" "ASC 16" 2) named))
+  ;; a name-only question reads no printing data
+  (check-equal? (hash-ref (car (checks-of (explain-request (hasheq 'query "prob(riley, raw_seven, in_hand(budew), P)." 'checkOpening #t)))) 'printingMatches) '()))

@@ -10,7 +10,7 @@
 (function () {
   "use strict";
   var data = null, hooks = null, E = {};
-  var st = { chip: "all", sel: null, deck: "riley" };
+  var st = { chip: "all", sel: null, deck: "riley", explicit: false };
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function load() { return fetch("/api/examples").then(function (r) { if (!r.ok) throw new Error("no examples"); return r.json(); }).then(function (d) { data = d; return d; }); }
@@ -230,7 +230,9 @@
     if (e.mode !== "workspace") return;
     var d = chosen(), r = rewrite(e, d);
     E.dialog.close();
-    hooks.insert({ id: e.id, text: r.dsl, question: r.question, variations: r.variations, deckLabel: d.label, deckChanging: r.deckChanging, parameterized: r.parameterized, temporary: temporaryNames(e.dsl), deckId: d.id });
+    hooks.insert({ id: e.id, text: r.dsl, question: r.question, variations: r.variations, deckLabel: d.label, deckChanging: r.deckChanging, parameterized: r.parameterized, temporary: temporaryNames(e.dsl), deckId: d.id,
+      // Riley stands in only when the player did not choose a deck in the picker and their own list cannot be used
+      fallback: !st.explicit && d.id === "riley" && hooks.fallback ? hooks.fallback() : "" });
   }
 
   /* ---------- the dialog ---------- */
@@ -244,7 +246,7 @@
   }
   function open(id) {
     if (!data) return;
-    st.deck = hooks.current(); st.chip = "all"; E.note.textContent = hooks.note ? hooks.note() : "";
+    st.deck = hooks.current(); st.explicit = false; st.chip = "all"; E.note.textContent = hooks.note ? hooks.note() : "";
     var first = (visibleItems()[0] || {}).id;
     st.sel = id || (st.sel && byId(st.sel) ? st.sel : first);
     if (!id && !st.opened) st.sel = first;
@@ -259,7 +261,7 @@
     E = { note: d.getElementById("pk-note"), dialog: d.getElementById("picker"), list: d.getElementById("pk-list"), detail: d.getElementById("pk-detail"), chips: d.getElementById("pk-chips"), deck: d.getElementById("pk-deck"), body: d.getElementById("pk-body") };
     d.getElementById("pk-close").addEventListener("click", function () { E.dialog.close(); });
     E.dialog.addEventListener("click", function (ev) { if (ev.target === E.dialog) E.dialog.close(); });   // the backdrop
-    E.deck.addEventListener("change", function () { st.deck = E.deck.value; paintList(); paintDetail(); });
+    E.deck.addEventListener("change", function () { st.deck = E.deck.value; st.explicit = true; paintList(); paintDetail(); });
   }
 
   window.Examples = { load: load, init: init, open: open, rewrite: rewrite, command: command, variables: variables, ready: function () { return !!data; }, data: function () { return data; }, byId: byId, parameterized: parameterized };

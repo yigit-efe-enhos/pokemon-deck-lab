@@ -222,7 +222,13 @@
     }
     return d;
   }
+  // a check that names its deck is described with that deck's own label and card names
+  function ctxFor(ctx, c) {
+    var d = ctx && ctx.deckFor && ctx.deckFor(c);
+    return d ? Object.assign({}, ctx, d) : ctx;
+  }
   function panel(item, ctx) {
+    ctx = ctxFor(ctx, item.check);
     var c = item.check, p = el("div", "lc lc-panel lc-p-" + c.status); p.id = panelId(ctx, item); p.hidden = !ctx.open[item.key];
     p.setAttribute("role", "region"); p.setAttribute("aria-label", "Lean check" + (item.label ? " for " + item.label : ""));
     var q = c.event ? question(c, ctx.labels) : null, oq = c.event ? cap(q) : null;
@@ -260,7 +266,7 @@
       if (q) p.appendChild(el("p", "lc-note", "Question: how often " + q + "."));
     } else if (c.status === "unsupported") {
       p.appendChild(el("p", "lc-h", "No Lean check for this question"));
-      p.appendChild(el("p", null, "Lean checks opening-hand probabilities: how often a hand of cards drawn from the deck holds certain cards. This answer comes from a different kind of question, so it has no Lean check. The engine's exact result is shown as usual."));
+      p.appendChild(el("p", null, "Lean checks opening-hand probabilities: how often a hand of cards drawn from the deck holds certain cards. This answer comes from a different kind of question, so it has no Lean check. " + (ctx.estimate ? "The engine's estimate (a seeded simulation, not an exact value) is shown as usual." : "The engine's exact result is shown as usual.")));
     } else {
       p.appendChild(el("p", null, "Lean check status: " + c.status + "."));
     }
@@ -288,6 +294,7 @@
     return out;
   }
   function alertFor(item, ctx) {
+    ctx = ctxFor(ctx, item.check);
     var c = item.check, box = el("div", "lc lc-alert"); box.setAttribute("role", "alert");
     var h = el("p", "lc-alert-h"); h.appendChild(el("b", null, "Lean disagrees with the engine"));
     h.appendChild(document.createTextNode(item.label ? " on " + item.label : item.binding ? "" : " about the probability inside this answer"));
@@ -331,6 +338,7 @@
   }
   // A line for a probability that sits inside an answer (metrics, arithmetic) or a typed error.
   function innerLine(item, ctx) {
+    ctx = ctxFor(ctx, item.check);
     var c = item.check, line = el("div", "line lc-line");
     if (item.queryLevel) { line.appendChild(indicator(item, ctx)); return line; }
     var out = c.racket, text;

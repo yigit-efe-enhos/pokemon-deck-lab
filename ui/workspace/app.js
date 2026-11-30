@@ -13,6 +13,7 @@
 
   /* ---------- state ---------- */
   var S = { entries: [], revs: [], animated: {}, nextId: 1 };
+  var rowNotes = [];     // what the engine did with accepted rows that the pasted text does not say
   var issues = [], checkToken = 0, checkTimer = null, checked = null, checkedFor = null, lastRunKey = null;
   var histIdx = -1, histDraft = "";
 
@@ -57,10 +58,11 @@
     });
     return out;
   }
-  function deckKey(text) {
-    var m = {};
-    parseRows(text).forEach(function (r) { m[r.key] = (m[r.key] || 0) + r.qty; });
-    return Object.keys(m).sort().map(function (k) { return m[k] + " " + k; }).join("|");
+  // A revision is the alias plus the exact text the player pasted. Anything the engine would read
+  // differently (a row it cannot read, a typo, a comment) is therefore a different revision; two
+  // revisions are never merged because their card counts or their answers happen to match.
+  function deckKey(text, name) {
+    return (name === undefined ? nameEl.value : name) + "\u0000" + String(text).replace(/\r\n?/g, "\n");
   }
   function total(text) { return parseRows(text).reduce(function (a, r) { return a + r.qty; }, 0); }
   function cardName(label) { return label.replace(/\s+[A-Z][A-Z0-9-]{1,4}\s+\S+$/, ""); }
@@ -88,8 +90,13 @@
       for (var i = 1; i <= n; i++) { g += "<div data-l='" + i + "'>" + i + "</div>"; b += "<div data-l='" + i + "'></div>"; }
       gutter.innerHTML = g; bands.innerHTML = b; lineCount = n;
     }
-    gutter.querySelectorAll(".bad").forEach(function (e) { e.classList.remove("bad"); });
-    bands.querySelectorAll(".bad").forEach(function (e) { e.classList.remove("bad"); });
+    gutter.querySelectorAll(".bad, .note").forEach(function (e) { e.classList.remove("bad", "note"); });
+    bands.querySelectorAll(".bad, .note").forEach(function (e) { e.classList.remove("bad", "note"); });
+    rowNotes.forEach(function (n) {
+      var gl = gutter.children[n.line - 1], bl = bands.children[n.line - 1];
+      if (gl) { gl.classList.add("note"); gl.title = n.message; }
+      if (bl) bl.classList.add("note");
+    });
     issues.forEach(function (it) {
       if (!it.line) return;
       var gl = gutter.children[it.line - 1], bl = bands.children[it.line - 1];
@@ -126,7 +133,17 @@
     issuesEl.textContent = "";
     if (!deckEl.value.trim()) { var b0 = document.createElement("div"); b0.className = "ok"; b0.textContent = "Your deck is empty. Paste a list, or type one card per row. It is saved as you type, even unfinished."; issuesEl.appendChild(b0); return; }
     if (!st) { var c = document.createElement("div"); c.className = "ok"; c.textContent = "Checking the list with the engine…"; issuesEl.appendChild(c); return; }
-    if (st.ok) { var d = document.createElement("div"); d.className = "ok"; d.textContent = "All rows read. The engine accepts this list."; issuesEl.appendChild(d); return; }
+    if (st.ok) {
+      var d = document.createElement("div"); d.className = "ok"; d.textContent = "All rows read. The engine accepts this list."; issuesEl.appendChild(d);
+      rowNotes.forEach(function (n) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "iss note";
+        var rn = document.createElement("span"); rn.className = "rn"; rn.textContent = "Row " + n.line; b.appendChild(rn);
+        b.appendChild(document.createTextNode(noteBody(n, { text: deckEl.value })));
+        b.addEventListener("click", function () { jumpTo(n.line); });
+        issuesEl.appendChild(b);
+      });
+      return;
+    }
     if (st.issues && st.issues.length) {
       st.issues.forEach(function (it) {
         var b = document.createElement("button"); b.type = "button"; b.className = "iss";
@@ -164,7 +181,7 @@
     if (!sent.text.trim()) { checked = { ok: false, blank: true, issues: [] }; checkedFor = sent; issues = []; paintLines(); paintIssues(null); paintMine(); return Promise.resolve(); }
     return post("/api/check", sent).then(function (st) {
       if (tok !== checkToken) return;
-      checked = st; checkedFor = sent; issues = st.issues || []; paintLines(); paintIssues(st); paintMine();
+      checked = st; checkedFor = sent; issues = st.issues || []; rowNotes = st.notes || []; paintLines(); paintIssues(st); paintMine();
     }).catch(function () {
       if (tok !== checkToken) return;
       issuesEl.textContent = "The local engine server is not answering. Reopen it with ui/workspace/open.sh.";
@@ -194,7 +211,7 @@
   // the first Pokémon row of a list is where its main line starts: a fair first question to ask
   function starterCard(d) { var r = parseRows(d.text)[0]; return r ? cardKey(r.label) : "dreepy"; }
   function deckName(d) { return d.archetype + " · " + d.player; }
-  deckEl.addEventListener("input", function () { paintLines(); paintCount(); saveDeck(); scheduleCheck(); });
+  deckEl.addEventListener("input", function () { rowNotes = []; paintLines(); paintCount(); saveDeck(); scheduleCheck(); });
   deckEl.addEventListener("beforeinput", function () { if (view !== "mine") setView("mine"); });
   deckEl.addEventListener("scroll", syncScroll);
   ["keyup", "click", "focus", "blur"].forEach(function (ev) { deckEl.addEventListener(ev, paintCaretRow); });
@@ -331,17 +348,120 @@
     });
     return m;
   }
+  // Which deck produced one answer, as the engine reports it for that check (a question can name several).
+  function deckInfo(entry, name) {
+    var d = libDeckById(name), snap = entry.mine || entry.bind, rv = revOf(entry);
+    if (snap && snap.name === name) {
+      var n = rv ? rv.count : total(snap.text);
+      return { kind: "mine", short: "your list “" + name + "”" + (rv ? " (list r" + rv.n + ")" : ""),
+               deckName: name + (rv ? " (list r" + rv.n + ", " : " (") + n + " cards)", deckNote: name + (rv ? ", list r" + rv.n : "") + ", " + n + " cards",
+               labels: labelsFor(snap.text) };
+    }
+    if (d) {
+      var fb = name === "riley" && entry.fallback ? ", used because " + entry.fallback : "";
+      return { kind: "lib", fallback: !!fb, short: d.label + fb, deckName: d.label + " (60 cards)", deckNote: d.label + ", 60 cards", labels: labelsFor(d.text) };
+    }
+    return { kind: "other", short: name, deckName: name, deckNote: name, labels: {} };
+  }
   function checkContext(entry) {
     var rv = revOf(entry);
     if (!entry.lcOpen) entry.lcOpen = {};
+    var base;
     if (isLib(entry)) {
       var phrase = deckPhrase(entry);
-      return { entryId: entry.id, open: entry.lcOpen, labels: entryLabels(entry), deckName: phrase + " (60 cards)", deckNote: phrase + ", 60 cards" };
+      base = { entryId: entry.id, open: entry.lcOpen, labels: entryLabels(entry), deckName: phrase + " (60 cards)", deckNote: phrase + ", 60 cards" };
+    } else {
+      base = { entryId: entry.id, open: entry.lcOpen, labels: labelsFor(rv && rv.text),
+               deckName: rv ? (rv.name || "the deck") + " (list r" + entry.rev + ", " + rv.count + " cards)" : "the deck",
+               deckNote: rv ? (rv.name || "deck") + ", list r" + entry.rev + ", " + rv.count + " cards" : "" };
     }
-    return { entryId: entry.id, open: entry.lcOpen, labels: labelsFor(rv && rv.text),
-             deckName: rv ? (rv.name || "the deck") + " (list r" + entry.rev + ", " + rv.count + " cards)" : "the deck",
-             deckNote: rv ? (rv.name || "deck") + ", list r" + entry.rev + ", " + rv.count + " cards" : "" };
+    // each check names its own deck, so two answers about two decks never share one label
+    base.estimate = !!(entry.res && entry.res.result && entry.res.result.estimate);
+    base.deckFor = function (c) {
+      if (!c || !c.deck) return null;
+      var i = deckInfo(entry, c.deck), has = Object.keys(i.labels).length > 0;
+      return { deckName: i.deckName, deckNote: i.deckNote, labels: has ? i.labels : base.labels };
+    };
+    return base;
   }
+  function deckShort(entry, c) { return c && c.deck ? deckInfo(entry, c.deck) : null; }
+  // A seeded simulation is always an estimate: say so first, then each number with its interval.
+  function estimateInto(out, text) {
+    var head = /Trials:\s*(\d+)\s+seed:\s*(\d+)\s+interval:\s*(.+)$/m.exec(text), rows = [];
+    text.split("\n").forEach(function (l) {
+      var m = /^\s+(A |B )?(at end of turn|ever reached by turn) (\d+): (-?[0-9.]+)%\s+\[(-?[0-9.]+)%, (-?[0-9.]+)%\]\s*$/.exec(l);
+      if (m) { rows.push([(m[1] ? m[1].trim() + ", " : "") + m[2] + " " + m[3], m[4] + "%", "[" + m[5] + "%, " + m[6] + "%]"]); return; }
+      var d = /^\s+A - B\s+(at end of turn|ever reached by turn) (\d+): (-?[0-9.]+) points\s+\((.*)\)\s*$/.exec(l);
+      if (d) { var iv = /\[(-?[0-9.]+), (-?[0-9.]+)\] points/.exec(d[4]); rows.push(["A − B, " + d[1] + " " + d[2], d[3] + " points", iv ? "[" + iv[1] + ", " + iv[2] + "] points" : "uncertainty unavailable (needs at least 2 trials)"]); }
+    });
+    var h = el("div", "est-h");
+    h.appendChild(el("span", "est", "Estimate"));
+    h.appendChild(document.createTextNode(" from a seeded simulation, not an exact value" + (head ? ": " + head[1] + " trials, seed " + head[2] + ", " + head[3].trim() + " intervals." : ".")));
+    out.appendChild(h);
+    if (rows.length) {
+      var tb = el("table", "est-t"), hr = el("tr");
+      ["Measure", "Estimate", "Interval"].forEach(function (x) { hr.appendChild(el("th", null, x)); }); tb.appendChild(hr);
+      rows.forEach(function (r) { var tr = el("tr"); r.forEach(function (x, i) { tr.appendChild(el("td", i ? "mono" : null, x)); }); tb.appendChild(tr); });
+      out.appendChild(tb);
+      var det = el("details", "est-d"); det.appendChild(el("summary", null, "Full simulation report"));
+      det.appendChild(el("pre", null, text)); out.appendChild(det);
+    } else out.appendChild(el("pre", null, text));
+  }
+  function deckTag(di, small) {
+    var s = el("span", "onwhich" + (di.fallback ? " fb" : ""), "on " + di.short);
+    s.title = di.fallback ? "Riley’s deck stands in here: the list you asked for could not be used." : "The deck this answer was computed on";
+    return s;
+  }
+  // every deck the answers in this result were computed on (the engine's own report), else the one deck term
+  function decksPhrase(entry, res) {
+    var seen = [], out = [];
+    ((res.result && res.result.openingChecks) || []).forEach(function (c) {
+      if (c.deck && seen.indexOf(c.deck) < 0) { seen.push(c.deck); out.push(deckInfo(entry, c.deck).short); }
+    });
+    return out.length ? out.join(" and ") : deckPhrase(entry);
+  }
+  // text of a deck as the engine imported it, for the printing lines
+  function textOfDeck(entry, name) {
+    var snap = entry.mine || entry.bind;
+    if (snap && snap.name === name) return snap.text;
+    var d = libDeckById(name); return d ? d.text : "";
+  }
+  function printingLabel(entry, name, id) {
+    var m = /^([a-z0-9-]+)_(.+)$/.exec(id), want = m ? (m[1] + " " + m[2]).toLowerCase() : id;
+    var row = parseRows(textOfDeck(entry, name)).filter(function (r) { return r.label.toLowerCase().replace(/\s+/g, " ").slice(-want.length) === want; })[0];
+    return row ? row.label : id.replace(/_/, " ").toUpperCase();
+  }
+  // Questions that read HP or the Rule Box depend on which printing of a card was imported
+  function printingNotes(entry, res) {
+    var checks = ((res.result && res.result.openingChecks) || []).filter(function (c) { return c.printingMatches && c.printingMatches.length; });
+    if (!checks.length) return null;
+    var box = el("div", "pnote");
+    checks.forEach(function (c) {
+      c.printingMatches.forEach(function (pm) {
+        var p = el("p"); p.appendChild(el("b", null, "Depends on the imported printings. "));
+        var lib = libDeckById(c.deck), unver = lib && lib.printings && lib.printings.status === "unverified";
+        p.appendChild(document.createTextNode(pm.atom + " reads a printing’s own card data, which can differ between printings of one card. It matched, in " + deckInfo(entry, c.deck).short + ": " +
+          (pm.printings.length ? pm.printings.map(function (x) { return (x.name ? x.name + " " + x.printing : printingLabel(entry, c.deck, x.id)) + " ×" + x.qty; }).join(", ") : "no printing") + "." +
+          (unver ? " The example list’s printings are unverified (as displayed by Limitless), so check them if the answer matters." : "")));
+        box.appendChild(p);
+      });
+    });
+    return box;
+  }
+  // What the importer did that the pasted text does not say, shown with the result that used it
+  function noteBody(n, snap) {
+    var row = (snap.text.split("\n")[n.line - 1] || "").trim(), m = /name `(.+?)` is unknown, but (.+?) identifies exactly one printing: using (.+)$/.exec(n.message);
+    return m ? "You wrote “" + row + "”. “" + m[1] + "” is not a card name; " + m[2] + " is " + m[3] + ", so the engine used " + m[3] + ". Your text is unchanged."
+             : n.message + ". Your text is unchanged.";
+  }
+  function noteText(n, snap) { return "Row " + n.line + ": " + noteBody(n, snap); }
+  function rowNotesFor(entry) {
+    var snap = entry.mine || entry.bind; if (!snap || !entry.notes || !entry.notes.length) return null;
+    var box = el("div", "rnote"); box.setAttribute("role", "note");
+    entry.notes.forEach(function (n) { box.appendChild(el("p", null, noteText(n, snap))); });
+    return box;
+  }
+  var pendingFallback = null;
   function paintResult(entry, out) {
     var res = entry.res, r = res.result;
     var lc = LeanCheck.build(res, checkContext(entry)), lcx = checkContext(entry);
@@ -356,7 +476,9 @@
             ? esc(c.var) + " = <b>" + esc(c.exact) + "</b> exactly (" + esc(c.display.replace(/ \(.*\)$/, "")) + " rounded for display)"
             : esc(c.var) + " = <b>" + esc(c.exact) + "</b> exactly (" + esc(c.display.replace(/^.*?\(/, "").replace(/\)$/, "")) + ")";
           line.appendChild(x); shown = true;
-          var it = lc.byKey["b0:" + c.var]; if (it) line.appendChild(LeanCheck.indicator(it, lcx));
+          var it = lc.byKey["b0:" + c.var], di = it && deckShort(entry, it.check);
+          if (di) line.appendChild(deckTag(di));
+          if (it) line.appendChild(LeanCheck.indicator(it, lcx));
         }
       });
       if (shown) out.appendChild(line);
@@ -369,7 +491,9 @@
         row.forEach(function (c) {
           var td = el("td", null, c.display);
           if (c.kind === "probability") td.appendChild(el("small", null, c.exact));
-          var it = lc.byKey["b" + ri + ":" + c.var]; if (it) td.appendChild(LeanCheck.indicator(it, lcx));
+          var it = lc.byKey["b" + ri + ":" + c.var], di = it && deckShort(entry, it.check);
+          if (di) td.appendChild(deckTag(di, true));
+          if (it) td.appendChild(LeanCheck.indicator(it, lcx));
           tr.appendChild(td);
         });
         tb.appendChild(tr);
@@ -381,22 +505,31 @@
     } else if (r.status === "true" && !r.output) {
       out.appendChild(el("div", "verdict", "true."));
     } else if (r.status === "error") {
-      out.appendChild(el("div", "diag", "Undefined: " + r.message));
+      var bad = (res.deckIssues || []).filter(function (x) { var s = entry.mine || entry.bind; return s && x.name === s.name; })[0];
+      if (bad) {
+        var m = /^[^:]*:(\d+): `(.*?)`: (.*)$/.exec(bad.message || "");
+        out.appendChild(el("div", "diag", (m ? "The list " + bad.name + " could not be used: Row " + m[1] + " (`" + m[2] + "`): " + m[3] : r.message) + " Nothing was run, and your previous answers are unchanged."));
+      } else out.appendChild(el("div", "diag", "Undefined: " + r.message));
     }
     lc.unlinked.forEach(function (it) { out.appendChild(LeanCheck.innerLine(it, lcx)); });
     lc.below.forEach(function (b) { out.appendChild(b); });
     if (r.output && r.output.trim()) {
-      if (r.estimate) out.appendChild(el("span", "est", "Estimate from a seeded simulation, not an exact value"));
-      out.appendChild(el("pre", null, r.output.replace(/\s+$/, "")));
+      if (r.estimate) estimateInto(out, r.output.replace(/\s+$/, ""));
+      else out.appendChild(el("pre", null, r.output.replace(/\s+$/, "")));
     }
     var dl = deltaNote(entry); if (dl) { dl.className = "delta-x"; out.appendChild(dl); }
     var rv = revOf(entry);
     if (entry.story) { recordTrail(entry); var tt = trailTable(entry); if (tt) out.appendChild(tt); }
     if (isLib(entry) && !entry.edited) out.appendChild(el("p", "story-hint", "Hover or focus an outlined part of the query above to change it: the list, the card or the hand."));
+    if (entry.fallback) out.appendChild(el("div", "fbnote", "Answered on Riley’s deck, not yours: " + entry.fallback + "."));
+    var pn = printingNotes(entry, res); if (pn) out.appendChild(pn);
+    var rn = rowNotesFor(entry); if (rn) out.appendChild(rn);
     var meta = el("div", "line");
-    meta.appendChild(el("span", null, isLib(entry) ? deckPhrase(entry) + " · exact, from the engine" + (res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s" : "") :
-      "List r" + entry.rev + (rv ? ", " + rv.count + " cards" : "") + (res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s on the engine" : "")));
-    if (!isLib(entry) && /^\s*(\?-\s*)?prob\(/.test(res.query) && r.status === "values" && r.rows.length === 1) {
+    var kind = r.status === "error" ? "no answer" : r.estimate ? "estimate from a seeded simulation, not exact" : "exact, from the engine", secs = res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s" : "";
+    meta.appendChild(el("span", null, isLib(entry) ? decksPhrase(entry, res) + " · " + kind + secs :
+      "List r" + entry.rev + (rv ? ", " + rv.count + " cards" : "") + " · " + kind + secs));
+    var bsnap = entry.mine || entry.bind;
+    if (!isLib(entry) && bsnap && mentions(res.query, bsnap.name) && /^\s*(\?-\s*)?prob\(/.test(res.query) && r.status === "values" && r.rows.length === 1) {
       var wb = el("button", "why-btn xq-why", "Show the counting"); wb.type = "button"; wb.setAttribute("aria-expanded", "false");
       wb.addEventListener("click", function () { toggleWhy(entry, out, wb); });
       meta.appendChild(wb);
@@ -406,13 +539,16 @@
   function toggleWhy(entry, out, wb) {
     var box = out.querySelector(".why");
     if (box) { var open = box.hidden; box.hidden = !open; wb.setAttribute("aria-expanded", open); return; }
-    var rv = revOf(entry), asked = entry.query, seq0 = entry.seq || 0;
+    var rv = revOf(entry), snap = entry.mine || entry.bind, asked = entry.query, seq0 = entry.seq || 0;
     wb.disabled = true;
-    post("/api/run", { name: rv ? rv.name : nameEl.value, text: rv ? rv.text : deckEl.value, query: entry.query }).then(function (r2) {
+    post("/api/run", { name: snap ? snap.name : (rv ? rv.name : nameEl.value), text: snap ? snap.text : (rv ? rv.text : deckEl.value), query: entry.query }).then(function (r2) {
       wb.disabled = false;
       if (!wb.isConnected || entry.query !== asked || (entry.seq || 0) !== seq0) return;   // the answer changed meanwhile
       if (!r2.ok || !r2.why) { out.appendChild(el("p", "note", "No step-by-step explanation is available for this query form.")); return; }
-      var b = renderWhy({ id: "x" + entry.id, res: r2 }); b.hidden = false; out.appendChild(b);
+      var b = renderWhy({ id: "x" + entry.id, res: r2 }); b.hidden = false;
+      var who = snap ? snap.name + (rv ? " (list r" + rv.n + ", " + rv.count + " cards)" : "") : "the deck";
+      b.insertBefore(el("p", "note", "Counted on " + who + "."), b.firstChild);
+      out.appendChild(b);
       wb.setAttribute("aria-expanded", "true");
     });
   }
@@ -433,7 +569,11 @@
       .then(function (res) {
         if (seq !== entry.seq) return;            // a newer edit is on its way; it carries this one too
         entry.pending = [];
-        if (res.ok) { entry.res = res; entry.editError = null; rememberMine(entry, res.query); patchMineOptions(); stage.update(res, { result: true }); }
+        if (res.ok) {
+          entry.res = res; entry.editError = null; rememberMine(entry, res.query); patchMineOptions();
+          var sn = entry.mine || entry.bind; entry.notes = sn && res.deckNotes && res.deckNotes[sn.name] ? res.deckNotes[sn.name] : (entry.notes || []);
+          stage.update(res, { result: true });
+        }
         else { entry.editError = res.message || "refused"; stage.update(entry.res, { result: true }); }
         entry.query = entry.res.query;
         out.classList.remove("pending");
@@ -511,7 +651,7 @@
     var prev = S.revs.filter(function (r) { return r.n === entry.rev - 1; })[0];
     var d = prev ? diffRevs(prev.text, rev.text) : [];
     var n = el("p", "revnote");
-    n.textContent = (entry.res && entry.res.fraction && entry.res.fraction.length <= 24 ? entry.res.fraction + ". " : "") + "List r" + entry.rev + ", " + rev.count + " cards" + (d.length ? ". Changed from r" + prev.n + ": " + d.join(", ") : "");
+    n.textContent = (entry.res && entry.res.fraction && entry.res.fraction.length <= 24 ? entry.res.fraction + ". " : "") + "List r" + entry.rev + ", " + rev.count + " cards" + (d.length ? ". Changed from r" + prev.n + ": " + d.join(", ") : prev ? ". Same card counts as r" + prev.n + ", different text" : "");
     return n;
   }
 
@@ -600,13 +740,26 @@
     var nBefore = S.revs.length, rev = aboutMine ? revFor(deckEl.value) : null, createdRev = !!rev && S.revs.length > nBefore;
     if (rev) lastRunKey = rev.key;
     var entry = { id: S.nextId++, query: text, rev: rev ? rev.n : null, status: "pending" };
+    // the exact name and text this question is bound to; a rerun reads the editor again, never an older revision
+    if (rev) entry.bind = { name: nameEl.value, text: deckEl.value };
+    if (!opts.story && pendingFallback && norm(pendingFallback.text) === norm(text)) entry.fallback = pendingFallback.reason;
+    pendingFallback = null;
     if (opts.story) { entry.story = opts.story; entry.step = opts.step; entry.mine = opts.mine || null; }
     S.entries.push(entry);
     var li = render(entry, true); transcript.appendChild(li); paintChips();
     q.value = ""; autosize(); histIdx = -1;
     scrollEl.scrollTop = scrollEl.scrollHeight;
     post("/api/explain", payloadFor(entry, text)).then(function (res) {
-      if (res.ok) { entry.status = "ok"; entry.res = res; entry.query = res.query; rememberMine(entry, res.query); patchMineOptions(); }
+      if (res.ok) {
+        entry.status = "ok"; entry.res = res; entry.query = res.query; rememberMine(entry, res.query); patchMineOptions();
+        var sn = entry.mine || entry.bind; entry.notes = sn && res.deckNotes && res.deckNotes[sn.name] ? res.deckNotes[sn.name] : [];
+        // the engine did not use the list: no answer was computed on it, so it is not a revision of anything
+        var unused = sn && (res.deckIssues || []).some(function (x) { return x.name === sn.name; });
+        if (unused && res.result && res.result.status === "error") {
+          if (createdRev && S.revs[S.revs.length - 1] === rev) { S.revs.pop(); lastRunKey = S.revs.length ? S.revs[S.revs.length - 1].key : null; }
+          entry.rev = null;
+        }
+      }
       else {
         entry.status = "error";
         if (res.stage === "deck" && createdRev && S.revs[S.revs.length - 1] === rev) { S.revs.pop(); lastRunKey = S.revs.length ? S.revs[S.revs.length - 1].key : null; }
@@ -680,6 +833,7 @@
   // picks up the editor as it is now, so a list pasted after the question was asked can be switched to.
   function mineFor(entry, query) {
     if (entry.mine && mentions(query, entry.mine.name)) return entry.mine;
+    if (entry.bind && mentions(query, entry.bind.name)) return entry.bind;
     var rv = !entry.story && entry.rev != null ? revOf(entry) : null;
     if (rv && mentions(query, rv.name)) return { name: rv.name, text: rv.text };
     return currentMineSnap();
@@ -972,7 +1126,7 @@
     });
     $("ex-ctx-try").hidden = !info.variations.length;
     var notes = [];
-    if (info.parameterized) notes.push("Asking about " + info.deckLabel + ".");
+    if (info.parameterized) notes.push("Asking about " + info.deckLabel + (info.fallback ? ", used because " + info.fallback : "") + ".");
     if (info.deckChanging) notes.push("This edits a temporary copy (" + info.temporary.join(", ") + ") inside one run. Your deck and your list in the editor are not touched.");
     $("ex-ctx-note").textContent = notes.join(" ");
     exBar.hidden = false;
@@ -989,8 +1143,10 @@
   $("ex-ctx-x").addEventListener("click", function () { exBar.hidden = true; exCtx = null; q.focus(); });
   Examples.init({
     decks: exampleDecks, current: exampleCurrent,
+    fallback: function () { return view === "mine" && !mineStatus().ok ? "your own list isn’t ready (" + mineStatus().note + ")" : ""; },
     note: function () { return view === "mine" && !mineStatus().ok ? "Your deck isn’t ready (" + mineStatus().note + "), so examples use Riley’s deck until it is." : ""; },
     insert: function (info) {
+      pendingFallback = info.fallback ? { text: info.text, reason: info.fallback } : null;
       tab("console"); q.value = info.text; autosize(); showExampleContext(info);
       exBar.scrollIntoView({ block: "nearest" }); q.focus();
       q.setSelectionRange(q.value.length, q.value.length);

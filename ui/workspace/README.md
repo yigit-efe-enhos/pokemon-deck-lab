@@ -245,3 +245,19 @@ variables, exact rows, printed output and diagnostics with the recorded result; 
 copyable command; and checks that every suggested change is still a valid question. The browser test inserts
 each example through the picker and runs it in the page, and fails if the reply differs or any Lean check
 disagrees. Recorded timings differ run to run and are ignored.
+
+## Deck identity and labels
+
+A list revision is the alias plus the exact pasted text, so a row the engine cannot read, a typo or a comment
+makes a new revision, and a revision is never merged with another because its card counts or answers match.
+Every run reads the editor as it is when Run is pressed; a rerun never reuses an older revision's text. A run
+whose list the engine did not use produces no answer and no revision.
+
+Each opening check from `pdl explain` names the deck it was computed on (`deck`), so an answer, its Lean panel
+and its footer are labeled with that deck even when one question names several. When Riley stands in because
+the player's list is not ready, the answer says so. A seeded simulation always shows "Estimate", its trials,
+seed and the interval of every number. Rows the importer read differently from the pasted text (a mistyped name
+resolved from its set and number) are marked in the editor and noted with the answer; the text itself is never
+edited. Questions that read HP or the Rule Box list the imported printings they matched.
+
+    node ui/workspace/tests/identity.test.js http://127.0.0.1:4720/    # needs a running server and Playwright
