@@ -73,6 +73,18 @@ Card names are lowercase with underscores (`bosss_orders`, `lillies_determinatio
     count(mine, supporter, N).              % filters: item, stage2, type(fire), and(...), or(...), not(...)
     in_deck(mine, C, N).                    % enumerate names; printings are aggregated
 
+### Shared variables
+
+    basic(C), in_deck(riley, C, N), N > 2.              % C = dreepy, N = 4
+    basic(C), in_deck(riley, C, N), N > 4.              % false: no matching rows
+    card(C), in_deck(riley, C, N).                       % C has incompatible roles in Standard
+
+Every occurrence of a variable shares its binding. Here `basic(C)` and `in_deck` both bind
+canonical card names. In Standard, `card(C)` binds a printing ID such as `asc_16`.
+Use a name-based goal such as `basic(C)` to join against `in_deck`, or run
+`printings(budew).` to inspect the printing IDs for a particular name. Exact probabilities
+can share a numeric variable with counts in either goal order.
+
 ## Hand odds (exact fractions, percentages are display only)
 
     prob(mine, raw_seven, in_hand(bosss_orders), P).

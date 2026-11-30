@@ -131,14 +131,35 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
     check('on: the introduction plays', (await saw(p)).intro >= 1);
     await done(p);
     v = await view(p); check('on: ends in the same final state, with the gap', v.english.endsWith('28.48%.') && v.lean[0] === 'Checked by Lean' && v.gap > 100, v);
-    await p.evaluate(() => { document.getElementById('q').value = 'prob(riley, raw_seven, in_hand(budew), P).'; }); await p.press('#q', 'Enter');
-    await p.waitForSelector('.xq.intro'); await p.waitForTimeout(1600);
-    check('mid-introduction: still playing, answer withheld', await p.evaluate(() => !!document.querySelector('.xq.intro') && document.querySelector('.entry:last-child').classList.contains('hidden-out')));
+    let release;
+    const hold = new Promise(resolve => { release = resolve; });
+    await p.route('**/api/explain', async route => {
+      const response = await route.fetch();
+      await hold;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    const raw = 'prob(riley, raw_seven, in_hand(budew), P).';
+    const unfinished = '  prob(riley, raw_seven,\n    in_hand(';
+    await p.fill('#q', raw); await p.press('#q', 'Enter');
+    await p.waitForSelector('.query-pending[role=status]');
+    check('in-flight: the request has accessible pending status and Run is disabled', await p.locator('#run').isDisabled() && await p.locator('#prompt-form').getAttribute('data-pending') === 'true');
+    await p.fill('#q', unfinished);
+    release();
+    await p.waitForSelector('.xq.intro');
+    v = await view(p);
+    check('on: the exact answer is visible immediately while v5 is explaining', v.introNow && v.outOpacity === '1' && v.exact === '196/885');
+    check('answered: the pending state clears and typing during the request survives', !(await p.locator('#run').isDisabled()) &&
+      await p.locator('.query-pending').count() === 0 && await p.inputValue('#q') === unfinished);
     await sw(p).uncheck();
     await p.waitForFunction(() => !document.querySelector('.xq.intro'), null, { timeout: 500 });
     v = await view(p);
     check('turning it off mid-introduction settles at once', !v.introNow && v.actors === 0 && v.english === 'With Riley’s deck, the probability that my first seven cards contain Budew is 22.15%.' && v.exact === '196/885' && v.lean[0] === 'Checked by Lean' && v.outOpacity === '1' && v.midDisplay === 'none', v);
     check('and the terms are interactive straight away', await (async () => { await p.locator('.entry:not(.story-card)').last().locator('.t.r-event.edt').hover(); await p.waitForTimeout(420); return p.locator('.xq-menu').last().isVisible(); })());
+    await p.reload(); await p.waitForSelector('.entry:last-child .xq-out');
+    check('the unfinished multiline query restores exactly after reload', await p.inputValue('#q') === unfinished);
+    const earlier = p.locator('.entry').first();
+    await earlier.getByRole('button', { name: 'Edit and rerun' }).click();
+    check('an earlier answer loads its own DSL into the editable field', await p.inputValue('#q') === Q && await p.locator('#q').evaluate(el => el === document.activeElement));
     check('the choice was remembered', (await stored(p)) === '0');
     // back on: the next query animates, even one that was animated before
     const before = (await saw(p)).intro;

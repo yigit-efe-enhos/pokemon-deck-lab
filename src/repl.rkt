@@ -2,7 +2,7 @@
 ;; Prolog-style session: finite enumeration over the catalog and decks, ground
 ;; probability events, named metrics/policies, deck edit directives, partial
 ;; decks, and (via engine.rkt) opening-turn queries under player-authored pilots.
-(require racket/list racket/string racket/port racket/runtime-path
+(require racket/list racket/string racket/port racket/promise racket/runtime-path
          "errors.rkt" "catalog.rkt" "deck.rkt" "partial.rkt" "prob.rkt"
          "parse.rkt" "expr.rkt" "importer.rkt" "report.rkt" "engine-goals.rkt" "discover.rkt" "engine.rkt"
          "pilot.rkt" "tools-goals.rkt" "catalog-data.rkt")
@@ -447,9 +447,46 @@
   (for-each walk-t goals)
   seen)
 
+;; These argument positions are guaranteed to bind values of the indicated kind.
+;; Filters, deck names, and expressions remain ordinary terms.
+(define (binding-roles goal)
+  (if (cmp? goal)
+      (case (list (cmp-f goal) (length (cmp-args goal)))
+        [((card 1)) '((0 . printing-id))]
+        [((basic 1)) '((0 . card-name))]
+        [((in_deck 2)) '((1 . card-name))]
+        [((in_deck 3)) '((1 . card-name) (2 . number))]
+        [((count 3) (value 3)) '((2 . number))]
+        [((prob 4)) '((3 . number))]
+        [((prob 5)) '((4 . number))]
+        [else '()])
+      '()))
+
+(define (check-shared-variables goals)
+  (define seen (make-hash))
+  ;; Slice and test catalogs can use a card name as its printing ID.
+  (define disjoint-ids?
+    (delay (for/and ([c (in-list (primary-cards))]) (not (lookup-name (card-id c))))))
+  (define (role-label role)
+    (case role [(printing-id) "printing ID"] [(card-name) "card name"] [(number) "number"]))
+  (for* ([goal (in-list goals)] [binding (in-list (binding-roles goal))])
+    (define term (list-ref (cmp-args goal) (car binding)))
+    (define role (cdr binding))
+    (when (and (var? term) (not (string=? (var-name term) "_")))
+      (define name (var-name term))
+      (define previous (hash-ref seen name '()))
+      (for ([other (in-list previous)]
+            #:when (and (not (eq? role (car other)))
+                        (or (eq? role 'number) (eq? (car other) 'number) (force disjoint-ids?))))
+        (pdl-fail "shared variable ~a has incompatible roles: ~a binds a ~a, while ~a binds a ~a"
+                  name (term->string (cdr other)) (role-label (car other))
+                  (term->string goal) (role-label role)))
+      (hash-set! seen name (cons (cons role goal) previous)))))
+
 ;; Solve a parsed conjunction. -> (values shown-variable-names solutions); each solution is
 ;; a hash from variable name to its value (symbol, exact number, pval, ...).
 (define (solve-goals sess goals)
+  (check-shared-variables goals)
   (define all-vars (query-vars goals))
   (define sols
     (for/fold ([ss (list (hash))]) ([g (in-list goals)])

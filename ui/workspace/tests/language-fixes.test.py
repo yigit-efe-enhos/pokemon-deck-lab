@@ -174,14 +174,17 @@ class WorkspaceLanguageFixes(unittest.TestCase):
         cls.addClassCleanup(stack.close)
         cls.url = stack.enter_context(workspace_server())
 
-    def explain(self, label, query, *, name="riley", text=RILEY):
+    def post(self, endpoint, payload):
         request = urllib.request.Request(
-            f"{self.url}/api/explain",
-            data=json.dumps({"query": query, "name": name, "text": text}).encode(),
+            f"{self.url}/api/{endpoint}",
+            data=json.dumps(payload).encode(),
             headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(request, timeout=125) as reply:
-            response = json.load(reply)
+            return json.load(reply)
+
+    def explain(self, label, query, *, name="riley", text=RILEY):
+        response = self.post("explain", {"query": query, "name": name, "text": text})
         capture(f"{label}.http.json", json.dumps(response, indent=2) + "\n")
         self.assertTrue(response["ok"], response)
         self.assertEqual(response["query"], query)
@@ -206,6 +209,42 @@ class WorkspaceLanguageFixes(unittest.TestCase):
 
     def test_fresh_deck_numeric_joins_in_both_orders(self):
         self.assert_joins(FRESH_JOINS, name=FRESH_NAME, text=FRESH)
+
+    def test_distinguishes_incompatible_variables_from_empty_joins(self):
+        for query in ("card(C), in_deck(riley, C, N).", "in_deck(riley, C, N), card(C)."):
+            with self.subTest(query=query):
+                result = self.explain("shared-role-conflict", query)
+                self.assertEqual(result["status"], "error", result)
+                for detail in ("variable C", "card(C)", "printing ID", "card name", "in_deck(riley, C, N)"):
+                    self.assertIn(detail, result["message"])
+        result = self.explain("no-matching-roles", "basic(C), in_deck(riley, C, N), N > 4.")
+        self.assert_rows(result, [])
+
+    def test_reports_structured_corrections_and_validation_scope(self):
+        typo = "\n" + RILEY.replace("2 Budew ASC 16", "  2 Budeq ASC 16  ")
+        deck = {"name": "audit_draft", "text": typo}
+        check = self.post("check", deck)
+        self.assertEqual(check["stage"], "ready", check)
+        self.assertIs(check["checks"]["bansVerified"], False)
+        self.assertGreater(check["checks"]["unknownEligibilityDates"], 0)
+        [note] = check["notes"]
+        self.assertEqual(note["line"], 9)
+        self.assertEqual(note["correction"], {
+            "original": "Budeq", "resolved": "Budew", "printing": "ASC 16", "row": "  2 Budeq ASC 16  ",
+        })
+        query = "in_deck(audit_draft, budew, N)."
+        direct = self.post("explain", {**deck, "query": query})
+        lazy = self.post("explain", {"decks": [{**deck, "lazy": True}], "query": query})
+        for reply in (direct, lazy):
+            self.assert_rows(reply["result"], [{"N": "2"}])
+            self.assertEqual(reply["deckNotes"]["audit_draft"], check["notes"])
+
+        deck["text"] = typo.replace("Budeq", "Dreepy")
+        conflict = self.post("check", deck)
+        self.assertFalse(conflict["ok"])
+        [issue] = conflict["issues"]
+        self.assertEqual((issue["line"], issue["row"]), (9, "2 Dreepy ASC 16"))
+        self.assertIn("use the printed name Budew", issue["fix"])
 
     def test_original_partial_and_stateless_followups(self):
         result = self.explain("original-partial", ORIGINAL_PARTIAL)

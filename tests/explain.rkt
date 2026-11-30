@@ -3,7 +3,7 @@
 ;; REPL accepts gets terms with exact source spans, distinct ids, one sentence reference per
 ;; term, legal edits that re-validate, and output variables bound to the engine's values.
 (require rackunit racket/list racket/string racket/file racket/runtime-path
-         "../src/parse.rkt" "../src/explain.rkt" "../src/repl.rkt")
+         "../src/parse.rkt" "../src/explain.rkt" "../src/repl.rkt" "../src/catalog.rkt")
 
 (define-runtime-path root "..")
 
@@ -159,6 +159,8 @@
   (check-equal? (length notes) 1)
   (check-regexp-match #rx"Budeq.*using Budew" (hash-ref (car notes) 'message))
   (check-equal? (hash-ref (car notes) 'line) 8)
+  (check-equal? (hash-ref (car notes) 'correction)
+                (hasheq 'original "Budeq" 'resolved "Budew" 'printing "ASC 16" 'row "2 Budeq ASC 16"))
   ;; a list with nothing to report carries no notes
   (check-false (hash-has-key? (explain-request (hasheq 'query "prob(mine, kept_seven, in_hand(budew), P)."
                                                        'decks (list (hasheq 'name "mine" 'text riley-text))))
@@ -173,3 +175,20 @@
   (check-not-false (member '("Budew" "ASC 16" 2) named))
   ;; a name-only question reads no printing data
   (check-equal? (hash-ref (car (checks-of (explain-request (hasheq 'query "prob(riley, raw_seven, in_hand(budew), P)." 'checkOpening #t)))) 'printingMatches) '()))
+
+(test-case "catalog selector notes cover nested attributes and direct counts"
+  (define opening
+    (explain-request (hasheq 'query "prob(riley, kept_seven, in_hand(and(type(psychic), basic_energy)), P)."
+                             'checkOpening #t)))
+  (define check (car (checks-of opening)))
+  (define pm (hash-ref check 'printingMatches))
+  (check-equal? (map (lambda (entry) (hash-ref entry 'atom)) pm) '("and(type(psychic), basic_energy)"))
+  (check-equal? (map (lambda (entry) (hash-ref entry 'printing)) (hash-ref (car pm) 'printings))
+                (list (card-printing (lookup-name 'psychic_energy))))
+  (check-not-false (member (symbol->string (card-id (lookup-name 'budew)))
+                           (map (lambda (entry) (hash-ref entry 'id)) (hash-ref check 'printings))))
+  (define count-result
+    (hash-ref (explain-request (hasheq 'query "count(riley, pre(dudunsparce), C).")) 'result))
+  (define predecessor (car (hash-ref (car (hash-ref count-result 'printingReads)) 'printingMatches)))
+  (check-equal? (hash-ref predecessor 'atom) "pre(dudunsparce)")
+  (check-equal? (map (lambda (entry) (hash-ref entry 'printing)) (hash-ref predecessor 'printings)) '("TEF 128")))

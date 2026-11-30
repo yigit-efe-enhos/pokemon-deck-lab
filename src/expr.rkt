@@ -6,7 +6,7 @@
          "errors.rkt" "catalog.rkt" "deck.rkt" "parse.rkt" "prob.rkt")
 (provide (struct-out pval) (struct-out opening-pval) (struct-out ctx)
          filter->pred deck-count-matching eval-expr check-expr
-         event-prob event-pval current-opening-check
+         event-prob event-pval current-opening-check current-count-read
          subst-term draw-count-of-observation unwrap-num)
 
 ;; A probability result, so the REPL can show exact fraction + rounded percent.
@@ -15,6 +15,7 @@
 ;; When enabled for a query, receives the resolved wire request and Racket outcome.
 ;; The callback returns the ID to attach to the probability value.
 (define current-opening-check (make-parameter #f))
+(define current-count-read (make-parameter #f))
 ;; deck: the FinalDeck being evaluated; metrics: hasheq name -> (list params body)
 (struct ctx (deck metrics))
 
@@ -77,8 +78,14 @@
 ;; copies in the deck of cards (any printing) matching the filter term
 (define (deck-count-matching d t)
   (define p (filter->pred t))
-  (for/sum ([(id n) (in-hash (deck-rows d))])
-    (if (p (card-or-fail id)) n 0)))
+  (define record (current-count-read))
+  (define matched '())
+  (define total
+    (for/sum ([(id n) (in-hash (deck-rows d))] #:when (p (card-or-fail id)))
+      (when record (set! matched (cons (cons id n) matched)))
+      n))
+  (when record (record (deck-name d) t matched))
+  total)
 
 ;; ---- hand events: exact multivariate-hypergeometric enumeration ----------
 (define (draw-count-of-observation obs N)

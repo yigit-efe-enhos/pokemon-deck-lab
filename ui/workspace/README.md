@@ -2,8 +2,8 @@
 
     ui/workspace/open.sh        # starts the bridge on http://127.0.0.1:4720/ and opens it
 
-`server.py` serves the page and forwards normal queries and term edits to `bin/pdl explain`.
-List checks and the legacy Why? endpoint use `bin/pdl repl`. The browser renders engine results.
+`server.py` serves the page and forwards normal queries, term edits, and list checks to `bin/pdl explain`.
+The legacy opening-turn Why? endpoint uses `bin/pdl repl`. The browser renders engine results.
 Prototype 1 is tagged `ui-prototype-1` (5f0fc9e).
 
 ## Query animation (v5)
@@ -88,7 +88,12 @@ answer. Rapid edits keep the newest reply only.
 node ui/workspace/tests/lean-check.test.js   # starts its own servers: real checker, two wrong ones, a missing one
 ```
 
-The older binomial explanation is still available as `Show the counting`.
+`Show the counting` uses the answer's saved deck source and resolved inputs. Opening requests
+include the exact printing rows, selector flags, observation and event used by the checker. Name-only
+selectors match canonical names. Tests such as HP, type, stage, Rule Box, and evolution predecessor
+consult catalog data associated with printings, including inside Boolean selectors. The workspace names
+the matching printings when such a selector is used in an opening probability or a deck count.
+The automatic Basic requirement for kept hands is included in counting inputs.
 
 ## First visit: moments from real matches
 
@@ -160,7 +165,12 @@ dropdown and the bar buttons stay.
 
 - **Use my own deck** shows a genuinely blank editor, focused, with the format in its placeholder. The
   player's text and name are saved on every keystroke, so a draft that is unfinished or invalid is
-  recovered exactly as typed after a reload. Nothing here ever clears it.
+  recovered exactly as typed after a reload. The editor distinguishes readable rows from deck checks:
+  60 cards, a Basic Pokémon, shared-name copy and special-card limits, and printing eligibility in the
+  pinned catalog. The check reports unknown first tournament-eligible dates and the unverified ban list.
+  A typo identified by set and number keeps the original source text and carries a structured correction
+  with its row, original name, resolved name, and printing. The query composer also restores its draft
+  after reload. A past answer's **Edit and rerun** puts its DSL into the composer.
 - **Explore example decks** opens the collection; picking a deck shows its list read-only with its
   event, place, source and what is and is not confirmed, and asks the first question about it.
 

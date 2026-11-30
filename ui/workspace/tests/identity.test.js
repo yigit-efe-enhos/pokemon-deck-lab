@@ -98,6 +98,22 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   // their Lean/Why panels name their own revision (when a panel exists)
   const whyTexts = await p.$$eval('.entry', es => es.filter(li => li.querySelector('.exact')).map(li => li.querySelector('.xq-out').innerText));
   check('3d the answers name list r1 and list r2', whyTexts.some(t => /list r1/.test(t)) && whyTexts.some(t => /list r2/.test(t)), whyTexts.map(t => t.slice(-90)));
+  const first = p.locator('.entry').first();
+  await first.getByRole('button', { name: /Show the counting for P on mine.*list r1/ }).click();
+  await e.getByRole('button', { name: /Show the counting for P on mine.*list r2/ }).click();
+  for (const en of [first, e]) {
+    await en.getByText('Source deck text', { exact: true }).click();
+    await en.getByText('Resolved counting inputs', { exact: true }).click();
+  }
+  const inputs = await Promise.all([first, e].map(en => en.locator('.counting .deck-input').textContent()));
+  const resolved = await Promise.all([first, e].map(en => en.locator('.counting .resolved-input').textContent()));
+  check('3e both counting panels show their exact deck text while the editor is on r2', inputs[0] === diego && inputs[1] === swapped && await p.inputValue('#deck') === swapped);
+  const counts = await Promise.all([first, e].map(en => en.locator('.counting .expr').textContent()));
+  check('3f both panels show the resolved printings and matching hand count', !resolved[0].includes('mee_15') && resolved[1].includes('mee_15 ×1') &&
+    counts.every(t => {
+      const matches = /\n= ([\d,]+) \/ ([\d,]+)/.exec(t);
+      return matches && BigInt(matches[1].replace(/,/g,'')) * 35879n === BigInt(matches[2].replace(/,/g,'')) * 17710n;
+    }), counts);
   await p.close();
 
   // 4. two example decks in one question: each panel names its own deck
@@ -111,6 +127,11 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   if (panels.length) check('4b each Lean panel names its own deck', panels.length === 2 && /Diego/.test(panels[0]) && !/Andrew/.test(panels[0]) && /Andrew/.test(panels[1]) && !/Diego/.test(panels[1]), panels.map(t => t.slice(0, 160)));
   else console.log('SKIP 4b (no Lean checker on this server)');
   check('4c the footer names both decks', /Diego.*and.*Andrew/.test(s.text), s.text.slice(-120));
+  for (const button of await e.locator('.xq-why').all()) await button.click();
+  for (const detail of await e.getByText('Resolved counting inputs', { exact: true }).all()) await detail.click();
+  const both = await e.locator('.counting:not([hidden])').allInnerTexts();
+  check('4d each counting panel uses its own deck and selector flags', both.length === 2 &&
+    /Diego/.test(both[0]) && !/asc_16/.test(both[0]) && /Andrew/.test(both[1]) && /asc_16 ×2  1/.test(both[1]), both.map(t => t.slice(0, 190)));
   await p.close();
 
   // 5. Riley is a visible fallback, and not a silent one
@@ -151,11 +172,25 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   check('7c the answer says the engine used Budew', /Budeq/.test(s.rnote) && /used Budew/.test(s.rnote) && /text is unchanged/.test(s.rnote), s.rnote);
   check('7d the answer is for Budew (two copies)', s.exact[0] === '80997/284381', s.exact);
   check('7e the pasted text is still unchanged', (await p.inputValue('#deck')) === rileyText);
+  const corrections = await p.locator('#issues .deck-correction, .entry .deck-correction').evaluateAll(ns => ns.map(n => [n.dataset.original, n.dataset.resolved, n.dataset.printing, n.dataset.row]));
+  check('7f the editor and answer expose original and resolved text for the correction', corrections.length === 2 &&
+    corrections.every(c => c.join('|') === 'Budeq|Budew|ASC 16|2 Budeq ASC 16'), corrections);
+  check('7g row import and Standard checks are labeled separately', /All rows read/.test(await p.textContent('#issues .ok')) && /60 cards.*Basic Pokémon.*copy limits.*ACE SPEC.*Radiant Pokémon.*Standard catalog/.test(await p.textContent('#issues .check-scope')));
 
   // 8. HP depends on the imported printing
   e = await ask(p, 'prob(mine, raw_seven, in_hand(hp_at_most(60)), P).');
   s = await info(e);
   check('8 an HP question names the printings it used', /Depends on the imported printings/.test(s.pnote) && /Budew ASC 16 ×2/.test(s.pnote), s.pnote);
+  e = await ask(p, 'count(mine, and(type(fire), basic_energy), N).');
+  s = await info(e);
+  check('8b a nested Energy-type selector in a direct count also names its resolved printings', /Depends on the imported printings/.test(s.pnote) && /Fire Energy MEE 10 ×3/.test(s.pnote), s.pnote);
+
+  await p.fill('#deck', rileyText.replace('2 Budeq ASC 16', '2 Dreepy ASC 16'));
+  e = await ask(p, 'prob(mine, kept_seven, in_hand(budew), P).');
+  s = await info(e);
+  check('8c a conflicting set and number shows the row and how to repair either value', /Row \d+.*2 Dreepy ASC 16.*Budew.*Fix:/i.test(s.diag) && !s.exact.length && !s.chip, s.diag);
+  await p.waitForSelector('#gutter .bad', { state: 'attached', timeout: 30000 });
+  check('8d the conflicting row is visibly marked in the editor', await p.locator('#gutter .bad').count() === 1 && /2 Dreepy ASC 16/.test(await p.textContent('#issues')));
 
   // 9. rapid edits: the run uses whatever the text is when Run is pressed
   const abra = n => diego.replace(/^\d+ Abra/m, n + ' Abra').replace(/^1 Psychic Energy MEE 13$/m, (1 + (4 - n)) + ' Psychic Energy MEE 13');

@@ -662,22 +662,39 @@
         (solve-goals sess goals)))
     (values (cond [(null? sols) 'false] [(null? vars) 'true] [else 'values]) vars sols (get-output-string out) #f)))
 
-;; Selectors whose answer depends on which printing of a card was imported (HP and Rule Box can differ
-;; between printings of one name). For each such selector, the imported printings it matched, with copies.
-(define printing-dependent-rx #px"^(hp_at_most|rulebox)")
+;; Track selectors that consult catalog attributes, including inside a Boolean filter.
+;; Name-only selectors compare canonical names. The Basic flag added by the keep condition
+;; is an internal input, so it does not trigger a selector warning by itself.
+(define (printing-sensitive? filter)
+  (cond
+    [(symbol? filter)
+     (memq filter '(pokemon trainer energy basic stage1 stage2 supporter item stadium
+                           basic_energy special_energy rulebox))]
+    [(cmp? filter)
+     (case (cmp-f filter)
+       [(hp_at_most type pre) #t]
+       [(and or not) (ormap printing-sensitive? (cmp-args filter))]
+       [else #f])]
+    [else #f]))
+
+(define (printing-detail id qty)
+  (define c (card-or-fail id))
+  (hasheq 'id (symbol->string id) 'qty qty 'name (card-name c)
+          'printing (if (card-set-code c) (format "~a ~a" (card-set-code c) (card-number c))
+                        (symbol->string id))))
+
 (define (printing-matches request)
   (define atoms (hash-ref request 'atoms '()))
   (define rows (hash-ref request 'printings '()))
+  (define implicit-basic (hash-ref (hash-ref request 'observation) 'basic #f))
   (for/list ([a (in-list atoms)] [i (in-naturals)]
-             #:when (regexp-match? printing-dependent-rx a))
+             #:unless (equal? i implicit-basic)
+             #:when (with-handlers ([exn:pdl? (lambda (e) #f)])
+                      (printing-sensitive? (car (parse-query (string-append a "."))))))
     (hasheq 'atom a
             'printings (for/list ([r (in-list rows)]
                                   #:when (char=? #\1 (string-ref (hash-ref r 'flags) i)))
-                         (define c (card-or-fail (string->symbol (hash-ref r 'id))))
-                         ;; the card as imported: its name and printing, not what was pasted
-                         (hasheq 'id (hash-ref r 'id) 'qty (hash-ref r 'qty)
-                                 'name (card-name c)
-                                 'printing (if (card-set-code c) (format "~a ~a" (card-set-code c) (card-number c)) (hash-ref r 'id)))))))
+                         (printing-detail (string->symbol (hash-ref r 'id)) (hash-ref r 'qty))))))
 
 ;; Explain and evaluate one query in a session.
 (define (explain-query sess src #:check-opening? [check-opening? #f])
@@ -705,11 +722,23 @@
                                            'scope "opening_probability"
                                            'observation (hash-ref request 'observation)
                                            'event (hash-ref request 'event)
-                                           'atoms (hash-ref request 'atoms))
+                                           'atoms (hash-ref request 'atoms)
+                                           'printings (hash-ref request 'printings))
                                 checks))
                     id)))
+     (define printing-reads '())
+     (define (record-count! deck filter rows)
+       (when (printing-sensitive? filter)
+         (set! printing-reads
+               (cons (hasheq 'deck (symbol->string deck)
+                             'printingMatches
+                             (list (hasheq 'atom (term->string filter)
+                                           'printings (for/list ([r (in-list (sort rows symbol<? #:key car))])
+                                                        (printing-detail (car r) (cdr r))))))
+                     printing-reads))))
      (define-values (status vars sols output message)
-       (parameterize ([current-opening-check (and check-opening? record-opening!)])
+       (parameterize ([current-opening-check (and check-opening? record-opening!)]
+                      [current-count-read record-count!])
          (evaluate sess (map node-term goals))))
      (define sol (and (eq? status 'values) (= 1 (length sols)) (car sols)))
      (define-values (terms sentence) (describe-nodes sess src goals sol (eq? status 'error)))
@@ -728,27 +757,56 @@
                'output output
                'estimate (regexp-match? #rx"^ESTIMATE" output)
                'message (or message (json-null))))
+     (define with-reads
+       (if (null? printing-reads) result
+           (hash-set result 'printingReads (remove-duplicates (reverse printing-reads)))))
      (hasheq 'ok #t 'query src
              'terms (for/list ([t terms]) (hash-set t 'edits (hash-ref options (hash-ref t 'id) '())))
              'sentence sentence
              'result (if check-opening?
-                         (hash-set result 'openingChecks
+                         (hash-set with-reads 'openingChecks
                                    (if (null? checks)
                                        (list (hasheq 'scope "query" 'status "unsupported"
                                                      'reason "no-checkable-opening-probability"))
                                        (reverse checks)))
-                         result))]))
+                         with-reads))]))
 
 ;; Request: {query, deck?: {name, text}, edit?: {term, slot, text}, edits?: [{term, slot, text}, ...]}
 ;; What the importer did that the pasted text does not say (a mistyped name read from its set and
 ;; number, a bare Basic Energy name, one eligible printing chosen among several): per deck, per row.
 (define import-notes (make-parameter (make-hasheq)))
 (define (record-import-notes! name notes)
-  (define parsed
-    (for*/list ([n (in-list notes)] [m (in-value (regexp-match #px"^[^:]*:([0-9]+): note: (.*)$" n))] #:when m)
-      (hasheq 'line (string->number (cadr m)) 'message (caddr m))))
-  (when (pair? parsed) (hash-set! (import-notes) name parsed)))
+  (when (pair? notes) (hash-set! (import-notes) name notes)))
+
+;; The list editor and queries use the same importer and finalizer.
+(define (import-workspace-deck name text notes)
+  (with-handlers ([exn:pdl? (lambda (e) (values #f (hasheq 'stage "rows" 'message (exn-message e))))])
+    (define draft (import-deck-text name text "list" #:details notes))
+    (with-handlers ([exn:pdl? (lambda (e) (values #f (hasheq 'stage "size" 'message (exn-message e))))])
+      (values (deck-finalize draft) #f))))
+
+(define (check-workspace-deck spec)
+  (define notes (box '()))
+  (define-values (deck err)
+    (import-workspace-deck (string->symbol (hash-ref spec 'name "mine")) (hash-ref spec 'text "") notes))
+  (cond
+    [err (hasheq 'ok #f 'deck err 'notes (unbox notes))]
+    [else
+     (define entries (deck-printing-entries deck))
+     (define unknown-dates
+       (for/sum ([entry (in-list entries)])
+         (if (card-eligible-from (card-or-fail (car entry))) 0 1)))
+     (define date (assq 'date (catalog-meta)))
+     (hasheq 'ok #t 'notes (unbox notes)
+             'checks (hasheq 'catalogDate (if date (cdr date) catalog-date)
+                             'unknownEligibilityDates unknown-dates
+                             'bansVerified #f))]))
+
 (define (explain-request req)
+  (define check (hash-ref req 'checkDeck #f))
+  (if (hash? check) (check-workspace-deck check) (run-explain-request req)))
+
+(define (run-explain-request req)
   (define extra (extra-decks req))
   (parameterize ([deck-labels (hash-ref extra 'labels)] [deck-notes (hash-ref extra 'notes)]
                  [deck-choices (hash-ref extra 'choices)] [deck-registry (hash-ref extra 'lazy)]
@@ -782,9 +840,14 @@
 (define (note-problem! name msg)
   (hash-set! (deck-problems) name (short-reason msg)))
 (define (import-into! sess name text)
-  (with-handlers ([exn:pdl? (lambda (e) (note-problem! name (exn-message e)) #f)])
-    (hash-set! (session-env sess) name (deck-finalize (import-deck-text name text "list")))
-    #t))
+  (define notes (box '()))
+  (define-values (deck err) (import-workspace-deck name text notes))
+  (cond
+    [err (note-problem! name (if (string=? (string-trim text) "") "empty" (hash-ref err 'message)))]
+    [else
+     (hash-set! (session-env sess) name deck)
+     (record-import-notes! name (unbox notes))])
+  err)
 (define (ensure-refs! sess q)
   (define syms (with-handlers ([exn:pdl? (lambda (e) '())]) (query-symbols (parse-query q))))
   (for ([s (remove-duplicates syms eq?)])
@@ -817,21 +880,15 @@
 (define (explain-request* req extra-list skipped)
   (define sess (make-session))
   (for ([nt extra-list])
-    (with-handlers ([exn:pdl? (lambda (e)
-                                (note-problem! (car nt) (if (string=? (string-trim (cdr nt)) "") "empty" (exn-message e)))
-                                (set-box! skipped (cons (hasheq 'name (symbol->string (car nt)) 'message (exn-message e)) (unbox skipped))))])
-      (define nb (box '()))
-      (hash-set! (session-env sess) (car nt) (deck-finalize (import-deck-text (car nt) (cdr nt) "list" #:notes nb)))
-      (record-import-notes! (car nt) (unbox nb))))
+    (define err (import-into! sess (car nt) (cdr nt)))
+    (when err
+      (set-box! skipped
+                (cons (hasheq 'name (symbol->string (car nt)) 'message (hash-ref err 'message))
+                      (unbox skipped)))))
   (define dk (hash-ref req 'deck #f))
   (define deck-error
     (and (hash? dk)
-         (let ([name (string->symbol (hash-ref dk 'name "mine"))] [text (hash-ref dk 'text "")])
-           (with-handlers ([exn:pdl? (lambda (e) (hasheq 'stage "rows" 'message (exn-message e)))])
-             (define d (import-deck-text name text "list"))
-             (with-handlers ([exn:pdl? (lambda (e) (hasheq 'stage "size" 'message (exn-message e)))])
-               (hash-set! (session-env sess) name (deck-finalize d))
-               #f)))))
+         (import-into! sess (string->symbol (hash-ref dk 'name "mine")) (hash-ref dk 'text ""))))
   (define q0 (hash-ref req 'query ""))
   (cond
     [deck-error (hasheq 'ok #f 'stage "deck" 'query q0 'deck deck-error 'message (hash-ref deck-error 'message))]

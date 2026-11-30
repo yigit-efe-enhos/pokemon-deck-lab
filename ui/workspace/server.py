@@ -6,7 +6,7 @@ Serves the static page and the JSON workspace API. Normal queries and edits use
 The legacy Why? view uses the REPL and compares its display-only binomial
 explanation with the Racket result.
 """
-import hashlib, json, os, re, subprocess, sys, tempfile, time
+import hashlib, json, os, re, subprocess, tempfile, time
 from fractions import Fraction
 from functools import lru_cache
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -59,10 +59,9 @@ def load_deck(name, text):
     so that editing a list named `riley` never collides with the preloaded original."""
     os.makedirs(TMP, exist_ok=True)
     internal = "d" + hashlib.sha1((name + "\0" + text).encode()).hexdigest()[:10]
-    path = os.path.join(TMP, internal + ".txt")
-    with open(path, "w", encoding="utf-8") as f:
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".txt", dir=TMP, delete=False) as f:
         f.write(text)
-    return internal, [f"import({internal}, '{path}').", f"finalize({internal})."], path
+    return internal, [f"import({internal}, '{f.name}').", f"finalize({internal})."], f.name
 
 ROWERR = re.compile(r"^\s*.*?:(\d+): `(.*?)`: (.*)$")
 
@@ -96,26 +95,37 @@ def deck_state(segs):
         return {"ok": False, "stage": "size", "issues": [], "message": fin[0][6:].strip().replace("cannot finalize " + segs[1]["stmt"][9:-2] + ": ", "")}
     return {"ok": True, "stage": "ready", "issues": [], "message": None}
 
-NOTE = re.compile(r"^.*?:(\d+): note: (.*)$")
+def deck_failure(error, name):
+    lines = ("error: " + error["message"]).splitlines()
+    row_error = error["stage"] == "rows"
+    return deck_state([
+        {"stmt": "import.", "out": lines if row_error else []},
+        {"stmt": f"finalize({name}).", "out": [] if row_error else lines},
+    ])
 
-def import_notes(segs):
-    """What the importer did that the pasted text does not say, per row (a mistyped name read from its
-    set and number, a bare Basic Energy name, one eligible printing chosen among several)."""
-    out = []
-    for line in segs[0]["out"]:
-        m = NOTE.match(line)
-        if m:
-            out.append({"line": int(m.group(1)), "message": m.group(2)})
-    return out
+def run_explainer(request):
+    started = time.monotonic()
+    process = subprocess.run(
+        [PDL, "explain"], input=json.dumps(request), capture_output=True,
+        text=True, timeout=120, cwd=ROOT,
+    )
+    try:
+        result = json.loads(process.stdout)
+    except ValueError:
+        reason = (process.stderr or process.stdout).strip() or "no reply"
+        return {"ok": False, "stage": "engine", "message": reason.splitlines()[-1]}
+    result["ms"] = int((time.monotonic() - started) * 1000)
+    return result
 
 def api_check(body):
     name, text = body.get("name", "deck"), body.get("text", "")
-    internal, stmts, _ = load_deck(name, text)
-    segs, ms = run_repl(stmts)
-    st = deck_state(segs)
-    st["notes"] = import_notes(segs)
-    st["ms"] = ms
-    return st
+    result = run_explainer({"checkDeck": {"name": name, "text": text}})
+    error = result.pop("deck", None)
+    if error:
+        result.update(deck_failure(error, name))
+    elif result["ok"]:
+        result.update(stage="ready", issues=[], message=None)
+    return result
 
 def pct(fr):
     return "%.2f%%" % (float(fr) * 100)
@@ -206,16 +216,16 @@ def api_run(body):
     head = re.match(r"^(\w+)\(", q)
     if not head or head.group(1) not in ALLOWED_HEADS:
         return {"ok": False, "kind": "query", "error": "This workspace runs " + ", ".join(sorted(ALLOWED_HEADS)) + " queries."}
-    internal, stmts, _ = load_deck(name, text)
     names = card_names(text)
     nm = re.escape(name)
     deck_tok = re.compile(rf"(?<![\w]){nm}(?![\w])")
-    engine_q = deck_tok.sub(internal, q)
     hm, om = HAND_RE.match(q), OPEN_RE.match(q)
     shape = "hand" if hm else "open" if om else "raw"
     if (hm and hm.group(1) != name) or (om and om.group(1) != name):
         wrong = (hm or om).group(1)
         return {"ok": False, "kind": "query", "error": f"No list named {wrong}. The list in the editor is named {name}."}
+    internal, stmts, path = load_deck(name, text)
+    engine_q = deck_tok.sub(internal, q)
     extra = []
     target = (hm.group(4) if hm else om.group(4) if om else None)
     if hm:
@@ -223,7 +233,10 @@ def api_run(body):
     extra.append(engine_q)
     if om:
         extra.append(f"report({internal}, {om.group(2)}, {om.group(3)}, {om.group(5)}).")
-    segs, ms = run_repl(stmts + extra)
+    try:
+        segs, ms = run_repl(stmts + extra)
+    finally:
+        os.unlink(path)
     st = deck_state(segs)
     if not st["ok"]:
         return {"ok": False, "kind": "deck", "deck": st, "error": "The list is not ready, so nothing was run. " + (st["message"] or "").capitalize() + "."}
@@ -321,7 +334,11 @@ def api_explain(body):
     if decks is not None:
         # Named lists sent together (the story library, the player's own list). The engine skips and
         # reports a list it cannot import, so one bad list never blocks a question about the others.
-        req["decks"] = [{k: d[k] for k in ("name", "text", "label", "note") if isinstance(d.get(k), str)} for d in decks if isinstance(d, dict)]
+        req["decks"] = [
+            {k: v for k, v in d.items()
+             if (k in ("name", "text", "label", "note") and isinstance(v, str)) or (k == "lazy" and v is True)}
+            for d in decks if isinstance(d, dict)
+        ]
         if isinstance(body.get("deckChoices"), list):
             req["deckChoices"] = [c for c in body["deckChoices"] if isinstance(c, str)]
     if name is not None or decks is None:
@@ -331,23 +348,11 @@ def api_explain(body):
         req["deck"] = {"name": name, "text": text}
     if isinstance(body.get("edits"), list):
         req["edits"] = body["edits"]
-    t0 = time.time()
-    p = subprocess.run([PDL, "explain"], input=json.dumps(req), capture_output=True, text=True, timeout=120, cwd=ROOT)
-    try:
-        res = json.loads(p.stdout)
-    except ValueError:
-        return {"ok": False, "stage": "engine", "message": (p.stderr or p.stdout or "no reply").strip().splitlines()[-1]}
-    res["ms"] = int((time.time() - t0) * 1000)
+    res = run_explainer(req)
     if not res.get("ok") and res.get("stage") == "deck" and isinstance(res.get("deck"), dict):
-        d = res["deck"]
-        lines = ("error: " + d.get("message", "")).splitlines()
-        if d.get("stage") == "rows":
-            segs = [{"stmt": "import.", "out": lines}, {"stmt": f"finalize({name}).", "out": []}]
-        else:
-            segs = [{"stmt": "import.", "out": []}, {"stmt": f"finalize({name}).", "out": lines}]
-        res["deckState"] = deck_state(segs)
-        st = res["deckState"]
-        res["message"] = "The list is not ready, so nothing was run. " + (st["message"] or "").capitalize() + "."
+        state = deck_failure(res["deck"], name)
+        res["deckState"] = state
+        res["message"] = "The list is not ready, so nothing was run. " + (state["message"] or "") + "."
     return res
 
 class H(SimpleHTTPRequestHandler):
@@ -372,7 +377,7 @@ class H(SimpleHTTPRequestHandler):
         if self.path == "/api/stories":
             return self._json(200, load_stories())
         if self.path == "/api/engine":
-            return self._json(200, {"commit": subprocess.run(["git", "rev-parse", "--short", "9906f5a"], capture_output=True, text=True, cwd=ROOT).stdout.strip()})
+            return self._json(200, {"commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()})
         self.send_header_no_cache = True
         return super().do_GET()
     def end_headers(self):

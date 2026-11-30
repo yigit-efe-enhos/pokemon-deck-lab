@@ -237,6 +237,24 @@ const lastEntry = p => p.locator('.entry:not(.story-card)').last();
     const got = (await e1.locator('.xq-out tr').allInnerTexts()).slice(1).map(r => r.replace(/\s+/g, ' ').trim().toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9 ]+/g, '_').replace(/_ /g, ' '));
     check('run on another deck, the same question gives that deck’s own rows', (await e1.locator('.xq-code').innerText()).includes('boming_worlds') && wantCards.length >= 1 && got.length === wantCards.length, { got, wantCards });
     check('and the other choices in the question stayed (only the deck changed)', (await e1.locator('.xq-code').innerText()) === 'basic(Card), in_deck(boming_worlds, Card, Copies), Copies >= 3.');
+    await p.locator('.ex-chip', { hasText: 'Three or more copies' }).click();
+    check('the next suggestion uses the deck selected in the last answer', (await p.inputValue('#q')) ===
+      'basic(Card), in_deck(boming_worlds, Card, Copies), Copies >= 2.');
+    await p.context().close();
+
+    p = await page(b, srv.url);
+    await useMine(p, MINE, 'my_locals'); await openPicker(p);
+    await p.selectOption('#pk-deck', 'mine'); await p.locator('.pk-insert').click();
+    const original = await p.inputValue('#q'), authored = original.slice(0,-1) + ', Copies >= 2.';
+    await p.fill('#q', authored);
+    check('a free edit clears the example’s stale English', (await p.textContent('#ex-ctx-q')) === '');
+    await p.locator('.ex-chip', { hasText: 'Three or more copies' }).click();
+    check('the suggestion keeps my alias and leaves my added condition alone', (await p.inputValue('#q')) ===
+      'basic(Card), in_deck(my_locals, Card, Copies), Copies >= 3, Copies >= 2.');
+    await p.locator('.ex-chip', { hasText: 'Three or more copies' }).click();
+    check('undo restores the authored query exactly', await p.inputValue('#q') === authored);
+    await p.fill('#q', authored.replace('Copies >= 2', 'Copies >= 20'));
+    check('a suggested condition cannot rewrite part of an authored number', await p.locator('.ex-chip', { hasText: 'Three or more copies' }).isDisabled());
     await p.context().close();
 
     // ============================================================ phone

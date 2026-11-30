@@ -87,14 +87,21 @@
 ;; together (a pasted list can have several), and nothing is bound unless every row is
 ;; accepted. An explicitly named printing is never replaced by another one. Rows naming
 ;; an ineligible printing are rejected before they reach the draft.
-(define (import-deck-text name text source #:notes [notes-box #f])
+(define (import-deck-text name text source #:notes [notes-box #f]
+                         #:details [details-box #f])
   (define notes '())
+  (define details '())
   (define errors '())
-  (define (note! ln fmt . args)
-    (set! notes (cons (format "~a:~a: note: ~a" source ln (apply format fmt args)) notes)))
+  (define (note! ln #:correction [correction #f] fmt . args)
+    (define message (apply format fmt args))
+    (when notes-box
+      (set! notes (cons (format "~a:~a: note: ~a" source ln message) notes)))
+    (when details-box
+      (define note (hasheq 'line ln 'message message))
+      (set! details (cons (if correction (hash-set note 'correction correction) note) details))))
   (define d
     (for/fold ([d (empty-draft name)])
-              ([line (in-list (string-split text "\n"))] [ln (in-naturals 1)])
+              ([line (in-list (string-split text "\n" #:trim? #f))] [ln (in-naturals 1)])
       (define l (string-trim line))
       (define (fail fmt . args)
         (pdl-fail "~a:~a: `~a`: ~a" source ln l (apply format fmt args)))
@@ -133,11 +140,16 @@
                 (cond
                   [(= 1 (length hits)) (car hits)]
                   [(> (length hits) 1) (fail "~a ~a matches several printings (~a). Fix: report this row's set/number" code num (string-join (map symbol->string hits) ", "))]
-                  [name-id (fail "~a ~a is ~a, not ~a. Fix: correct the set code/number, or drop them to use the bare name"
-                                 code num (string-join (map (lambda (k) (card-name (card-or-fail k))) keys) " / ") name-part)]
+                  [name-id
+                   (define printed-names (string-join (map (lambda (k) (card-name (card-or-fail k))) keys) " / "))
+                   (fail "~a ~a is ~a, not ~a. Fix: correct the set code/number for ~a, or use the printed name ~a with ~a ~a"
+                         code num printed-names name-part name-part printed-names code num)]
                   [(= 1 (length keys))
-                   (note! ln "name `~a` is unknown, but ~a ~a identifies exactly one printing: using ~a" name-part code num
-                          (card-name (card-or-fail (car keys))))
+                   (define resolved (card-name (card-or-fail (car keys))))
+                   (note! ln #:correction (hasheq 'original name-part 'resolved resolved
+                                                 'printing (format "~a ~a" code num) 'row line)
+                          "name `~a` is unknown, but ~a ~a identifies exactly one printing: using ~a"
+                          name-part code num resolved)
                    (car keys)]
                   [else (fail "~a ~a is ambiguous and `~a` is not a known card name. Fix: check the name spelling" code num name-part)])]
                [has-pair?
@@ -175,6 +187,7 @@
            (with-handlers ([exn:pdl? (lambda (e) (fail "~a" (exn-message e)))])
              (deck-add d qty pid))]))))
   (when notes-box (set-box! notes-box (reverse notes)))
+  (when details-box (set-box! details-box (reverse details)))
   (cond
     [(null? errors) d]
     [(null? (cdr errors)) (raise (exn:pdl (car errors) (current-continuation-marks)))]

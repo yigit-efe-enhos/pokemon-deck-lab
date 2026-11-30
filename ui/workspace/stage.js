@@ -121,7 +121,8 @@
     menu.setAttribute("role", "listbox"); menu.hidden = true; menuLine.hidden = true;
     var pre = el("span", "xq-pre", "?-"); pre.setAttribute("aria-hidden", "true");
     src.appendChild(pre); src.appendChild(code);
-    if (opts.aside) src.appendChild(opts.aside);
+    var aside = opts.aside;
+    if (aside) src.appendChild(aside);
     root.appendChild(svg); root.appendChild(src); root.appendChild(mid); root.appendChild(en);
     root.appendChild(actors); root.appendChild(menuLine); root.appendChild(menu);
     host.appendChild(root);
@@ -640,6 +641,11 @@
     rest();
     return {
       el: root, playIntro: playIntro, rest: rest, update: update, relayout: relayout,
+      setAside: function (next) {
+        if (aside) aside.remove();
+        aside = next;
+        if (aside) src.appendChild(aside);
+      },
       desc: function () { return D; }, closeMenu: closeMenu,
       // Animation was turned off: finish an introduction or an edit transition at once.
       settle: function () {
