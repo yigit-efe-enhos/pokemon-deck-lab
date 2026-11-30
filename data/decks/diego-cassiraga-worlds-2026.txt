@@ -1,0 +1,29 @@
+# Diego Cassiraga, 2nd place, World Championships 2026, August 2026 ("Alakazam Dudunsparce")
+# Source: https://limitlesstcg.com/tournaments/515/decklists
+# Counts cross-checked against https://labs.limitlesstcg.com/0071/player/0686/decklist (identical).
+# Printings are as displayed by Limitless and are not verified as the ones registered.
+4 Abra MEG 54
+4 Kadabra MEG 55
+3 Alakazam MEG 56
+3 Dunsparce JTG 120
+3 Dudunsparce TEF 129
+2 Genesect SFA 40
+1 Dedenne SSP 87
+1 Fezandipiti ex ASC 142
+1 Shaymin DRI 10
+4 Dawn PFL 87
+3 Hilda WHT 84
+2 Boss's Orders MEG 114
+1 Lana's Aid TWM 155
+1 Eri TEF 146
+4 Buddy-Buddy Poffin TEF 144
+4 Poké Pad POR 81
+3 Rare Candy MEG 125
+2 Enhanced Hammer TWM 148
+1 Sacred Ash DRI 168
+2 Air Balloon ASC 181
+1 Lucky Helmet TWM 158
+4 Battle Cage PFL 85
+4 Telepathic Psychic Energy POR 88
+1 Psychic Energy MEE 13
+1 Enriching Energy SSP 191

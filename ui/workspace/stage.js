@@ -494,8 +494,9 @@
       T.edits.forEach(function (e, si) {
         var h = el("div", "xq-mh", e.label); h.setAttribute("role", "presentation"); menu.appendChild(h);
         e.options.forEach(function (o) {
-          var row = el("div", "xq-opt"); row.setAttribute("role", "option"); row.id = uid + "-o" + optEls.length;
+          var row = el("div", "xq-opt" + (o.disabled ? " off" : "")); row.setAttribute("role", "option"); row.id = uid + "-o" + optEls.length;
           row.setAttribute("aria-selected", o.current ? "true" : "false");
+          if (o.disabled) { row.setAttribute("aria-disabled", "true"); row.title = "Not available yet: " + o.disabled; }
           var tick = el("span", "tick"); tick.setAttribute("aria-hidden", "true");
           row.appendChild(tick); row.appendChild(el("span", "lab", o.label)); if (o.note) row.appendChild(el("span", "note", o.note));
           row.dataset.i = optEls.length;
@@ -542,6 +543,7 @@
     function choose(i) {
       var T = openT, o = optEls[i];
       if (!T || !o) return;
+      if (o.option.disabled) return;      // shown so the player can see why; nothing to choose yet
       closeMenu(true);
       if (o.option.current) return;
       if (opts.onEdit) opts.onEdit(T.id, o.slot, o.option);

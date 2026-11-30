@@ -1,6 +1,7 @@
 # Brent Tonisson, 3rd place, World Championships 2026, August 2026 ("Dragapult")
-# Source: https://limitlesstcg.com/tournaments/515/decklists (Card versions: Regular)
-# Names and counts match https://labs.limitlesstcg.com/0071/player/0749/decklist; printings are as displayed by Limitless, not verified as registered.
+# Source: https://limitlesstcg.com/tournaments/515/decklists
+# Counts cross-checked against https://labs.limitlesstcg.com/0071/player/0749/decklist (identical).
+# Printings are as displayed by Limitless and are not verified as the ones registered.
 4 Dreepy TWM 128
 4 Drakloak TWM 129
 3 Dragapult ex TWM 130

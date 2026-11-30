@@ -57,7 +57,7 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     p.on('pageerror', e => { console.log('pageerror:', e.message); fails++; });
     await p.goto(srv.url); await p.waitForSelector('.moment', { timeout: 20000 });
     check('first visit: both moments offered, gallery open', (await p.locator('.moment').count()) === 2 && await p.locator('#moments').evaluate(d => d.open));
-    check('first visit: the default list is still Riley’s', (await p.inputValue('#deck')) === RILEY && (await p.inputValue('#deck-name')) === 'riley');
+    check('first visit: Riley is on show as an example, the player’s own deck is blank', (await p.inputValue('#deck-view')).includes('Riley McKay') && (await p.inputValue('#deck')) === '' && (await p.inputValue('#deck-name')) === 'mine' && (await p.evaluate(() => window.__lab.view())) === 'riley');
     await p.locator('.moment').first().focus(); await p.keyboard.press('Enter');
     await p.waitForSelector('.story-card');
     check('moment opens by keyboard; focus lands on Run', await p.evaluate(() => document.activeElement.classList.contains('story-run')));
@@ -102,6 +102,7 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
 
     // ---- the player's own list: it is offered, used on request, and never changed
     const mine = RILEY.replace('3 Fire Energy MEE 10', '2 Fire Energy MEE 10').replace('3 Ultra Ball MEG 131', '4 Ultra Ball MEG 131');
+    await p.click('#deck-pick'); await p.locator('.dm-o', { hasText: 'My deck' }).click();   // the dropdown: a player with answers on the page no longer sees the first-visit doors
     await p.fill('#deck-name', 'mine'); await p.fill('#deck', mine);
     await p.waitForFunction(() => /accepts this list/.test(document.getElementById('issues').textContent), null, { timeout: 30000 });
     await p.waitForFunction(() => !document.querySelector('.story-mine').disabled);

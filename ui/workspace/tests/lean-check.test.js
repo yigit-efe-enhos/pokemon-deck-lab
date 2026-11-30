@@ -145,7 +145,7 @@ const visiblePanels = e => e.evaluate(li => [...li.querySelectorAll('.lc-panel:n
     // ---- switching decks: old check cleared, new one computed for the other deck
     p = await page(b, real.url);
     const mine = RILEY.replace('2 Budew ASC 16', '1 Budew ASC 16').replace('3 Fire Energy MEE 10', '4 Fire Energy MEE 10');
-    await p.fill('#deck-name', 'mine'); await p.fill('#deck', mine); await p.waitForTimeout(1500);
+    await p.click('#door-own'); await p.fill('#deck-name', 'mine'); await p.fill('#deck', mine); await p.waitForTimeout(1500);
     e = await ask(p, 'prob(mine, raw_seven, in_hand(budew), P).');
     check('deck: first deck checked (7/60)', (await out(e)).includes('7/60') && (await state(e)).some(t => /Checked by Lean/.test(t)), await out(e));
     await openWhy(e);

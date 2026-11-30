@@ -101,12 +101,14 @@
 (define (head-term! c n path role phrase)
   (term! c (head-id path) (node-head-start n) (node-head-end n) role phrase))
 
-;; an edit slot over node n; options: list of (list text label note)
+;; an edit slot over node n; options: list of (list text label note [disabled-reason])
+;; An option with a reason is shown but cannot be chosen (a list that is not ready yet).
 (define (edit c n label options)
   (define cur (substring (cx-src c) (node-start n) (node-end n)))
   (define opts
     (for/list ([o options])
-      (hasheq 'text (car o) 'label (cadr o) 'note (caddr o) 'current (equal? (car o) cur))))
+      (define base (hasheq 'text (car o) 'label (cadr o) 'note (caddr o) 'current (equal? (car o) cur)))
+      (if (and (pair? (cdddr o)) (cadddr o)) (hash-set base 'disabled (cadddr o)) base)))
   (define opts2 (if (ormap (lambda (o) (hash-ref o 'current)) opts)
                     opts
                     (cons (hasheq 'text cur 'label cur 'note "current" 'current #t) opts)))
@@ -128,9 +130,23 @@
 (define deck-labels (make-parameter (hasheq)))
 (define deck-notes (make-parameter (hasheq)))
 (define deck-choices (make-parameter #f))
+;; Library decks are registered by name and text and imported only when a query names one, so the
+;; deck slot can offer a whole collection without importing it on every question.
+(define deck-registry (make-parameter (hasheq)))
+;; name -> why that list cannot be used (shown as a disabled choice, and in the error if it is asked about)
+(define deck-problems (make-parameter (make-hasheq)))
 (define (final-deck-names c)
-  (define all (sort (for/list ([(k v) (in-hash (env c))] #:when (and (deck? v) (eq? (deck-status v) 'final))) k) symbol<?))
-  (if (deck-choices) (filter (lambda (n) (memq n (deck-choices))) all) all))
+  (define finals (for/list ([(k v) (in-hash (env c))] #:when (and (deck? v) (eq? (deck-status v) 'final))) k))
+  (define all (remove-duplicates (append finals (hash-keys (deck-registry)) (hash-keys (deck-problems))) eq?))
+  (if (deck-choices)
+      (filter (lambda (n) (memq n all)) (deck-choices))     ; in the order the caller gave
+      (sort all symbol<?)))
+(define (short-reason msg)
+  (cond [(regexp-match #px"cannot finalize [^:]+: (0 cards[^.]*)" msg) "empty"]
+        [(regexp-match #px"cannot finalize [^:]+: ([^.\n]+)" msg) => cadr]
+        [(regexp-match #px"^([0-9]+) rows failed" msg) => (lambda (m) (format "~a rows need fixing" (cadr m)))]
+        [(regexp-match? #px"^[^:\n]*:[0-9]+:" msg) "a row needs fixing"]
+        [else (let ([l (car (string-split msg "\n"))]) (if (> (string-length l) 70) (string-append (substring l 0 67) "…") l))]))
 (define (deck-card-options c deck-t pred)
   (define d (deck-of c deck-t))
   (if d
@@ -253,9 +269,11 @@
      (node-term! c n id "deck" (if (symbol? t) (deck-np t) (term->string t))
                  #:edits (edits (and (memq t names) (edit c n "Deck"
                                       (for/list ([nm names])
-                                        (list (symbol->string nm) (deck-np nm)
-                                              (hash-ref (deck-notes) nm
-                                                        (lambda () (format "~a cards" (deck-size (hash-ref (env c) nm)))))))))))]))
+                                        (let ([why (hash-ref (deck-problems) nm #f)])
+                                          (list (symbol->string nm) (deck-np nm)
+                                                (or why (hash-ref (deck-notes) nm
+                                                                  (lambda () (let ([d (hash-ref (env c) nm #f)]) (if d (format "~a cards" (deck-size d)) "")))))
+                                                why)))))))]))
 
 (define (observation-term c n id)
   (define t (node-term n))
@@ -610,10 +628,10 @@
                   (for/list ([e es])
                     (hash-set e 'options
                               (for/list ([o (hash-ref e 'options)])
-                                (define phrase
+                                (define phrase (and (not (hash-ref o 'disabled #f))
                                   (with-handlers ([exn:pdl? (lambda (x) #f)])
                                     (define-values (ts _s) (describe-query sess (splice src (hash-ref e 'start) (hash-ref e 'end) (hash-ref o 'text))))
-                                    (for/first ([x ts] #:when (equal? (hash-ref x 'id) (hash-ref tm 'id))) (hash-ref x 'phrase))))
+                                    (for/first ([x ts] #:when (equal? (hash-ref x 'id) (hash-ref tm 'id))) (hash-ref x 'phrase)))))
                                 (hash-set o 'phrase (or phrase (json-null))))))))))
 
 ;; Validate an edit against the legal alternatives of the current query and apply it.
@@ -628,8 +646,11 @@
     (pdl-fail "edit refused: `~a` has no edit slot ~a" (hash-ref tm 'text) slot))
   (define e (list-ref es slot))
   (define text (hash-ref ed 'text #f))
-  (unless (for/or ([o (hash-ref e 'options)]) (equal? (hash-ref o 'text) text))
+  (define chosen (for/first ([o (hash-ref e 'options)] #:when (equal? (hash-ref o 'text) text)) o))
+  (unless chosen
     (pdl-fail "edit refused: `~a` is not a legal choice for ~a" text (hash-ref e 'label)))
+  (when (hash-ref chosen 'disabled #f)
+    (pdl-fail "edit refused: `~a` cannot be chosen yet: ~a" text (hash-ref chosen 'disabled)))
   (splice src (hash-ref e 'start) (hash-ref e 'end) text))
 
 (define (evaluate sess goals)
@@ -703,12 +724,43 @@
 (define (explain-request req)
   (define extra (extra-decks req))
   (parameterize ([deck-labels (hash-ref extra 'labels)] [deck-notes (hash-ref extra 'notes)]
-                 [deck-choices (hash-ref extra 'choices)])
+                 [deck-choices (hash-ref extra 'choices)] [deck-registry (hash-ref extra 'lazy)]
+                 [deck-problems (make-hasheq)])
     (define skipped (box (hash-ref extra 'issues)))
-    (define r (explain-request* req (hash-ref extra 'decks) skipped))
+    (define r (explain-problem-message (explain-request* req (hash-ref extra 'decks) skipped)))
     (if (and (hash-ref r 'ok #f) (pair? (unbox skipped)))
         (hash-set r 'deckIssues (reverse (unbox skipped)))
         r)))
+
+;; A question about a list that could not be used says why, instead of "no deck named ...".
+(define (explain-problem-message r)
+  (define res (hash-ref r 'result #f))
+  (define m (and res (hash-ref res 'message #f)))
+  (define hit (and (string? m) (regexp-match #px"no deck named ([a-z][a-z0-9_]*) in this session" m)))
+  (define why (and hit (hash-ref (deck-problems) (string->symbol (cadr hit)) #f)))
+  (if why
+      (hash-set r 'result (hash-set res 'message (format "The list ~a could not be used: ~a." (cadr hit) why)))
+      r))
+
+;; every deck name a parsed query mentions, so library decks are imported only when named
+(define (query-symbols goals)
+  (let loop ([t goals])
+    (cond [(list? t) (append-map loop t)]
+          [(cmp? t) (loop (cmp-args t))]
+          [(symbol? t) (list t)]
+          [else '()])))
+(define (note-problem! name msg)
+  (hash-set! (deck-problems) name (short-reason msg)))
+(define (import-into! sess name text)
+  (with-handlers ([exn:pdl? (lambda (e) (note-problem! name (exn-message e)) #f)])
+    (hash-set! (session-env sess) name (deck-finalize (import-deck-text name text "list")))
+    #t))
+(define (ensure-refs! sess q)
+  (define syms (with-handlers ([exn:pdl? (lambda (e) '())]) (query-symbols (parse-query q))))
+  (for ([s (remove-duplicates syms eq?)])
+    (define text (hash-ref (deck-registry) s #f))
+    (when (and text (not (hash-has-key? (session-env sess) s)) (not (hash-ref (deck-problems) s #f)))
+      (import-into! sess s text))))
 
 ;; Request fields `decks` ([{name, text, label?, note?}]) and `deckChoices` ([name]). A deck that
 ;; cannot be imported is skipped and reported, so one bad extra list never blocks a question
@@ -717,7 +769,7 @@
   (define specs (let ([d (hash-ref req 'decks '())]) (if (list? d) (filter hash? d) '())))
   (define choices (let ([c (hash-ref req 'deckChoices #f)])
                     (and (list? c) (for/list ([x c] #:when (and (string? x) (regexp-match? #px"^[a-z][a-z0-9_]*$" x))) (string->symbol x)))))
-  (define labels (make-hasheq)) (define notes (make-hasheq)) (define issues '())
+  (define labels (make-hasheq)) (define notes (make-hasheq)) (define issues '()) (define lazy (make-hasheq))
   (define decks
     (for/list ([sp specs]
                #:when (let ([n (hash-ref sp 'name #f)])
@@ -726,13 +778,18 @@
       (define name (string->symbol (hash-ref sp 'name)))
       (when (string? (hash-ref sp 'label #f)) (hash-set! labels name (hash-ref sp 'label)))
       (when (string? (hash-ref sp 'note #f)) (hash-set! notes name (hash-ref sp 'note)))
+      (when (eq? (hash-ref sp 'lazy #f) #t) (hash-set! lazy name (hash-ref sp 'text "")))
       (cons name (hash-ref sp 'text ""))))
-  (hasheq 'decks decks 'labels labels 'notes notes 'choices choices 'issues issues))
+  (hasheq 'decks (filter (lambda (nt) (not (hash-has-key? lazy (car nt)))) decks)
+          'lazy (for/hasheq ([(k v) (in-hash lazy)]) (values k v))
+          'labels labels 'notes notes 'choices choices 'issues issues))
 
 (define (explain-request* req extra-list skipped)
   (define sess (make-session))
   (for ([nt extra-list])
-    (with-handlers ([exn:pdl? (lambda (e) (set-box! skipped (cons (hasheq 'name (symbol->string (car nt)) 'message (exn-message e)) (unbox skipped))))])
+    (with-handlers ([exn:pdl? (lambda (e)
+                                (note-problem! (car nt) (if (string=? (string-trim (cdr nt)) "") "empty" (exn-message e)))
+                                (set-box! skipped (cons (hasheq 'name (symbol->string (car nt)) 'message (exn-message e)) (unbox skipped))))])
       (hash-set! (session-env sess) (car nt) (deck-finalize (import-deck-text (car nt) (cdr nt) "list")))))
   (define dk (hash-ref req 'deck #f))
   (define deck-error
@@ -752,7 +809,8 @@
      (define eds (let ([one (hash-ref req 'edit #f)] [many (hash-ref req 'edits '())])
                    (append (if (hash? one) (list one) '()) (if (list? many) (filter hash? many) '()))))
      (define q (with-handlers ([exn:pdl? (lambda (e) e)])
-                 (for/fold ([q q0]) ([ed eds]) (apply-edit sess q ed))))
+                 (for/fold ([q q0]) ([ed eds]) (ensure-refs! sess q) (apply-edit sess q ed))))
+     (unless (exn? q) (ensure-refs! sess q))
      (if (exn? q)
          (hasheq 'ok #f 'stage "edit" 'query q0 'message (exn-message q))
          (explain-query sess q #:check-opening? (eq? (hash-ref req 'checkOpening #f) #t)))]))

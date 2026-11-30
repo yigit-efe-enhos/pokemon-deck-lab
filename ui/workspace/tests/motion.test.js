@@ -93,7 +93,7 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
     check('off: at the moment the check appeared everything was final', s.atCheck.length >= 1 && s.atCheck.every(c => !c.intro && !c.hideSentence && !c.hiddenOut && c.isStatic), s.atCheck);
     check('off: query, final sentence, result and Lean check', v.query === Q && v.english === 'With Riley’s deck, the probability that my kept opening hand contains Budew is 28.48%.' && v.exact === '80997/284381' && v.lean[0] === 'Checked by Lean', v);
     check('off: no intermediate row, no reserved gap', v.midDisplay === 'none' && v.gap < 90 && v.outOpacity === '1', v);
-    check('off: no highlight sweep on plain terms; arrows only for editable ones', v.swept.every(w => w === '0') && v.arrows === v.editable && v.editable === 2, v);
+    check('off: no highlight sweep on plain terms; arrows only for editable ones', v.swept.every(w => w === '0') && v.arrows === v.editable && v.editable === 3, v);
     // editable terms still work: hover, then keyboard
     const e = () => p.locator('.entry:not(.story-card)').last();
     await e().locator('.t.r-event.edt').hover(); await p.waitForTimeout(420);

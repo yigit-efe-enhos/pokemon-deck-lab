@@ -23,18 +23,25 @@
 <main id="main">
   <section class="editor" id="editor-pane" aria-label="Deck list">
     <div class="ed-bar">
-      <label class="name"><span class="sr">Deck name</span><input id="deck-name" value="riley" spellcheck="false" autocomplete="off" aria-describedby="name-hint"></label>
+      <button type="button" class="deckpick" id="deck-pick" aria-haspopup="listbox" aria-expanded="false" aria-controls="deck-menu"><span class="dp-k">Deck</span><span class="dp-v" id="deck-pick-label">My deck</span><span class="dp-c" aria-hidden="true">▾</span></button>
       <span class="count" id="count" aria-live="polite"></span>
       <span class="rev" id="rev"></span>
-      <button type="button" class="quiet" id="reset" title="Replace the editor with Riley's list from the repository">Riley's list</button>
     </div>
-    <div class="ed" id="ed">
+    <div class="deckmenu" id="deck-menu" role="listbox" aria-label="Choose a deck" hidden></div>
+    <div class="ed-name" id="ed-name">
+      <label for="deck-name">Called</label>
+      <input id="deck-name" value="mine" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="name-hint">
+      <span class="ed-name-s" id="name-note">in questions, as in <code id="name-ex">prob(mine, …)</code></span>
+    </div>
+    <div class="ed" id="ed" data-view="mine">
       <div class="gutter" id="gutter" aria-hidden="true"></div>
       <div class="bands" id="bands" aria-hidden="true"></div>
-      <textarea id="deck" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Deck list, one card per row: quantity name set number" aria-describedby="issues"></textarea>
+      <textarea id="deck" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Your deck list, one card per row: quantity name set number" aria-describedby="issues" placeholder="Paste a list here, or type one card per row:&#10;&#10;4 Dreepy TWM 128&#10;3 Boss's Orders MEG 114&#10;8 Darkness Energy MEE 15&#10;&#10;(quantity, name, set code, number: the export from Limitless or Pokémon TCG Live)"></textarea>
+      <textarea id="deck-view" readonly spellcheck="false" wrap="off" aria-label="Example deck list, read only" hidden></textarea>
     </div>
     <div class="issues" id="issues" role="status" aria-live="polite"></div>
-    <p class="hint" id="name-hint">Paste a list from Limitless or PTCGL, one row per card: <code>4 Dreepy TWM 128</code></p>
+    <div class="libinfo" id="libinfo" hidden></div>
+    <p class="hint" id="name-hint">Paste a list from Limitless or PTCGL, one row per card: <code>4 Dreepy TWM 128</code>. Your list is saved as you type.</p>
   </section>
 
   <div class="split" id="split" role="separator" aria-orientation="vertical" aria-label="Resize list and queries" aria-valuemin="320" aria-valuemax="760" tabindex="0"></div>
@@ -42,15 +49,28 @@
   <section class="console" id="console-pane" aria-label="Query console">
     <div class="con-bar">
       <span id="con-title">Queries on <b id="con-deck">riley</b></span>
-      <button type="button" class="quiet" id="moments-btn" title="Moments from real matches">Moments</button>
+      <button type="button" class="quiet" id="decks-btn" title="Example decks, with their sources">Example decks</button>
+      <button type="button" class="quiet" id="moments-btn" title="Moments from real matches">Worlds moments</button>
       <button type="button" class="quiet" id="clear">Clear transcript</button>
     </div>
     <div class="scroll" id="scroll">
+      <section class="welcome" id="welcome" aria-labelledby="welcome-h" hidden>
+        <h2 id="welcome-h">Ask exact questions about a Pokémon TCG deck</h2>
+        <p>Bring your own list, or start from a real one.</p>
+        <div class="doors">
+          <button type="button" class="door" id="door-own"><b>Use my own deck</b><span>Paste a list or build one, then ask about it.</span></button>
+          <button type="button" class="door" id="door-explore"><b>Explore example decks</b><span id="door-explore-s">Real lists from real events, with their sources.</span></button>
+        </div>
+      </section>
+      <details class="decks" id="decks-grid" hidden>
+        <summary><span class="mo-h">Example decks</span><span class="mo-s">Pick one to read its list and ask the first question about it.</span></summary>
+        <div class="deck-grid" id="deck-grid"></div>
+      </details>
       <details class="moments" id="moments" hidden>
         <summary><span class="mo-h">Moments from real matches</span><span class="mo-s">Pick one, see the question it raises, run it, then change the list or the question.</span></summary>
         <div class="moment-list" id="moment-list"></div>
       </details>
-      <p class="empty" id="empty">Or ask your own question about the list on the left. Change a card, then press Ctrl+Enter to ask the last question again and see what moved.</p>
+      <p class="empty" id="empty">Or type a question below. Change the deck or the card inside the answer to see what that one change does.</p>
         <ol class="transcript" id="transcript" aria-label="Transcript"></ol>
       <form class="prompt" id="prompt-form" autocomplete="off">
         <label for="q" class="pre">?-</label>

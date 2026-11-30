@@ -2,12 +2,14 @@
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var deckEl = $("deck"), nameEl = $("deck-name"), countEl = $("count"), revEl = $("rev"), issuesEl = $("issues");
+  var pickBtn = $("deck-pick"), pickLabel = $("deck-pick-label"), menuEl = $("deck-menu"), edEl = $("ed"), viewEl = $("deck-view");
+  var libinfo = $("libinfo"), edName = $("ed-name"), welcome = $("welcome"), decksGrid = $("decks-grid"), deckGrid = $("deck-grid");
   var gutter = $("gutter"), bands = $("bands"), transcript = $("transcript"), scrollEl = $("scroll");
   var q = $("q"), form = $("prompt-form"), runBtn = $("run"), exampleBtn = $("example"), animBox = $("animate");
   var main = $("main"), moments = $("moments"), momentList = $("moment-list");
   var animate = window.Motion && window.Motion.animate;
   var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var RILEY = null;
+  var view = "mine";      // what the editor pane shows: "mine" (the player's own list) or an example deck's id
 
   /* ---------- state ---------- */
   var S = { entries: [], revs: [], animated: {}, nextId: 1 };
@@ -108,11 +110,12 @@
     curRow = row;
   }
   function paintCount() {
-    var n = total(deckEl.value);
-    countEl.textContent = n + (n === 60 ? " cards" : " of 60 cards");
-    countEl.classList.toggle("bad", n !== 60);
-    $("tab-count").textContent = "(" + n + ")";
-    $("con-deck").textContent = nameEl.value || "deck";
+    var n = total(deckEl.value), blank = !deckEl.value.trim();
+    var shown = view === "mine" ? n : (libDeckById(view) ? total(libDeckById(view).text) : n);
+    countEl.textContent = view === "mine" ? (blank ? "empty" : n + (n === 60 ? " cards" : " of 60 cards")) : shown + " cards";
+    countEl.classList.toggle("bad", view === "mine" && !blank && n !== 60);
+    $("tab-count").textContent = blank ? "" : "(" + n + ")";
+    $("con-deck").textContent = view === "mine" ? (nameEl.value || "my deck") : (libDeckById(view) ? libDeckById(view).label : "deck");
     var key = deckKey(deckEl.value);
     var cur = S.revs.filter(function (r) { return r.key === key; })[0];
     var last = lastRunKey && S.revs.filter(function (r) { return r.key === lastRunKey; })[0];
@@ -121,6 +124,7 @@
   }
   function paintIssues(st) {
     issuesEl.textContent = "";
+    if (!deckEl.value.trim()) { var b0 = document.createElement("div"); b0.className = "ok"; b0.textContent = "Your deck is empty. Paste a list, or type one card per row. It is saved as you type, even unfinished."; issuesEl.appendChild(b0); return; }
     if (!st) { var c = document.createElement("div"); c.className = "ok"; c.textContent = "Checking the list with the engine…"; issuesEl.appendChild(c); return; }
     if (st.ok) { var d = document.createElement("div"); d.className = "ok"; d.textContent = "All rows read. The engine accepts this list."; issuesEl.appendChild(d); return; }
     if (st.issues && st.issues.length) {
@@ -137,7 +141,7 @@
     } else {
       var m = document.createElement("div"); m.className = "none";
       var n = total(deckEl.value);
-      m.textContent = n !== 60 ? "This list has " + n + " cards; a deck needs exactly 60. You can keep editing; queries will wait." : st.message;
+      m.textContent = n !== 60 ? "This list has " + n + " cards; a deck needs exactly 60. It is saved as you type, and questions about it wait until it is complete." : st.message;
       issuesEl.appendChild(m);
     }
   }
@@ -157,6 +161,7 @@
   }
   function doCheck() {
     var tok = ++checkToken, sent = { name: nameEl.value, text: deckEl.value };
+    if (!sent.text.trim()) { checked = { ok: false, blank: true, issues: [] }; checkedFor = sent; issues = []; paintLines(); paintIssues(null); paintMine(); return Promise.resolve(); }
     return post("/api/check", sent).then(function (st) {
       if (tok !== checkToken) return;
       checked = st; checkedFor = sent; issues = st.issues || []; paintLines(); paintIssues(st); paintMine();
@@ -165,20 +170,35 @@
       issuesEl.textContent = "The local engine server is not answering. Reopen it with ui/workspace/open.sh.";
     });
   }
-  function validName() {
-    var ok = /^[a-z][a-z0-9_]*$/.test(nameEl.value);
-    nameEl.setAttribute("aria-invalid", ok ? "false" : "true");
-    nameEl.title = ok ? "" : "Use lowercase letters, digits and underscores, starting with a letter";
-    return ok;
+  function nameProblem() {
+    var n = nameEl.value;
+    if (!/^[a-z][a-z0-9_]*$/.test(n)) return "Use lowercase letters, digits and underscores, starting with a letter.";
+    if (libIds().indexOf(n) >= 0) return n + " is the name of an example deck. Choose another name for your own list.";
+    return "";
   }
+  function validName() {
+    var why = nameProblem(), note = $("name-note"), ex = $("name-ex");
+    nameEl.setAttribute("aria-invalid", why ? "true" : "false");
+    nameEl.title = why;
+    if (why) { note.textContent = why; note.classList.add("bad"); }
+    else { note.classList.remove("bad"); note.textContent = ""; note.appendChild(document.createTextNode("in questions, as in ")); var c = el("code", null, "prob(" + nameEl.value + ", …)"); c.id = "name-ex"; note.appendChild(c); }
+    return !why;
+  }
+  // The library of example decks (data/collection.json, through Stories.load)
+  function libDeckList() { var d = Stories.data(); return d ? d.decks : []; }
+  function libDeckById(id) { return libDeckList().filter(function (d) { return d.id === id; })[0]; }
+  function libIds() { return libDeckList().map(function (d) { return d.id; }); }
+  function cardKey(label) {
+    return cardName(label).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+  // the first Pokémon row of a list is where its main line starts: a fair first question to ask
+  function starterCard(d) { var r = parseRows(d.text)[0]; return r ? cardKey(r.label) : "dreepy"; }
+  function deckName(d) { return d.archetype + " · " + d.player; }
   deckEl.addEventListener("input", function () { paintLines(); paintCount(); saveDeck(); scheduleCheck(); });
+  deckEl.addEventListener("beforeinput", function () { if (view !== "mine") setView("mine"); });
   deckEl.addEventListener("scroll", syncScroll);
   ["keyup", "click", "focus", "blur"].forEach(function (ev) { deckEl.addEventListener(ev, paintCaretRow); });
   nameEl.addEventListener("input", function () { validName(); paintCount(); saveDeck(); scheduleCheck(); });
-  $("reset").addEventListener("click", function () {
-    if (!RILEY) return;
-    nameEl.value = RILEY.name; deckEl.value = RILEY.text; validName(); paintLines(); paintCount(); saveDeck(); scheduleCheck();
-  });
 
   /* ---------- splitter ---------- */
   var split = $("split");
@@ -288,7 +308,7 @@
     var host = el("div", "xq-host");
     if (stages[entry.id]) stages[entry.id].destroy();
     var stage = QueryStage.create(host, entry.res, {
-      aside: entry.story ? null : chipFor(entry), reduced: reduced,
+      aside: isLib(entry) ? null : chipFor(entry), reduced: reduced,
       onEdit: function (id, slot, option) { editEntry(entry, li, id, slot, option); },
       onSentenceReady: function () { li.classList.remove("hidden-out"); }
     });
@@ -314,9 +334,9 @@
   function checkContext(entry) {
     var rv = revOf(entry);
     if (!entry.lcOpen) entry.lcOpen = {};
-    if (entry.story) {
+    if (isLib(entry)) {
       var phrase = deckPhrase(entry);
-      return { entryId: entry.id, open: entry.lcOpen, labels: storyLabels(entry), deckName: phrase + " (60 cards)", deckNote: phrase + ", 60 cards" };
+      return { entryId: entry.id, open: entry.lcOpen, labels: entryLabels(entry), deckName: phrase + " (60 cards)", deckNote: phrase + ", 60 cards" };
     }
     return { entryId: entry.id, open: entry.lcOpen, labels: labelsFor(rv && rv.text),
              deckName: rv ? (rv.name || "the deck") + " (list r" + entry.rev + ", " + rv.count + " cards)" : "the deck",
@@ -371,11 +391,12 @@
     }
     var dl = deltaNote(entry); if (dl) { dl.className = "delta-x"; out.appendChild(dl); }
     var rv = revOf(entry);
-    if (entry.story) { recordTrail(entry); var tt = trailTable(entry); if (tt) out.appendChild(tt); if (!entry.edited) out.appendChild(el("p", "story-hint", "Hover or focus an outlined part of the query above to change it: the list, the card or the hand.")); }
+    if (entry.story) { recordTrail(entry); var tt = trailTable(entry); if (tt) out.appendChild(tt); }
+    if (isLib(entry) && !entry.edited) out.appendChild(el("p", "story-hint", "Hover or focus an outlined part of the query above to change it: the list, the card or the hand."));
     var meta = el("div", "line");
-    meta.appendChild(el("span", null, entry.story ? deckPhrase(entry) + " · exact, from the engine" + (res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s" : "") :
+    meta.appendChild(el("span", null, isLib(entry) ? deckPhrase(entry) + " · exact, from the engine" + (res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s" : "") :
       "List r" + entry.rev + (rv ? ", " + rv.count + " cards" : "") + (res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s on the engine" : "")));
-    if (!entry.story && !Stories.mentioned(res.query).length && /^\s*(\?-\s*)?prob\(/.test(res.query) && r.status === "values" && r.rows.length === 1) {
+    if (!isLib(entry) && /^\s*(\?-\s*)?prob\(/.test(res.query) && r.status === "values" && r.rows.length === 1) {
       var wb = el("button", "why-btn xq-why", "Show the counting"); wb.type = "button"; wb.setAttribute("aria-expanded", "false");
       wb.addEventListener("click", function () { toggleWhy(entry, out, wb); });
       meta.appendChild(wb);
@@ -412,7 +433,7 @@
       .then(function (res) {
         if (seq !== entry.seq) return;            // a newer edit is on its way; it carries this one too
         entry.pending = [];
-        if (res.ok) { entry.res = res; entry.editError = null; stage.update(res, { result: true }); }
+        if (res.ok) { entry.res = res; entry.editError = null; rememberMine(entry, res.query); patchMineOptions(); stage.update(res, { result: true }); }
         else { entry.editError = res.message || "refused"; stage.update(entry.res, { result: true }); }
         entry.query = entry.res.query;
         out.classList.remove("pending");
@@ -431,7 +452,7 @@
     if (res && res.parts) partsInto(code, res.parts, newest); else code.textContent = entry.query;
     head.appendChild(code);
     var rev = S.revs.filter(function (r) { return r.n === entry.rev; })[0];
-    if (entry.status !== "error") {
+    if (entry.status !== "error" && entry.rev != null) {
       var chip = el("button", "chip", "r" + entry.rev); chip.type = "button"; chip.dataset.rev = entry.rev;
       chip.title = "The list this ran against (" + (rev ? rev.count + " cards" : "") + "). Click to put it back in the editor.";
       head.appendChild(chip);
@@ -470,7 +491,7 @@
     return li;
   }
   function deltaNote(entry) {
-    if (entry.story) return null;
+    if (isLib(entry)) return null;
     var key = norm(entry.query), prev = null;
     for (var i = S.entries.length - 1; i >= 0; i--) {
       var e = S.entries[i];
@@ -547,7 +568,7 @@
       if (r) { deckEl.value = r.text; nameEl.value = r.name || nameEl.value; validName(); paintLines(); paintCount(); saveDeck(); scheduleCheck(); }
     }
   });
-  function paintEmpty() { $("empty").hidden = S.entries.length > 0; }
+  function paintEmpty() { $("empty").hidden = S.entries.length > 0; paintWelcome(); }
   function paintChips() {
     paintEmpty();
     var key = deckKey(deckEl.value);
@@ -573,16 +594,19 @@
     running = true; runBtn.disabled = true;
     // A story question runs on its own lists and never touches the player's editor, its list
     // revisions or its issue strip.
-    var nBefore = S.revs.length, rev = opts.story ? null : revFor(deckEl.value), createdRev = !opts.story && S.revs.length > nBefore;
+    // A list revision (the r1 chip, "what changed since r1") exists only for questions about the player's
+    // own list; a question about an example deck has none, and a story never touches the editor.
+    var aboutMine = !opts.story && validName() && mentions(text, nameEl.value);
+    var nBefore = S.revs.length, rev = aboutMine ? revFor(deckEl.value) : null, createdRev = !!rev && S.revs.length > nBefore;
     if (rev) lastRunKey = rev.key;
-    var entry = { id: S.nextId++, query: text, rev: rev && rev.n, status: "pending" };
+    var entry = { id: S.nextId++, query: text, rev: rev ? rev.n : null, status: "pending" };
     if (opts.story) { entry.story = opts.story; entry.step = opts.step; entry.mine = opts.mine || null; }
     S.entries.push(entry);
     var li = render(entry, true); transcript.appendChild(li); paintChips();
     q.value = ""; autosize(); histIdx = -1;
     scrollEl.scrollTop = scrollEl.scrollHeight;
     post("/api/explain", payloadFor(entry, text)).then(function (res) {
-      if (res.ok) { entry.status = "ok"; entry.res = res; entry.query = res.query; }
+      if (res.ok) { entry.status = "ok"; entry.res = res; entry.query = res.query; rememberMine(entry, res.query); patchMineOptions(); }
       else {
         entry.status = "error";
         if (res.stage === "deck" && createdRev && S.revs[S.revs.length - 1] === rev) { S.revs.pop(); lastRunKey = S.revs.length ? S.revs[S.revs.length - 1].key : null; }
@@ -644,30 +668,47 @@
     if (Stories.deckIds().indexOf(name) >= 0) name += "_mine";
     return { name: name, text: deckEl.value };
   }
-  function storyRequest(entry) {
-    var s = Stories.story(entry.story) || { decks: [] }, decks = libDecks(s.decks), choices = s.decks.slice();
-    if (entry.mine) { decks.push({ name: entry.mine.name, text: entry.mine.text, label: "my list", note: "yours" }); choices.push(entry.mine.name); }
-    return { decks: decks, deckChoices: choices };
+  function mentions(text, name) { return new RegExp("(^|[^a-z0-9_])" + name + "($|[^a-z0-9_])").test(text); }
+  // Library decks are registered lazily: the engine imports one only when a query names it.
+  function libEntries(ids) {
+    return ids.map(function (id) { var d = libDeckById(id); return { name: d.id, text: d.text, label: d.label, note: d.note, lazy: true }; });
   }
+  // The player's list as the engine should see it right now, whatever state it is in; the engine
+  // reports an unfinished one as unusable (with the reason) instead of the question failing.
+  function currentMineSnap() { return nameProblem() ? null : { name: nameEl.value, text: deckEl.value }; }
+  // An entry that is showing the player's list keeps the text it was computed from; one that is not
+  // picks up the editor as it is now, so a list pasted after the question was asked can be switched to.
+  function mineFor(entry, query) {
+    if (entry.mine && mentions(query, entry.mine.name)) return entry.mine;
+    var rv = !entry.story && entry.rev != null ? revOf(entry) : null;
+    if (rv && mentions(query, rv.name)) return { name: rv.name, text: rv.text };
+    return currentMineSnap();
+  }
+  function entryDeckIds(entry) {
+    if (entry.story) { var sd = Stories.story(entry.story); return sd ? sd.decks.slice() : []; }
+    return libIds();
+  }
+  var sentMine = {};      // entry id -> the player's list as last sent to the engine (not saved)
   function payloadFor(entry, query, edits) {
-    var p;
-    if (entry.story) p = Object.assign({ query: query }, storyRequest(entry));
-    else {
-      var rv = revOf(entry);
-      p = { name: rv ? rv.name : nameEl.value, text: rv ? rv.text : deckEl.value, query: query };
-      var named = Stories.mentioned(query);
-      if (named.length) p.decks = libDecks(named);     // typing a story list's name just works
-    }
+    var ids = entryDeckIds(entry), snap = mineFor(entry, query);
+    sentMine[entry.id] = snap;
+    var mineName = snap ? [snap.name] : [];
+    // the player's own list first for a typed question; a story's own lists first, then theirs
+    var p = { query: query, decks: libEntries(ids), deckChoices: entry.story ? ids.concat(mineName) : mineName.concat(ids) };
+    if (snap) p.decks.push({ name: snap.name, text: snap.text, label: "my list", note: "yours" });
     if (edits) p.edits = edits;
     return p;
   }
+  // once an answer is showing the player's list, that entry keeps the text it was computed from
+  function rememberMine(entry, resQuery) { var snap = sentMine[entry.id]; if (snap && mentions(resQuery, snap.name)) entry.mine = snap; }
   function storyDeckText(entry, name) {
     var d = Stories.deck(name);
     return d ? d.text : (entry.mine && entry.mine.name === name ? entry.mine.text : "");
   }
-  function storyLabels(entry) {
-    var all = {};
-    ((Stories.story(entry.story) || { decks: [] }).decks.concat(entry.mine ? [entry.mine.name] : [])).forEach(function (n) { Object.assign(all, labelsFor(storyDeckText(entry, n))); });
+  function entryLabels(entry) {
+    var all = {}, q = (entry.res && entry.res.query) || entry.query || "";
+    Stories.mentioned(q).concat(entry.story ? entryDeckIds(entry) : []).forEach(function (id) { var d = libDeckById(id); if (d) Object.assign(all, labelsFor(d.text)); });
+    if (entry.mine) Object.assign(all, labelsFor(entry.mine.text));
     return all;
   }
   function deckPhrase(entry) {
@@ -739,6 +780,7 @@
   };
   // The "Try it on my list" buttons say whose list it is, or why it cannot be used yet.
   function paintMine() {
+    patchMineOptions();
     var mine = mineDeck(), pending = checkedFor && (checkedFor.text !== deckEl.value || checkedFor.name !== nameEl.value);
     document.querySelectorAll(".story-card").forEach(function (c) {
       var b = c.querySelector(".story-mine"), note = c.querySelector(".story-mine-note"); if (!b) return;
@@ -756,6 +798,154 @@
     if (moments.open) { scrollEl.scrollTop = 0; var f = moments.querySelector(".moment"); if (f) f.focus(); }
   });
 
+  /* ---------- decks: my deck, the example decks, and the dropdown that switches between them ---------- */
+  function isLib(entry) { return !!entry.story || entry.rev == null; }
+  // Whether the player's list could be asked about right now, and if not, why (shown, not hidden).
+  function mineStatus() {
+    var txt = deckEl.value, n = total(txt), why = nameProblem();
+    if (!txt.trim()) return { ok: false, text: "empty", note: "empty: paste a list in the editor" };
+    if (n !== 60) return { ok: false, text: n + " of 60 cards", note: n + " of 60 cards: finish the list in the editor" };
+    if (why) return { ok: false, text: "needs a name", note: "give it a valid name in the editor" };
+    if (checked && !checked.blank && checked.ok === false && checkedFor && checkedFor.text === txt) {
+      var k = (checked.issues || []).length;
+      return { ok: false, text: "not accepted", note: k ? k + " row" + (k === 1 ? "" : "s") + " the engine can’t read: fix them in the editor" : "the engine does not accept this list yet" };
+    }
+    return { ok: true, text: n + " cards", note: "yours" };
+  }
+  // Every open question's "my list" choice follows the editor as it is now, so a list pasted after the
+  // question was asked can be switched to, and an unfinished one says what is missing.
+  function patchMineOptions() {
+    var st = mineStatus(), nm = nameProblem() ? null : nameEl.value;
+    S.entries.forEach(function (en) {
+      if (en.status !== "ok" || !en.res || !en.res.terms || !isLib(en)) return;
+      en.res.terms.forEach(function (t) {
+        if (t.role !== "deck" || !t.edits) return;
+        t.edits.forEach(function (e) {
+          var opts = e.options, i = -1;
+          for (var k = 0; k < opts.length; k++) if (opts[k].label === "my list") i = k;
+          if (i < 0) { var fresh = { text: nm || "mine", label: "my list", note: "", current: false, phrase: "my list" }; if (en.story) { opts.push(fresh); i = opts.length - 1; } else { opts.unshift(fresh); i = 0; } }
+          var o = opts[i];
+          if (nm && !o.current) o.text = nm;
+          o.note = st.note;
+          if (st.ok) delete o.disabled; else o.disabled = st.note;
+        });
+      });
+    });
+  }
+
+  function paintWelcome() { welcome.hidden = !Stories.ready() || S.entries.length > 0; }
+  function setView(v) {
+    if (v !== "mine" && !libDeckById(v)) v = "mine";
+    view = v; put("dl.view", v);
+    var d = v === "mine" ? null : libDeckById(v);
+    edEl.dataset.view = d ? "lib" : "mine";
+    edName.hidden = !!d; issuesEl.hidden = !!d; libinfo.hidden = !d; $("name-hint").hidden = !!d;
+    viewEl.hidden = !d; deckEl.hidden = !!d;
+    pickLabel.textContent = d ? deckName(d) : "My deck" + (nameEl.value && !nameProblem() ? " (" + nameEl.value + ")" : "");
+    if (d) { viewEl.value = d.text; viewEl.scrollTop = 0; paintLibInfo(d); }
+    document.querySelectorAll(".dgcard").forEach(function (b) { b.classList.toggle("on", b.dataset.id === v); });
+    paintCount(); paintExample();
+  }
+  function link(href, text) { var a = el("a", null, text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+  // What is known about an example list and what is not: counts and printings are reported separately.
+  function paintLibInfo(d) {
+    libinfo.textContent = "";
+    var h = el("div", "li-h"); h.appendChild(el("b", null, d.archetype)); h.appendChild(document.createTextNode(" · " + d.player + " · " + d.event + ", " + d.date + " · " + d.place));
+    libinfo.appendChild(h);
+    var r = el("div", "li-r");
+    if (d.counts.status === "confirmed") { r.appendChild(el("span", "tag ok", "✓ Card counts confirmed")); r.appendChild(document.createTextNode("two Limitless pages agree on every card (")); r.appendChild(link(d.counts.crossCheck.url, "second page")); r.appendChild(document.createTextNode("). ")); }
+    else r.appendChild(document.createTextNode("")), r.appendChild(el("span", "tag warn", "Card counts: one source")), r.appendChild(document.createTextNode("read from a single page. "));
+    var n = d.printings.disagree.length;
+    r.appendChild(el("span", "tag warn", "Printings unverified")); r.appendChild(document.createTextNode("as displayed by Limitless" + (n ? "; the two pages show different printings for " + n + " card" + (n === 1 ? "" : "s") : "") + ". Answers use names and counts only."));
+    libinfo.appendChild(r);
+    var a = el("div", "li-a"); a.appendChild(link(d.source.url, d.source.label));
+    var ask = el("button", "li-ask", "Ask about this deck"); ask.type = "button"; ask.addEventListener("click", function () { askAbout(d.id); });
+    a.appendChild(ask); libinfo.appendChild(a);
+  }
+  // the first question about an example deck: how often its main starter is in the kept seven
+  function askAbout(id) {
+    var d = libDeckById(id); if (!d) return;
+    tab("console"); decksGrid.open = false; put("dl.decks", "0");
+    run(Stories.expand("prob({deck}, kept_seven, in_hand({card}), P).", { deck: d.id, card: starterCard(d) }));
+  }
+  function exploreDeck(id) { setView(id); askAbout(id); }
+  function buildDeckGrid() {
+    deckGrid.textContent = "";
+    libDeckList().forEach(function (d) {
+      var b = el("button", "dgcard"); b.type = "button"; b.dataset.id = d.id;
+      b.appendChild(el("span", "dg-a", d.archetype)); b.appendChild(el("span", "dg-p", d.player + " · " + d.note));
+      b.addEventListener("click", function () { exploreDeck(d.id); });
+      deckGrid.appendChild(b);
+    });
+    var n = libDeckList().length, kinds = {}; libDeckList().forEach(function (d) { kinds[d.archetype] = 1; });
+    $("door-explore-s").textContent = n + " real lists across " + Object.keys(kinds).length + " archetypes, each with its source.";
+  }
+  $("door-own").addEventListener("click", function () {
+    setView("mine"); tab("list"); deckEl.focus();      // never clears anything: a saved draft is exactly as it was
+  });
+  $("door-explore").addEventListener("click", function () {
+    tab("console"); decksGrid.open = true; put("dl.decks", "1"); scrollEl.scrollTop = 0;
+    var f = decksGrid.querySelector(".dgcard"); if (f) f.focus();
+  });
+  $("decks-btn").addEventListener("click", function () {
+    tab("console"); decksGrid.open = !decksGrid.open; put("dl.decks", decksGrid.open ? "1" : "0");
+    if (decksGrid.open) { scrollEl.scrollTop = 0; var f = decksGrid.querySelector(".dgcard"); if (f) f.focus(); }
+  });
+
+  // --- the dropdown
+  var menuRows = [], menuActive = -1, menuOpen = false, typed = "", typedAt = 0;
+  function menuTitle(r) { return r.title.toLowerCase(); }
+  function openDeckMenu() {
+    menuEl.textContent = ""; menuRows = [];
+    var st = mineStatus();
+    function group(text) { var g = el("div", "dm-g", text); g.setAttribute("role", "presentation"); menuEl.appendChild(g); }
+    function row(id, title, sub, subOk) {
+      var r = el("div", "dm-o"); r.setAttribute("role", "option"); r.id = "dm-" + menuRows.length; r.dataset.id = id;
+      r.setAttribute("aria-selected", view === id ? "true" : "false");
+      r.appendChild(el("span", "dm-t", title));
+      var sEl = el("span", "dm-s"); if (subOk) sEl.appendChild(el("span", "ok", subOk + " ")); sEl.appendChild(document.createTextNode(sub)); r.appendChild(sEl);
+      menuEl.appendChild(r); menuRows.push({ id: id, el: r, title: title });
+    }
+    group("Your deck");
+    row("mine", "My deck" + (nameProblem() ? "" : " (" + nameEl.value + ")"), st.ok ? "60 cards, saved as you type" : st.text + (deckEl.value.trim() ? ", saved as you type" : ": paste or build a list"));
+    group("Example decks");
+    libDeckList().forEach(function (d) { row(d.id, deckName(d), d.event.replace(/ \(NAIC\)$/, "") + " · " + d.place, d.counts.status === "confirmed" ? "✓ counts confirmed ·" : ""); });
+    menuEl.style.top = (pickBtn.parentNode.offsetTop + pickBtn.parentNode.offsetHeight - 1) + "px";
+    menuEl.hidden = false; menuOpen = true; pickBtn.setAttribute("aria-expanded", "true");
+    var cur = menuRows.map(function (r) { return r.id; }).indexOf(view); setMenuActive(cur < 0 ? 0 : cur);
+  }
+  function closeDeckMenu() { if (!menuOpen) return; menuOpen = false; menuEl.hidden = true; pickBtn.setAttribute("aria-expanded", "false"); pickBtn.removeAttribute("aria-activedescendant"); }
+  function setMenuActive(i) {
+    if (!menuRows.length) return; i = Math.max(0, Math.min(menuRows.length - 1, i)); menuActive = i;
+    menuRows.forEach(function (r, k) { r.el.classList.toggle("active", k === i); });
+    pickBtn.setAttribute("aria-activedescendant", menuRows[i].el.id);
+    var r = menuRows[i].el, top = r.offsetTop, bottom = top + r.offsetHeight;
+    if (top - 32 < menuEl.scrollTop) menuEl.scrollTop = Math.max(0, top - 32); else if (bottom > menuEl.scrollTop + menuEl.clientHeight) menuEl.scrollTop = bottom - menuEl.clientHeight + 4;
+  }
+  function chooseDeck(i) {
+    var r = menuRows[i]; if (!r) return;
+    closeDeckMenu(); setView(r.id);
+    if (r.id === "mine") deckEl.focus(); else pickBtn.focus();
+  }
+  pickBtn.addEventListener("click", function () { if (menuOpen) closeDeckMenu(); else openDeckMenu(); });
+  pickBtn.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { if (menuOpen) { e.preventDefault(); closeDeckMenu(); } return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!menuOpen) openDeckMenu(); else setMenuActive(menuActive + (e.key === "ArrowDown" ? 1 : -1)); return; }
+    if (menuOpen && e.key === "Home") { e.preventDefault(); setMenuActive(0); return; }
+    if (menuOpen && e.key === "End") { e.preventDefault(); setMenuActive(menuRows.length - 1); return; }
+    if (menuOpen && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); chooseDeck(menuActive); return; }
+    if (e.key.length === 1 && /[a-z0-9]/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      var now = Date.now(); typed = (now - typedAt > 800 ? "" : typed) + e.key.toLowerCase(); typedAt = now;
+      if (!menuOpen) openDeckMenu();
+      for (var k = 0; k < menuRows.length; k++) { var j = (Math.max(0, menuActive) + (typed.length === 1 ? k + 1 : k)) % menuRows.length; if (menuTitle(menuRows[j]).replace(/[^a-z0-9]/g, "").indexOf(typed.replace(/[^a-z0-9]/g, "")) === 0) { setMenuActive(j); break; } }
+    }
+  });
+  menuEl.addEventListener("pointermove", function (e) { var r = e.target.closest(".dm-o"); if (r) setMenuActive(menuRows.map(function (x) { return x.el; }).indexOf(r)); });
+  menuEl.addEventListener("pointerdown", function (e) { e.preventDefault(); });
+  menuEl.addEventListener("click", function (e) { var r = e.target.closest(".dm-o"); if (r) chooseDeck(menuRows.map(function (x) { return x.el; }).indexOf(r)); });
+  document.addEventListener("pointerdown", function (e) { if (menuOpen && !menuEl.contains(e.target) && !pickBtn.contains(e.target)) closeDeckMenu(); });
+  pickBtn.addEventListener("blur", function () { setTimeout(function () { if (menuOpen && document.activeElement !== pickBtn) closeDeckMenu(); }, 120); });
+
   /* ---------- the single example ---------- */
   var EX = [
     function (n) { return "prob(" + n + ", kept_seven, in_hand(budew), P)."; },
@@ -763,9 +953,10 @@
     function (n) { return "prob(" + n + ", on_the_draw, in_play(budew), reach_basic(budew), P)."; }
   ];
   var exI = 0;
-  function paintExample() { exampleBtn.textContent = "Insert example: " + EX[exI](nameEl.value || "riley"); }
+  function exampleDeck() { return view === "mine" ? (nameEl.value || "mine") : view; }
+  function paintExample() { exampleBtn.textContent = "Insert example: " + EX[exI](exampleDeck()); }
   exampleBtn.addEventListener("click", function () {
-    q.value = EX[exI](nameEl.value || "riley"); exI = (exI + 1) % EX.length; paintExample(); autosize(); q.focus();
+    q.value = EX[exI](exampleDeck()); exI = (exI + 1) % EX.length; paintExample(); autosize(); q.focus();
   });
   nameEl.addEventListener("input", paintExample);
 
@@ -780,32 +971,47 @@
     });
     if (S.entries.length) $("tab-n").textContent = "(" + S.entries.length + ")";
   }
-  function start(deck, firstRun) {
+  function start(deck, firstRun, savedView) {
     nameEl.value = deck.name; deckEl.value = deck.text;
-    validName(); paintLines(); paintCount(); paintExample(); restore(); paintChips();
+    validName(); paintLines(); paintCount(); restore(); paintChips();
+    // First visit: the example deck Riley is on show, the player's own deck is blank and one click away.
+    // A returning player lands on what they last looked at; a draft is always recovered as typed.
+    var draft = !!deck.text.trim();
+    setView(savedView === "mine" || (savedView && libDeckById(savedView)) ? savedView : (draft ? "mine" : "riley"));
+    patchMineOptions(); paintEmpty();
     requestAnimationFrame(function () { relayoutAll(); });
     doCheck();
     var phone = window.matchMedia("(max-width: 820px)").matches;
-    // A first visit on a phone opens on the moments, not on an empty list editor.
+    // A first visit on a phone opens on the way in (the Queries tab), not on an editor.
     tab(firstRun && phone ? "console" : "list");
-    if (!phone && !firstRun) q.focus();
+    if (!phone && !firstRun && view === "mine") q.focus();
     if (!firstRun) scrollEl.scrollTop = scrollEl.scrollHeight;
   }
-  fetch("/api/riley").then(function (r) { return r.json(); }).then(function (r) {
-    RILEY = r;
+  // The saved draft, exactly as typed, including an unfinished or invalid one. The old built-in sample
+  // (an unmodified copy of Riley's list) is not the player's work, and a name that is now an example
+  // deck's gets a suffix so the player's list and the example never answer to the same word.
+  function savedDraft() {
     var saved = null; try { saved = JSON.parse(get("dl.deck") || "null"); } catch (e) {}
-    var hadState = !!get("dl.state.v2"), firstRun = !(saved && saved.text) && !hadState;
-    // The story data loads first so saved story cards and their runs restore with their lists.
-    return Stories.load().catch(function () { /* no stories: the workspace works as before */ }).then(function () {
-      start(saved && saved.text ? saved : r, firstRun);
-      if (Stories.ready()) {
-        Stories.gallery(momentList, startStory);
-        moments.hidden = false;
-        moments.open = S.entries.length === 0 || get("dl.moments") === "1";
-        paintMine();
-      }
-    });
+    if (!saved || typeof saved.text !== "string") return { name: "mine", text: "" };
+    var riley = libDeckById("riley"), name = typeof saved.name === "string" && saved.name ? saved.name : "mine";
+    if (riley && name === "riley" && saved.text.trim() === riley.text.trim()) return { name: "mine", text: "" };
+    if (libIds().indexOf(name) >= 0) name += "_mine";
+    return { name: name, text: saved.text };
+  }
+  // The data loads first so saved story cards, their runs and the example decks restore together.
+  Stories.load().catch(function () { /* no data: the workspace works as before, with the player's list only */ }).then(function () {
+    var hadState = !!get("dl.state.v2"), draft = savedDraft();
+    var firstRun = !hadState && !draft.text.trim();
+    start(draft, firstRun, get("dl.view"));
+    if (Stories.ready()) {
+      Stories.gallery(momentList, startStory);
+      buildDeckGrid(); setView(view);
+      moments.hidden = false; decksGrid.hidden = false;
+      moments.open = S.entries.length === 0 || get("dl.moments") === "1";
+      decksGrid.open = get("dl.decks") === "1";
+      paintEmpty(); paintMine();
+    }
   });
   fetch("/api/engine").then(function (r) { return r.json(); }).then(function (r) { if (r.commit) $("engine").textContent = "Exact engine " + r.commit + " · Standard 2026-11-28"; });
-  window.__lab = { animating: function () { return animOn; }, run: run, state: function () { return S; }, stages: function () { return stages; }, startStory: startStory, mineDeck: mineDeck };
+  window.__lab = { animating: function () { return animOn; }, run: run, state: function () { return S; }, stages: function () { return stages; }, startStory: startStory, mineDeck: mineDeck, setView: setView, view: function () { return view; }, libIds: libIds };
 })();

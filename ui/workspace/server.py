@@ -266,13 +266,22 @@ def api_run(body):
     result["raw"] = [deck_tok.sub(name, l) for l in qseg["out"]]
     return result
 
-def load_stories():
-    """data/stories.json with each deck's registered list text (data/decks/<file>) attached."""
-    with open(os.path.join(ROOT, "data", "stories.json"), encoding="utf-8") as f:
+def load_collection():
+    """data/collection.json (the example decks) with each deck's list text attached. A deck's file is
+    read from data/decks, or from data/ when the entry says dir: data (Riley's list lives there)."""
+    with open(os.path.join(ROOT, "data", "collection.json"), encoding="utf-8") as f:
         data = json.load(f)
     for d in data["decks"]:
-        with open(os.path.join(ROOT, "data", "decks", os.path.basename(d["file"])), encoding="utf-8") as f:
+        folder = os.path.join(ROOT, "data") if d.get("dir") == "data" else os.path.join(ROOT, "data", "decks")
+        with open(os.path.join(folder, os.path.basename(d["file"])), encoding="utf-8") as f:
             d["text"] = f.read()
+    return data
+
+def load_stories():
+    """The story data plus the whole deck collection, so the workspace needs one request."""
+    with open(os.path.join(ROOT, "data", "stories.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    data["decks"] = load_collection()["decks"]
     return data
 
 def api_explain(body):

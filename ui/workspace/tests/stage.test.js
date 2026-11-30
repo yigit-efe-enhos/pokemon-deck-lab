@@ -49,8 +49,8 @@ async function idle(p) { await p.waitForFunction(() => !document.querySelector('
   let s = await S(e);
   check('riley sentence', s.sentence === 'With Riley’s deck, the probability that my kept opening hand contains Budew is 28.48%.', s.sentence);
   check('riley exact', s.out.includes('80997/284381'), s.out);
-  check('riley editable slots = real edits only', JSON.stringify(s.editable) === '["kept_seven","in_hand(budew)"]', s.editable);
-  check('riley arrows at rest attach', (await arrowsAgree(e)).n === 2 && (await arrowsAgree(e)).bad.length === 0, await arrowsAgree(e));
+  check('riley editable slots = real edits only (the deck now has alternatives too)', JSON.stringify(s.editable) === '["riley","kept_seven","in_hand(budew)"]', s.editable);
+  check('riley arrows at rest attach', (await arrowsAgree(e)).n === 3 && (await arrowsAgree(e)).bad.length === 0, await arrowsAgree(e));
   await e.locator('.t[data-id="g0.2"]').hover(); await p.waitForTimeout(450);
   s = await S(e); check('hover opens menu', s.menuOpen && s.checked[0] === 'Budew', s);
   const dreepy = e.locator('.xq-opt', { hasText: 'Dreepy' }).first();

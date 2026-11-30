@@ -18,8 +18,7 @@ and binds output variables to the evaluated values (exact fractions; percentages
 Hover or focus an outlined term (or tap it) to see its choices; arrow keys browse, Enter selects,
 Escape closes. A choice is re-validated by the engine against the alternatives it offered, applied
 to that occurrence, and evaluated; rapid choices are resent together and only the newest reply is
-shown. Only terms with a real alternative stay outlined: with only one list in the session the deck
-name has none, so name the editor list something other than `riley` to make the deck switchable.
+shown. Only terms with a real alternative stay outlined; the deck term always has some (see Decks below).
 
     ui/workspace/open.sh                          # restart an older server first: it lacks /api/explain
     raco test tests/explain.rkt                   # engine side: every form in examples/*.pdl and more
@@ -123,10 +122,8 @@ list that cannot be imported is skipped and reported as `deckIssues`.
 
 ### Source notes (read before trusting a list)
 
-- The three lists were read from the sources named in `data/stories.json` and each file's header.
-  Both Limitless sites agree on every name and count for the two Worlds lists, but show different
-  printings (for example Dreepy `TWM 128` against `ASC 158`). Neither page says its printings are the
-  ones registered at the event, so printings are as displayed and only names and counts are relied on.
+- The story lists are part of the example-deck collection; see "Example decks" below for what is and is
+  not confirmed about every list.
 - Andrew's NAIC and Worlds lists differ in four cards, not two: Budew 1 to 2 and Ultra Ball 4 to 3, and
   also Psychic Energy 4 to 3 and Darkness Energy 2 to 3. The energy swap does not change any kept-seven
   Budew or Ultra Ball probability (those depend only on deck size, copies and Basic Pokémon).
@@ -153,3 +150,56 @@ hover, keyboard and touch. Turning it off during an introduction settles that in
 turning it on makes the next query animate, even one that was animated before.
 
     node ui/workspace/tests/motion.test.js       # both modes, mid-introduction, persistence (own server)
+
+## Two ways in, and decks
+
+**First visit.** The Queries pane opens on two doors, **Use my own deck** and **Explore example decks**
+(on a phone the Queries tab opens first), with the Worlds moments directly beneath and in the bar
+(`Worlds moments`, `Example decks`). The doors go away once there are answers on the page; the deck
+dropdown and the bar buttons stay.
+
+- **Use my own deck** shows a genuinely blank editor, focused, with the format in its placeholder. The
+  player's text and name are saved on every keystroke, so a draft that is unfinished or invalid is
+  recovered exactly as typed after a reload. Nothing here ever clears it.
+- **Explore example decks** opens the collection; picking a deck shows its list read-only with its
+  event, place, source and what is and is not confirmed, and asks the first question about it.
+
+**The deck dropdown** at the top of the editor (`DECK  Dragapult · Riley McKay ▾`) chooses what the
+editor pane shows: *My deck* (the player's own text, editable) or any example deck (read-only). Choosing
+an example never touches the player's text. Keyboard: arrows, Home/End, Enter, Escape, type-ahead.
+
+**The deck inside a question.** Every question's deck term lists *my list* first, then every example
+deck. Switching it changes only the deck: the rest of the question and the other choices stay, so the
+effect of the deck alone is visible. A legitimate zero is shown as zero (Diego's Alakazam list holds no
+Budew: 0.00%, checked by Lean) and a question with no solutions says `false`. *My list* follows the
+editor live, even on a question asked earlier: ready, or shown but disabled with the reason (`empty`,
+`28 of 60 cards`, `1 row the engine can't read`); a list pasted or finished afterwards becomes choosable
+without asking again. Asking about an unusable list says why instead of "no deck named".
+
+An example deck's id cannot be the player's list name (the field says so); an older saved list that used
+one gets a `_mine` suffix, and an unmodified copy of the old built-in Riley sample is not treated as the
+player's work. Engine side: `bin/pdl explain` takes `decks` with `lazy: true` (registered, imported only
+when a query names them, so the whole collection costs nothing per question), `deckChoices` (order and
+membership of the deck slot) and reports a list it cannot use as a disabled choice with its reason.
+
+## Example decks
+
+`data/collection.json` lists twelve sourced decks across nine archetypes (Dragapult, Alakazam
+Dudunsparce, Crustle, Basic Box, N's Zoroark, Hydrapple, Slowking, Mega Excadrill, Raging Bolt Ogerpon);
+the lists are in `data/decks/` (Riley's stays in `data/riley.txt`). Each has a name, archetype, player,
+event, date, place and source link, and states two things separately:
+
+| | meaning |
+| --- | --- |
+| **Card counts: confirmed** | Two pages on Limitless (the Worlds decklists page and that player's Limitless Labs page) agree on every card name and quantity, and it is 60 cards. Two views of one source: this guards against a parsing or page error, not a wrong registration. *Single source* is said when only one page was read (Riley's, and Andrew's NAIC list). |
+| **Printings: unverified** | Always. No page says which printings were registered, and the two often disagree (2 to 8 cards per deck). Answers depend only on names and counts, so a printing choice never changes one. |
+
+All twelve import and finalize on the supported catalog (every printing eligible, at least one Basic).
+
+    python3 tools/fetch_collection.py            # rebuild the Worlds lists and the manifest (needs network once)
+    python3 tools/fetch_collection.py --check    # compare with the committed files
+    raco test tests/collection.rkt               # the collection against the catalog and the engine
+    node ui/workspace/tests/decks.test.js        # both ways in, the journey, desktop and phone (own server)
+
+Adding a deck is an entry in the tool's list (or, for a one-off, in `data/collection.json` with its file in
+`data/decks/`); the dropdown, the grid, the menus and the tests pick it up.

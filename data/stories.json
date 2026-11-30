@@ -1,44 +1,6 @@
 {
   "version": 1,
-  "note": "Moments from real matches, as data. A deck is a registered list in data/decks. A story step names a question as a DSL template with {slots}; the workspace fills the slots, runs the query on the normal engine path, and lets the player switch any slot or try it on their own list. Add a story or a deck here and the workspace picks it up; no code changes.",
-  "decks": [
-    {
-      "id": "andrew_naic",
-      "label": "Andrew’s NAIC list",
-      "note": "NAIC · 17th",
-      "file": "andrew-hedrick-naic-2026.txt",
-      "player": "Andrew Hedrick",
-      "event": "International Championship New Orleans (NAIC), June 2026",
-      "source": {
-        "label": "Limitless Labs decklist",
-        "url": "https://labs.limitlesstcg.com/0070/player/3196/decklist"
-      }
-    },
-    {
-      "id": "andrew_worlds",
-      "label": "Andrew’s Worlds list",
-      "note": "Worlds · 1st",
-      "file": "andrew-hedrick-worlds-2026.txt",
-      "player": "Andrew Hedrick",
-      "event": "World Championships 2026",
-      "source": {
-        "label": "Worlds decklists",
-        "url": "https://limitlesstcg.com/tournaments/515/decklists"
-      }
-    },
-    {
-      "id": "brent_worlds",
-      "label": "Brent’s Worlds list",
-      "note": "Worlds · 3rd",
-      "file": "brent-tonisson-worlds-2026.txt",
-      "player": "Brent Tonisson",
-      "event": "World Championships 2026",
-      "source": {
-        "label": "Worlds decklists",
-        "url": "https://limitlesstcg.com/tournaments/515/decklists"
-      }
-    }
-  ],
+  "note": "Moments from real matches, as data. Decks are in data/collection.json (lists in data/decks). A story step names a question as a DSL template with {slots}; the workspace fills the slots, runs the query on the normal engine path, and lets the player switch any slot or try it on their own list. Add a story or a deck and the workspace picks it up; no code changes.",
   "stories": [
     {
       "id": "andrew-second-budew",

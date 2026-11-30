@@ -12,11 +12,15 @@
 
 (define-runtime-path root "..")
 (define data (call-with-input-file (build-path root "data" "stories.json") read-json))
-(define decks (hash-ref data 'decks))
+(define decks (hash-ref (call-with-input-file (build-path root "data" "collection.json") read-json) 'decks))
 (define stories (hash-ref data 'stories))
 (define (deck-by-id id) (findf (lambda (d) (equal? (hash-ref d 'id) id)) decks))
-(define (deck-text d) (file->string (build-path root "data" "decks" (hash-ref d 'file))))
-(define (request-decks) (for/list ([d decks]) (hasheq 'name (hash-ref d 'id) 'text (deck-text d) 'label (hash-ref d 'label) 'note (hash-ref d 'note))))
+(define (deck-text d)
+  (file->string (if (equal? (hash-ref d 'dir #f) "data") (build-path root "data" (hash-ref d 'file)) (build-path root "data" "decks" (hash-ref d 'file)))))
+;; only the lists these stories use, so each question imports what it needs
+(define story-decks (remove-duplicates (append-map (lambda (s) (hash-ref s 'decks)) stories)))
+(define (request-decks) (for/list ([d decks] #:when (member (hash-ref d 'id) story-decks))
+                          (hasheq 'name (hash-ref d 'id) 'text (deck-text d) 'label (hash-ref d 'label) 'note (hash-ref d 'note))))
 
 (define (fill template bind)
   (for/fold ([s template]) ([(k v) (in-hash bind)]) (string-replace s (format "{~a}" k) v)))
