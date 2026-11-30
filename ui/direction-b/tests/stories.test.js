@@ -13,7 +13,7 @@ function check(name, ok, info) { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 const freePort = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 async function server() {
   const port = await freePort(), env = Object.assign({}, process.env, { PORT: String(port) }); delete env.PDL_OPENING_EVAL;
-  const proc = spawn('python3', [path.join(ROOT, 'ui/workspace/server.py')], { cwd: ROOT, env, stdio: 'ignore' });
+  const proc = spawn('python3', [path.join(ROOT, 'ui/direction-b/server.py')], { cwd: ROOT, env, stdio: 'ignore' });
   const url = 'http://127.0.0.1:' + port + '/';
   for (let i = 0; i < 200; i++) { try { if ((await fetch(url + 'api/stories')).ok) break; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
   return { url, stop: () => proc.kill() };
@@ -34,11 +34,17 @@ const read = e => e.evaluate(li => ({
   trail: [...li.querySelectorAll('.story-trail tr')].slice(1).map(r => [...r.children].map(c => c.textContent.trim()).join(' | '))
 }));
 async function pick(p, e, role, optionText, { browseFirst = false } = {}) {
+  // B: the pinned prompt covers the foot of the stage, so bring the term to the top first (a menu opens below its term)
+  await e.locator('.t.r-' + role + '.edt').first().evaluate(n => n.scrollIntoView({ block: 'start' })); await p.waitForTimeout(120);
   await e.locator('.t.r-' + role + '.edt').first().hover(); await p.waitForTimeout(420);
   const opt = e.locator('.xq-opt', { hasText: optionText }).first();
   await opt.scrollIntoViewIfNeeded();
   const bb = await opt.boundingBox();
-  await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 10 }); await p.waitForTimeout(300);
+  // B: the stage is narrower, so a straight line from the term to the option can cross a neighbouring term and open its menu;
+  // go into the menu directly under the term first, then down to the option
+  const tb = await e.locator('.t.r-' + role + '.edt').first().boundingBox(), mb = await e.locator('.xq-menu:not([hidden])').first().boundingBox();
+  if (tb && mb) await p.mouse.move(Math.min(Math.max(tb.x + tb.width / 2, mb.x + 8), mb.x + mb.width - 8), mb.y + 6, { steps: 6 });
+  await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 8 }); await p.waitForTimeout(300);
   let seen = null; if (browseFirst) seen = await read(e);
   await opt.click(); await settle(p);
   return seen;

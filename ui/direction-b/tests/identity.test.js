@@ -19,7 +19,7 @@ async function fresh(b, opts = {}) {
   return p;
 }
 async function useMine(p, name, text) {
-  await p.click('#door-own'); await p.fill('#deck-name', name); await p.fill('#deck', text);
+  await p.evaluate(() => window.__lab.setView('mine')); await p.fill('#deck-name', name); await p.fill('#deck', text);
   await p.waitForFunction(() => !/Checking the list/.test(document.getElementById('issues').textContent), null, { timeout: 30000 }); await p.waitForTimeout(200);
 }
 async function waitIdle(p, n) {
@@ -99,16 +99,17 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   const whyTexts = await p.$$eval('.entry', es => es.filter(li => li.querySelector('.exact')).map(li => li.querySelector('.xq-out').innerText));
   check('3d the answers name list r1 and list r2', whyTexts.some(t => /list r1/.test(t)) && whyTexts.some(t => /list r2/.test(t)), whyTexts.map(t => t.slice(-90)));
   const first = p.locator('.entry').first();
-  await first.getByRole('button', { name: /Show the counting for P on mine.*list r1/ }).click();
-  await e.getByRole('button', { name: /Show the counting for P on mine.*list r2/ }).click();
-  for (const en of [first, e]) {
+  // B: one Lean disclosure per value; the counting lives inside its Why? panel, and one answer shows at a time (rail)
+  for (const [en, which] of [[first, 'last'], [e, 'first']]) {
+    await p.locator('.rail-i')[which]().click(); await p.waitForTimeout(200);
+    const w = en.locator('.lc-why').first(); if ((await w.getAttribute('aria-expanded')) !== 'true') await w.click();
     await en.getByText('Source deck text', { exact: true }).click();
     await en.getByText('Resolved counting inputs', { exact: true }).click();
   }
-  const inputs = await Promise.all([first, e].map(en => en.locator('.counting .deck-input').textContent()));
-  const resolved = await Promise.all([first, e].map(en => en.locator('.counting .resolved-input').textContent()));
+  const inputs = await Promise.all([first, e].map(en => en.locator('.lc-counting .deck-input').textContent()));
+  const resolved = await Promise.all([first, e].map(en => en.locator('.lc-counting .resolved-input').textContent()));
   check('3e both counting panels show their exact deck text while the editor is on r2', inputs[0] === diego && inputs[1] === swapped && await p.inputValue('#deck') === swapped);
-  const counts = await Promise.all([first, e].map(en => en.locator('.counting .expr').textContent()));
+  const counts = await Promise.all([first, e].map(en => en.locator('.lc-counting .expr').textContent()));
   check('3f both panels show the resolved printings and matching hand count', !resolved[0].includes('mee_15') && resolved[1].includes('mee_15 ×1') &&
     counts.every(t => {
       const matches = /\n= ([\d,]+) \/ ([\d,]+)/.exec(t);
@@ -127,9 +128,9 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   if (panels.length) check('4b each Lean panel names its own deck', panels.length === 2 && /Diego/.test(panels[0]) && !/Andrew/.test(panels[0]) && /Andrew/.test(panels[1]) && !/Diego/.test(panels[1]), panels.map(t => t.slice(0, 160)));
   else console.log('SKIP 4b (no Lean checker on this server)');
   check('4c the footer names both decks', /Diego.*and.*Andrew/.test(s.text), s.text.slice(-120));
-  for (const button of await e.locator('.xq-why').all()) await button.click();
+  for (const button of await e.locator('.lc-why').all()) if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();      // B: the counting is inside each value's own Why? panel
   for (const detail of await e.getByText('Resolved counting inputs', { exact: true }).all()) await detail.click();
-  const both = await e.locator('.counting:not([hidden])').allInnerTexts();
+  const both = await e.locator('.lc-counting').allInnerTexts();
   check('4d each counting panel uses its own deck and selector flags', both.length === 2 &&
     /Diego/.test(both[0]) && !/asc_16/.test(both[0]) && /Andrew/.test(both[1]) && /asc_16 ×2  1/.test(both[1]), both.map(t => t.slice(0, 190)));
   await p.close();
@@ -165,7 +166,7 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   p = await fresh(b);
   const rileyText = deck('riley').text.replace(/^2 Budew ASC 16/m, '2 Budeq ASC 16');
   await useMine(p, 'mine', rileyText);
-  check('7a the row is marked in the editor', (await p.locator('#gutter .note').count()) === 1 && /Budew/.test(await p.textContent('#issues')), await p.textContent('#issues'));
+  check('7a B: the typo is a squiggle under the word, with no row fill or gutter mark', (await p.locator('.squig').count()) === 1 && (await p.locator('#gutter .note, #bands .note').count()) === 0, await p.textContent('#issues'));
   check('7b the pasted text is unchanged', (await p.inputValue('#deck')) === rileyText);
   e = await ask(p, 'prob(mine, kept_seven, in_hand(budew), P).');
   s = await info(e);
@@ -173,7 +174,7 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   check('7d the answer is for Budew (two copies)', s.exact[0] === '80997/284381', s.exact);
   check('7e the pasted text is still unchanged', (await p.inputValue('#deck')) === rileyText);
   const corrections = await p.locator('#issues .deck-correction, .entry .deck-correction').evaluateAll(ns => ns.map(n => [n.dataset.original, n.dataset.resolved, n.dataset.printing, n.dataset.row]));
-  check('7f the editor and answer expose original and resolved text for the correction', corrections.length === 2 &&
+  check('7f B: the answer still exposes original and resolved text for the correction', corrections.length === 1 &&
     corrections.every(c => c.join('|') === 'Budeq|Budew|ASC 16|2 Budeq ASC 16'), corrections);
   check('7g row import and Standard checks are labeled separately', /All rows read/.test(await p.textContent('#issues .ok')) && /60 cards.*Basic Pokémon.*copy limits.*ACE SPEC.*Radiant Pokémon.*Standard catalog/.test(await p.textContent('#issues .check-scope')));
 

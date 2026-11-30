@@ -369,5 +369,5 @@
     var w = el("div", "lc lc-wait", "Checking the new answer with Lean…"); w.setAttribute("role", "status");
     out.insertBefore(w, out.firstChild);
   }
-  window.LeanCheck = { build: build, indicator: indicator, innerLine: innerLine, clear: clear, percentOf: percentOf, question: question, model: model };
+  window.LeanCheck = { panelId: panelId, build: build, indicator: indicator, innerLine: innerLine, clear: clear, percentOf: percentOf, question: question, model: model };
 })();

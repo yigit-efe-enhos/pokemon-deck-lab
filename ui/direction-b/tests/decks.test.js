@@ -15,7 +15,7 @@ function check(name, ok, info) { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 const freePort = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 async function server() {
   const port = await freePort(), env = Object.assign({}, process.env, { PORT: String(port) }); delete env.PDL_OPENING_EVAL;
-  const proc = spawn('python3', [path.join(ROOT, 'ui/workspace/server.py')], { cwd: ROOT, env, stdio: 'ignore' });
+  const proc = spawn('python3', [path.join(ROOT, 'ui/direction-b/server.py')], { cwd: ROOT, env, stdio: 'ignore' });
   const url = 'http://127.0.0.1:' + port + '/';
   for (let i = 0; i < 200; i++) { try { if ((await fetch(url + 'api/stories')).ok) break; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
   return { url, stop: () => proc.kill() };

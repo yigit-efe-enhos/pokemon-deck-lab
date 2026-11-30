@@ -16,7 +16,7 @@ function freePort() { return new Promise(r => { const s = net.createServer().lis
 async function server(evaluator) {
   const port = await freePort(), env = Object.assign({}, process.env, { PORT: String(port) });
   if (evaluator === undefined) delete env.PDL_OPENING_EVAL; else env.PDL_OPENING_EVAL = evaluator;
-  const proc = spawn('python3', [path.join(ROOT, 'ui/workspace/server.py')], { cwd: ROOT, env, stdio: 'ignore' });
+  const proc = spawn('python3', [path.join(ROOT, 'ui/direction-b/server.py')], { cwd: ROOT, env, stdio: 'ignore' });
   const url = 'http://127.0.0.1:' + port + '/';
   for (let i = 0; i < 200; i++) { try { if ((await fetch(url + 'api/riley')).ok) break; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
   return { url, stop: () => proc.kill() };
@@ -145,7 +145,7 @@ const visiblePanels = e => e.evaluate(li => [...li.querySelectorAll('.lc-panel:n
     // ---- switching decks: old check cleared, new one computed for the other deck
     p = await page(b, real.url);
     const mine = RILEY.replace('2 Budew ASC 16', '1 Budew ASC 16').replace('3 Fire Energy MEE 10', '4 Fire Energy MEE 10');
-    await p.click('#door-own'); await p.fill('#deck-name', 'mine'); await p.fill('#deck', mine); await p.waitForTimeout(1500);
+    await p.evaluate(() => window.__lab.setView('mine')); await p.fill('#deck-name', 'mine'); await p.fill('#deck', mine); await p.waitForTimeout(1500);
     e = await ask(p, 'prob(mine, raw_seven, in_hand(budew), P).');
     check('deck: first deck checked (7/60)', (await out(e)).includes('7/60') && (await state(e)).some(t => /Checked by Lean/.test(t)), await out(e));
     await openWhy(e);

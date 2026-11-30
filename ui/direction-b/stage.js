@@ -356,6 +356,8 @@
       cancelAnimationFrame(raf);
       if (reduced()) { rest(); if (opts.onSentenceReady) opts.onSentenceReady(); return; }
       phase = "intro"; root.classList.add("intro"); delete root.dataset.ready;
+      // The intermediate row is only in the layout while it is being played through.
+      clearTimeout(collapseT); mid.style.cssText = ""; root.classList.remove("xq-static");
       measure();
       plan = schedule(terms, glue.length);
       makeActors();
@@ -376,11 +378,25 @@
         path.setAttribute("d", arrowD(ax, ay, bx, by)); path.style.opacity = "";
       });
     }
+    var collapseT = 0;
+    function collapseMid(smooth) {
+      if (root.classList.contains("xq-static")) return;
+      var h = mid.offsetHeight;
+      if (!smooth || h < 2) { clearTimeout(collapseT); mid.style.cssText = ""; root.classList.add("xq-static"); return; }
+      // the sentence has just appeared: close the empty row under it instead of jumping
+      mid.style.height = h + "px"; mid.style.overflow = "hidden";
+      mid.style.transition = "height .32s cubic-bezier(.2,.8,.2,1), margin-top .32s cubic-bezier(.2,.8,.2,1)";
+      void mid.offsetHeight; mid.style.height = "0px"; mid.style.marginTop = "0px";
+      clearTimeout(collapseT);
+      collapseT = setTimeout(function () { mid.style.cssText = ""; root.classList.add("xq-static"); relayout(); }, 360);
+    }
     function rest() {
       cancelAnimationFrame(raf); phase = "rest";
-      // Without animation the intermediate row and the room reserved for it are not in the layout.
-      root.classList.toggle("xq-static", reduced());
+      // At rest the intermediate row is never in the layout: it only exists to play the intro through. Leaving it
+      // reserved made a settled answer keep a hidden row (335 px for a long query) between the code and the sentence.
+      var wasIntro = root.classList.contains("intro");
       root.classList.remove("intro", "flipping"); en.classList.remove("hide-ph");
+      collapseMid(wasIntro && !reduced());
       actors.textContent = ""; actors.style.visibility = "";
       glue.forEach(function (s) { s.style.clipPath = ""; s.style.opacity = ""; });
       terms.forEach(function (T) {

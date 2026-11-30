@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="dir.css">
 </head>
 <body>
+<div class="open-b" id="opening" aria-hidden="true"><i class="ob-top"></i><i class="ob-bot"></i><b class="ob-seam"></b><u class="ob-lens"></u></div>
+<script>try{var __a=localStorage.getItem("dl.animate");if(__a==="0"||(__a===null&&matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.dataset.motion="off"}catch(e){}</script>
 <header class="top">
   <span class="lens" aria-hidden="true"><i></i></span><span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
   <h1>Deck Lab</h1>
@@ -57,7 +59,7 @@
       <button type="button" class="quiet" id="clear">Clear transcript</button>
     </div>
     <div class="stage-wrap">
-    <aside class="rail" id="rail" aria-label="Questions asked this session" hidden></aside>
+    <aside class="rail" id="rail" aria-label="Questions asked this session"></aside>
     <div class="scroll" id="scroll">
       <section class="welcome" id="welcome" aria-labelledby="welcome-h" hidden>
         <h2 id="welcome-h">Ask exact questions about a Pokémon TCG deck</h2>

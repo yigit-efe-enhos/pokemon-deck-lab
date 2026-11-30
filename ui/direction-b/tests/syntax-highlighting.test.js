@@ -27,7 +27,7 @@ async function startServer() {
       listener.close(error => error ? reject(error) : resolve(port));
     });
   });
-  const server = spawn(process.env.PYTHON || 'python3', ['ui/workspace/server.py'], {
+  const server = spawn(process.env.PYTHON || 'python3', ['ui/direction-b/server.py'], {
     cwd: ROOT,
     env: { ...process.env, PORT: String(port), PDL_OPENING_EVAL: '', PYTHONDONTWRITEBYTECODE: '1' },
     stdio: ['ignore', 'ignore', 'pipe'],

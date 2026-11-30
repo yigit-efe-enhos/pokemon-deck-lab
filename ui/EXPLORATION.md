@@ -33,3 +33,14 @@ Lean checks need `lean/.lake` (gitignored; link it from a built checkout).
 * Existing `ui/workspace/tests/*` were not re-pointed at the copies; several assert text these directions deliberately remove.
 * In B, reopening swaps the stage, so "row stays put" is not meaningful there (the rail item stays; the stage changes).
 * A's compressed rows come after a column-reverse transcript; keyboard order inside the transcript therefore reads oldest to newest while the screen reads newest first.
+
+## B polish round (direction-b only; A stays frozen at 63efbc4)
+
+* Welcome sections (Andrew card, Worlds moments, Example decks) live in `#start` and step aside once you type, run, or restore a session with history or a deck draft. Header links bring them back above the stage; "Hide" dismisses them.
+* Gap fix: `stage.js` now takes the hidden intermediate row out of the layout when the intro finishes (it used to stay reserved, 335 px for the long Andrew query, and Animate off never touched settled entries).
+* Deck spellcheck: a resolved typo is an amber squiggle under the differing word, a compact suggestion on hover, caret or tap, Alt+Enter / Ctrl+. to accept. Conflicts such as "Dreepy ASC 16" keep the red row, gutter mark and Fix message.
+* Mascot: an original owl (no Pokémon art is licensed for reuse). Starts at once on Run, Ctrl/Cmd+Enter and outlined-term reruns, finishes a stride and settles; static under reduced motion; its slot is always reserved.
+* One Lean disclosure per value: "Checked by Lean · Why?"; the counting (fraction, inputs, deck revision) is inside that panel.
+* Opening is in the HTML from first paint (about 1.25 s) and replays on every refresh.
+
+Known gaps: `tests/stories.test.js` aborts after 18 of 49 checks at the "pick Andrew's NAIC list" hover step (not caused by `stage.js`; the unmodified baseline passes that sequence); `tests/decks.test.js` asserts the removed welcome doors and was not run. Story cards stack above their answer in the stage.

@@ -15,7 +15,7 @@ function check(name, ok, info) { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 const freePort = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 async function server() {
   const port = await freePort(), env = Object.assign({}, process.env, { PORT: String(port) }); delete env.PDL_OPENING_EVAL;
-  const proc = spawn('python3', [path.join(ROOT, 'ui/workspace/server.py')], { cwd: ROOT, env, stdio: 'ignore' });
+  const proc = spawn('python3', [path.join(ROOT, 'ui/direction-b/server.py')], { cwd: ROOT, env, stdio: 'ignore' });
   const url = 'http://127.0.0.1:' + port + '/';
   for (let i = 0; i < 200; i++) { try { if ((await fetch(url + 'api/examples')).ok) break; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
   return { url, stop: () => proc.kill() };
@@ -62,7 +62,7 @@ const lastEntry = p => p.locator('.entry:not(.story-card)').last();
     // ============================================================ what the picker shows
     let p = await page(b, srv.url);
     check('the data is all here: 24 workspace examples, 7 recipes', WS.length === 24 && REC.length === 7);
-    check('three ways to open it are offered', (await p.locator('#ex-open').isVisible()) && (await p.locator('#example').isVisible()) && (await p.locator('#welcome-examples').isVisible()));
+    check('B: the Examples picker sits beside Run (the welcome link and prompt hint were removed as documentation)', await p.locator('#ex-open').isVisible());
     await openPicker(p);
     check('it asks the question the player has', /What can this language tell me about my deck\?/.test(await p.locator('.pk-sub').innerText()));
     const firstItem = await p.locator('.pk-item').first().getAttribute('data-id');
@@ -92,7 +92,7 @@ const lastEntry = p => p.locator('.entry:not(.story-card)').last();
     await p.keyboard.press('Escape'); check('Escape closes it and focus returns to where it was opened', !(await p.locator('#picker').evaluate(x => x.open)) && await p.evaluate(() => document.activeElement.id === 'ex-open'));
 
     // ---- keyboard
-    await openPicker(p, '#example');
+    await openPicker(p, '#ex-open');
     await p.locator('.pk-item[data-id="riley-basic-pairs"]').focus(); await p.keyboard.press('ArrowDown');
     check('arrow keys move through the examples and show each', (await p.locator('.pk-item:focus').getAttribute('data-id')) === 'riley-no-three-of-basic' && /exactly three times/.test(await p.locator('.pk-q').innerText()));
     await p.keyboard.press('Enter');

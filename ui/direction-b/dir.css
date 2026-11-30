@@ -48,32 +48,33 @@ main { padding: 0 10px 10px; gap: 0; background: var(--shell); grid-template-col
 @keyframes b-stage { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
 .ex-ctx { order: 0; }
 .welcome { display: none !important; }
-.andrew { order: 2; margin-top: 2rem; border-left-color: var(--shell); }
-.moments { order: 3; }
-.decks { order: 4; }
+.start { order: 2; }
+.andrew { border-left-color: var(--shell); }
 .prompt { order: 9; margin-top: auto; position: sticky; bottom: 0; z-index: 6; background: var(--screen); padding: .8rem 0 .9rem; border-top: 2px solid var(--shell); box-shadow: 0 -12px 14px -14px rgba(15, 23, 42, .5); }
 .prompt .pre { color: var(--shell); }
 .run { background: var(--shell); border-color: var(--shell-dark); }
 .run:hover { background: var(--shell-dark); }
 .newpill { background: var(--shell); bottom: 5.6rem; }
 .example, .keys, .empty { order: 10; }
-.runner { color: var(--shell); }
 
-/* opening: a device shell splits open; nothing in it takes a click, and the first key you press snaps it open */
-.open-b { position: fixed; inset: 0; z-index: 100; pointer-events: none; overflow: hidden; }
-.open-b i { position: absolute; left: 0; right: 0; height: 50.2%; transition: transform .6s cubic-bezier(.7, 0, .2, 1) .26s; }
+/* opening: in the page from the first paint, so a refresh always replays it; the first key you press snaps it open */
+.open-b { position: fixed; inset: 0; z-index: 100; pointer-events: none; overflow: hidden; animation: ob-failsafe 0s linear 4s forwards; }
+.open-b i { position: absolute; left: 0; right: 0; height: 50.2%; transition: transform .72s cubic-bezier(.7, 0, .2, 1) .3s; }
 .open-b .ob-top { top: 0; background: var(--shell); border-bottom: 8px solid #1b1b22; }
 .open-b .ob-bot { bottom: 0; background: #f5f6f8; border-top: 8px solid #1b1b22; }
 .open-b .ob-seam { position: absolute; left: 0; right: 0; top: 50%; height: 0; }
 .open-b .ob-lens { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; background: #fff; border: 8px solid #1b1b22; box-shadow: 0 0 0 6px #f5f6f8;
-  transition: opacity .25s .12s, transform .5s .12s; }
-.open-b .ob-lens::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: radial-gradient(circle at 36% 32%, #d9f0ff, #4aa7ff 55%, #1456b8); animation: ob-pulse .5s ease-in-out 1; }
+  transition: opacity .3s .22s, transform .7s .22s; }
+.open-b .ob-lens::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: radial-gradient(circle at 36% 32%, #d9f0ff, #4aa7ff 55%, #1456b8); animation: ob-pulse .5s ease-in-out 2; }
 .open-b.go .ob-top { transform: translateY(-102%); }
 .open-b.go .ob-bot { transform: translateY(102%); }
 .open-b.go .ob-lens { opacity: 0; transform: scale(1.5); }
 .open-b.skip i { transition-duration: .16s; transition-delay: 0s; }
 .open-b.skip .ob-lens { transition-duration: .1s; transition-delay: 0s; }
+html[data-motion="off"] .open-b { display: none; }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion="on"]) .open-b { display: none; } }
 @keyframes ob-pulse { 50% { filter: brightness(1.35); } }
+@keyframes ob-failsafe { to { visibility: hidden; } }
 
 /* a smaller laptop: the rail becomes a strip above the stage and the deck gives up some width */
 @media (max-width: 1180px) {
@@ -93,3 +94,10 @@ main { padding: 0 10px 10px; gap: 0; background: var(--shell); grid-template-col
   .rail-i { flex-basis: 9.5rem; }
   .newpill { bottom: 5rem; }
 }
+
+/* narrow: the strip only exists once there is something in it (it sits above the stage; the prompt stays pinned below) */
+@media (max-width: 1180px) { html:not(.has-rail) .rail { display: none; } }
+
+/* the term-edit menu opens over the pinned prompt, never under it; scrolling to an option leaves room for the prompt */
+.xq-menu, .xq-menu-line { z-index: 12; }
+.scroll { scroll-padding-bottom: 5.6rem; }

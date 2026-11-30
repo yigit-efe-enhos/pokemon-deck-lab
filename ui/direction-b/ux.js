@@ -8,6 +8,8 @@
      - the Budeq -> Budew correction animation, built from .deck-correction[data-original|data-resolved]
      - the Andrew Worlds decision card, which runs the real comparison, then hands the query to the editor
 
+   B only from here on (A stays frozen at the first checkpoint).
+
    References that shaped the behaviour (ideas only, no code copied):
      - xterm.js  BufferService.isUserScrolling: follow new output only if the user did not scroll away (MIT)
      - marimo    scroll-to-bottom pill: a small round floating button that appears only when needed (Apache-2.0)
@@ -124,7 +126,6 @@ window.UX = (function () {
         if (row) { row.setAttribute("aria-expanded", String(!c)); row.classList.toggle("open", !c); }
       });
     }
-    fixes();
   }
   function buildRail(list) {
     if (!rail) return;
@@ -141,7 +142,7 @@ window.UX = (function () {
       b.addEventListener("click", function () { delete li.dataset.fresh; setCurrent(li); });
       rail.appendChild(b);
     });
-    rail.hidden = list.length === 0;
+    rail.hidden = false;
     document.documentElement.classList.toggle("has-rail", list.length > 0);
   }
   new MutationObserver(function () { sync(); }).observe(transcript, { childList: true });
@@ -167,6 +168,7 @@ window.UX = (function () {
     delete ST.compact[idOf(li)];
     ST.cur = idOf(li);
     if (pill) pill.hidden = true;
+    if (startMode !== "hidden") setStart("hidden");
     if (opts.story) { sync(); return; }
     scroller.scrollTop = 0;       // the answer lands right under the prompt (A) or in the stage (B)
     sync();
@@ -199,82 +201,221 @@ window.UX = (function () {
     if (p.kbd && p.focusQ && document.activeElement !== q) q.focus({ preventScroll: true });   // keep typing
   }
 
-  /* ---------- the busy runner (original artwork; the pokebar sprites are not licensed for reuse) ---------- */
+  /* ---------- the busy mascot: an original little Prolog owl (no Pokémon art is licensed for reuse) ---------- */
+  var busyN = 0, startedAt = 0, settleT = 0, idleT = 0;
   function ensureRunner() {
     var r = $("runner"); if (r) return r;
-    r = el("span", "runner"); r.id = "runner"; r.hidden = true; r.setAttribute("role", "status");
-    r.innerHTML = '<svg viewBox="0 0 46 28" width="46" height="28" aria-hidden="true"><g class="rn-bob">' +
-      '<path class="rn-tail" d="M9 13C3 10 2 4 6 2c0 4 3 7 7 8z"/><ellipse class="rn-body" cx="22" cy="14" rx="11.5" ry="7"/>' +
-      '<circle class="rn-head" cx="34.5" cy="10" r="5.6"/><path class="rn-ear" d="M32 6 31 .8 36 4.2zM36 5.4 38.6 1.2 39.8 6.6z"/>' +
-      '<circle class="rn-eye" cx="36.4" cy="9.4" r="1.05"/>' +
-      '<g class="rn-legs a"><path d="M15 19l-5 6M29 19l5 5"/></g><g class="rn-legs b"><path d="M15 19l3 7M29 19l-2 7"/></g></g></svg>' +
-      '<span class="rn-t">Running</span>';
-    form.insertBefore(r, runBtn);
+    r = el("span", "runner"); r.id = "runner"; r.dataset.s = "idle"; r.setAttribute("role", "status");
+    r.innerHTML = '<svg viewBox="0 0 64 46" width="58" height="42" aria-hidden="true" focusable="false">' +
+      '<ellipse class="rn-shadow" cx="31" cy="43" rx="15" ry="2.2"/>' +
+      '<g class="rn-speed"><path d="M3 18h9M0 25h10M4 32h8"/></g>' +
+      '<g class="rn-lean"><g class="rn-bob">' +
+        '<path class="rn-tail" d="M14 27 5 31 13 34z"/>' +
+        '<ellipse class="rn-body" cx="32" cy="24" rx="16" ry="15"/>' +
+        '<path class="rn-tuft" d="M22 11 24 3 30 9zM42 11 40 3 34 9z"/>' +
+        '<ellipse class="rn-belly" cx="35" cy="28" rx="9.5" ry="9.5"/>' +
+        '<g class="rn-card"><rect x="13" y="27" width="10" height="13" rx="1.6"/><circle cx="18" cy="31.5" r="1.7"/><path d="M15 36h6"/></g>' +
+        '<g class="rn-wing"><path d="M25 20c-9 1-13 9-9 17 7 2 14-3 15-10z"/></g>' +
+        '<g class="rn-eyes"><circle class="rn-eye-w" cx="31" cy="17" r="5.1"/><circle class="rn-eye-w" cx="43" cy="17" r="5.1"/>' +
+          '<circle class="rn-pupil" cx="33" cy="17.4" r="2.5"/><circle class="rn-pupil" cx="45" cy="17.4" r="2.5"/>' +
+          '<path class="rn-brow" d="M25 10.6 35 14.2M50 10.6 39.5 14.2"/></g>' +
+        '<path class="rn-beak" d="M37.5 20.5 41.5 20.5 39.5 25.5z"/>' +
+        '<g class="rn-foot a"><path d="M27 38.5h7l-1.2 4.2h-5.6z"/></g>' +
+        '<g class="rn-foot b"><path d="M37 38.5h7l-1.2 4.2h-5.6z"/></g>' +
+      '</g></g></svg><span class="sr"></span>';
+    var form2 = $("prompt-form"); form2.insertBefore(r, $("run"));
     return r;
   }
+  ensureRunner();
+  function toIdle(r) { r.dataset.s = "idle"; r.querySelector(".sr").textContent = ""; }
+  // Starts at once (no delay) so the click visibly registered; when the result is placed the owl finishes its stride and settles.
   function busy(on) {
-    clearTimeout(busyTimer);
     var r = ensureRunner();
-    if (on) busyTimer = setTimeout(function () { r.hidden = false; }, 150);
-    else r.hidden = true;
-  }
-
-  /* ---------- opening ---------- */
-  function arrive(firstRun) {
-    var list = entries(); list.forEach(function (li, i) { if (i < list.length - 1) ST.compact[idOf(li)] = 1; });
-    ST.cur = list.length ? idOf(list[list.length - 1]) : null;
-    sync();
-    scroller.scrollTop = 0;
-    if (reduced()) return;
-    var root = document.documentElement;
-    if (DIR === "b") {
-      var o = el("div", "open-b"); o.setAttribute("aria-hidden", "true");
-      o.innerHTML = '<i class="ob-top"></i><i class="ob-bot"></i><b class="ob-seam"></b><u class="ob-lens"></u>';
-      document.body.appendChild(o);
-      var kill = function () { o.classList.add("skip"); setTimeout(function () { o.remove(); }, 260); document.removeEventListener("keydown", kill, true); };
-      document.addEventListener("keydown", kill, true);
-      requestAnimationFrame(function () { o.classList.add("go"); });
-      setTimeout(function () { o.remove(); document.removeEventListener("keydown", kill, true); }, 1100);
-    } else {
-      root.classList.add("intro-a");
-      setTimeout(function () { root.classList.remove("intro-a"); }, 1000);
+    if (on) {
+      busyN++;
+      if (busyN === 1) {
+        clearTimeout(settleT); clearTimeout(idleT);
+        r.dataset.s = "run"; startedAt = performance.now(); r.querySelector(".sr").textContent = "Running the query";
+      }
+      return;
     }
+    busyN = Math.max(0, busyN - 1);
+    if (busyN > 0) return;
+    if (reduced()) { settleT = setTimeout(function () { toIdle(r); }, Math.max(0, 500 - (performance.now() - startedAt))); return; }
+    var bob = r.querySelector(".rn-bob"), done = false;
+    function settle(ev) {
+      if (ev && ev.target !== bob) return;      // the wing and feet iterate faster and bubble up
+      if (done) return; done = true; bob.removeEventListener("animationiteration", settle);
+      clearTimeout(settleT); r.dataset.s = "settle"; idleT = setTimeout(function () { toIdle(r); }, 700);
+    }
+    bob.addEventListener("animationiteration", settle);
+    settleT = setTimeout(settle, 700);
   }
 
-  /* ---------- Budeq -> Budew: the correction, animated on the affected row ---------- */
-  function fixes() {
-    [].forEach.call(document.querySelectorAll(".entry .deck-correction:not([data-fx])"), function (node) {
-      node.dataset.fx = "1";
-      var o = node.dataset.original || "", r = node.dataset.resolved || "", row = (node.dataset.row || "").trim(), line = parseInt(node.dataset.line, 10) || 0;
-      var chip = el("span", "fix-chip"); chip.innerHTML = "<s></s><i>→</i><b></b>";
-      chip.firstChild.textContent = o; chip.lastChild.textContent = r;
-      var mini = el("span", "fix-row"); mini.setAttribute("aria-hidden", "true");
-      var at = row.indexOf(o);
-      mini.appendChild(document.createTextNode(at >= 0 ? row.slice(0, at) : ""));
-      var word = el("span", "fix-w"); mini.appendChild(word);
-      mini.appendChild(document.createTextNode(at >= 0 ? row.slice(at + o.length) : ""));
-      var n = Math.max(o.length, r.length);
-      for (var i = 0; i < n; i++) { var c = el("span", "fx-c", o[i] || " "); word.appendChild(c); }
-      node.insertBefore(mini, node.firstChild); node.insertBefore(chip, mini);
-      if (reduced()) { mini.hidden = true; word.textContent = r; return; }
-      [].forEach.call(word.children, function (c, i) {
-        if ((o[i] || "") === (r[i] || "")) return;
-        setTimeout(function () { c.classList.add("flip"); setTimeout(function () { c.textContent = r[i] || ""; c.classList.add("ok"); }, 180); }, 500 + i * 90);
-      });
-      setTimeout(function () { word.classList.add("done"); }, 1100);
-      setTimeout(function () { mini.classList.add("fold"); }, 2300);
-      flashRow(line, row);
-    });
+  /* ---------- the working view: welcome sections step aside once you start ---------- */
+  var start = null, startMode = "auto";
+  function buildStart() {
+    start = el("div", "start"); start.id = "start";
+    var h = el("div", "start-h"); h.appendChild(el("span", null, "Start here"));
+    var x = el("button", "start-x", "Hide"); x.type = "button"; x.setAttribute("aria-label", "Hide these sections to give the workspace the room");
+    x.addEventListener("click", function () { setStart("hidden"); });
+    h.appendChild(x); start.appendChild(h);
+    scroller.insertBefore(start, $("moments") || null);
+    ["moments", "decks-grid"].forEach(function (id) { var n = $(id); if (n) start.appendChild(n); });
   }
-  function flashRow(line, row) {
-    var deckEl = $("deck"), ed = $("ed");
-    if (!deckEl || !ed || !line || deckEl.hidden) return;
-    var text = (deckEl.value.split("\n")[line - 1] || "").trim();
-    if (text !== row) return;
-    var cs = getComputedStyle(deckEl), lh = parseFloat(cs.lineHeight) || 20, top = parseFloat(cs.paddingTop) + (line - 1) * lh - deckEl.scrollTop;
-    if (top < 0 || top > deckEl.clientHeight - lh) return;     // out of view: leave the editor where it is
-    var f = el("div", "fix-flash"); f.style.top = top + "px"; f.style.height = lh + "px";
-    ed.appendChild(f); setTimeout(function () { f.remove(); }, 2200);
+  function setStart(mode, quiet) {
+    if (!start) return;
+    var anchor = !quiet && (transcript.querySelector(":scope > .entry.current") || form);
+    var y0 = anchor ? anchor.getBoundingClientRect().top : 0;
+    startMode = mode;
+    start.classList.toggle("hide", mode === "hidden");
+    start.classList.toggle("pin", mode === "pinned");
+    document.documentElement.classList.toggle("working", mode === "hidden");
+    if (anchor && anchor.isConnected) hold(anchor, 260);
+    void y0;
+  }
+  // Header links are the deliberate way back to stories and example decks.
+  ["decks-btn", "moments-btn"].forEach(function (id) {
+    var b = $(id); if (b) b.addEventListener("click", function () { if (startMode === "hidden") setStart("pinned", true); }, true);
+  });
+  q.addEventListener("input", function () { if (q.value.trim() && startMode !== "hidden") setStart("hidden"); });
+
+  /* ---------- opening: the shell is in the page from the first paint and splits open when the app is ready ---------- */
+  var opened = false;
+  function openShell() {
+    var o = $("opening"); if (!o || opened) return; opened = true;
+    if (reduced()) { o.remove(); return; }
+    var kill = function () { o.classList.add("skip"); setTimeout(function () { o.remove(); }, 260); document.removeEventListener("keydown", kill, true); };
+    document.addEventListener("keydown", kill, true);
+    var wait = Math.max(0, 200 - performance.now());
+    setTimeout(function () { o.classList.add("go"); }, wait);
+    setTimeout(function () { o.remove(); document.removeEventListener("keydown", kill, true); }, wait + 1060);
+  }
+  function arrive(firstRun, hasDraft) {
+    var list = entries(); ST.cur = list.length ? idOf(list[list.length - 1]) : null;
+    sync(); scroller.scrollTop = 0;
+    if (!start) buildStart();
+    var working = list.length > 0 || !!q.value.trim() || !!hasDraft;
+    setStart(working ? "hidden" : "auto", true);
+    openShell();
+  }
+
+  /* ---------- deck spellcheck: a typo the importer resolved is a squiggle under the word ---------- */
+  var deckEl = $("deck"), edEl = $("ed"), marks = [], layer = null, pop = null, live = null, cw = 7.8, lh = 20, padL = 12, padT = 10, hoverM = null, pinM = null, popM = null, hideT = 0, escKey = "";
+  function metrics() {
+    if (!deckEl) return;
+    var cs = getComputedStyle(deckEl), c = document.createElement("canvas").getContext("2d");
+    c.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    var w = c.measureText("0").width; if (w > 3) cw = w;
+    lh = parseFloat(cs.lineHeight) || 20; padL = parseFloat(cs.paddingLeft) || 12; padT = parseFloat(cs.paddingTop) || 10;
+  }
+  function key(m) { return m.line + ":" + m.original; }
+  function deckMarks(notes) {
+    if (!deckEl || !edEl) return;
+    marks = []; var lines = deckEl.value.split("\n");
+    (notes || []).forEach(function (n) {
+      var c = n.correction; if (!c || !c.original || !c.resolved) return;
+      var text = lines[n.line - 1]; if (text == null) return;
+      var at = text.indexOf(c.original); if (at < 0) return;
+      var o = c.original.split(" "), r = c.resolved.split(" "), a = 0, b = c.original.length;
+      if (o.length === r.length) {          // underline only the words that differ: "Hydrappl" in "Hydrappl ex"
+        var first = -1, last = -1, pos = 0, starts = [];
+        o.forEach(function (t, i) { starts.push(pos); if (t !== r[i]) { if (first < 0) first = i; last = i; } pos += t.length + 1; });
+        if (first >= 0) { a = starts[first]; b = starts[last] + o[last].length; }
+      }
+      marks.push({ line: n.line, a: at + a, b: at + b, nameA: at, nameB: at + c.original.length, original: c.original, resolved: c.resolved });
+    });
+    drawMarks(); updatePop();
+  }
+  function ensureLayer() {
+    if (layer) return;
+    layer = el("div", "squig-layer"); layer.setAttribute("aria-hidden", "true"); edEl.appendChild(layer);
+    pop = el("div", "spell-pop"); pop.hidden = true; pop.setAttribute("role", "group"); pop.setAttribute("aria-label", "Spelling suggestion"); edEl.appendChild(pop);
+    live = el("div", "sr"); live.setAttribute("role", "status"); live.setAttribute("aria-live", "polite"); edEl.appendChild(live);
+    pop.addEventListener("mousedown", function (e) { e.preventDefault(); });      // keep the caret where it is
+    pop.addEventListener("mouseenter", function () { clearTimeout(hideT); });
+    pop.addEventListener("mouseleave", function () { hoverM = null; scheduleHide(); });
+    pop.addEventListener("click", function () { if (popM) accept(popM); });
+    document.fonts && document.fonts.ready && document.fonts.ready.then(function () { metrics(); drawMarks(); });
+  }
+  function drawMarks() {
+    ensureLayer(); metrics(); layer.textContent = "";
+    var st = deckEl.scrollTop, sl = deckEl.scrollLeft;
+    marks.forEach(function (m) {
+      var sp = el("span", "squig"); sp.style.left = (padL + m.a * cw - sl) + "px"; sp.style.top = (padT + m.line * lh - 5 - st) + "px"; sp.style.width = ((m.b - m.a) * cw) + "px";
+      layer.appendChild(sp);
+    });
+    if (pop && !pop.hidden) placePop();
+  }
+  function lineStart(line) { var lines = deckEl.value.split("\n"), p = 0; for (var i = 0; i < line - 1; i++) p += lines[i].length + 1; return p; }
+  function markAt(clientX, clientY) {
+    var r = deckEl.getBoundingClientRect();
+    var line = Math.floor((clientY - r.top - padT + deckEl.scrollTop) / lh) + 1, col = Math.floor((clientX - r.left - padL + deckEl.scrollLeft) / cw);
+    for (var i = 0; i < marks.length; i++) if (marks[i].line === line && col >= marks[i].a && col < marks[i].b) return marks[i];
+    return null;
+  }
+  function markAtCaret() {
+    if (document.activeElement !== deckEl || deckEl.selectionStart !== deckEl.selectionEnd) return null;
+    var p = deckEl.selectionStart;
+    for (var i = 0; i < marks.length; i++) { var ls = lineStart(marks[i].line); if (p >= ls + marks[i].nameA && p <= ls + marks[i].nameB) return marks[i]; }
+    return null;
+  }
+  function placePop() {
+    var m = popM || hoverM || pinM; if (!m) return;
+    var left = 46 + padL + m.a * cw - deckEl.scrollLeft, top = padT + m.line * lh - deckEl.scrollTop + 4;
+    pop.style.left = Math.max(4, Math.min(left, edEl.clientWidth - pop.offsetWidth - 6)) + "px";
+    var flip = top + pop.offsetHeight > edEl.clientHeight - 4;
+    pop.style.top = (flip ? top - lh - pop.offsetHeight - 2 : top) + "px";
+  }
+  function showPop(m, pinned) {
+    ensureLayer(); clearTimeout(hideT);
+    pop.textContent = "";
+    var b = el("button", "spell-fix"); b.type = "button"; b.setAttribute("aria-label", "Replace " + m.original + " with " + m.resolved);
+    var from = el("s", null, m.original), arrow = el("i", null, "→"), to = el("b", null, m.resolved);
+    b.appendChild(from); b.appendChild(arrow); b.appendChild(to); pop.appendChild(b);
+    pop.appendChild(el("kbd", null, "Alt+↵"));
+    popM = m; pop.hidden = false; placePop();
+    if (pinned && live.dataset.k !== key(m)) { live.dataset.k = key(m); live.textContent = "Suggestion: " + m.original + " → " + m.resolved + ". Press Alt+Enter to accept."; }
+  }
+  function hidePop() { popM = null; if (pop) pop.hidden = true; if (live) { live.dataset.k = ""; } }
+  function scheduleHide() { clearTimeout(hideT); hideT = setTimeout(function () { if (!hoverM) { pinM = markAtCaret(); if (pinM && key(pinM) !== escKey) showPop(pinM, true); else hidePop(); } }, 260); }
+  function updatePop() {
+    if (!pop && !marks.length) return;
+    ensureLayer();
+    var c = markAtCaret(); if (!c) escKey = "";
+    pinM = c && key(c) !== escKey ? c : null;
+    if (hoverM && marks.indexOf(hoverM) < 0) hoverM = null;
+    if (hoverM) showPop(hoverM, false); else if (pinM) showPop(pinM, true); else hidePop();
+  }
+  function accept(m) {
+    var v = deckEl.value, ls = lineStart(m.line), a = ls + m.nameA, b = ls + m.nameB;
+    if (v.slice(a, b) !== m.original) return;                              // the text moved on since the check
+    var s0 = deckEl.selectionStart, e0 = deckEl.selectionEnd, st = deckEl.scrollTop, sl = deckEl.scrollLeft, had = document.activeElement === deckEl;
+    var d = m.resolved.length - m.original.length, done = false;
+    if (had) { deckEl.setSelectionRange(a, b); try { done = document.execCommand("insertText", false, m.resolved); } catch (e) { done = false; } }
+    if (!done) { deckEl.setRangeText(m.resolved, a, b, "end"); deckEl.dispatchEvent(new Event("input", { bubbles: true })); }
+    // caret mapping: inside the unchanged head it stays; inside the unchanged tail it shifts; inside the changed middle it goes to its start
+    var cp = 0; while (cp < m.original.length && cp < m.resolved.length && m.original[cp] === m.resolved[cp]) cp++;
+    var cs = 0; while (cs < m.original.length - cp && cs < m.resolved.length - cp && m.original[m.original.length - 1 - cs] === m.resolved[m.resolved.length - 1 - cs]) cs++;
+    function adj(p) { if (p >= b) return p + d; if (p <= a) return p; var o = p - a; return o <= cp ? p : o >= m.original.length - cs ? p + d : a + cp; }
+    deckEl.setSelectionRange(adj(s0), adj(e0)); deckEl.scrollTop = st; deckEl.scrollLeft = sl;
+    hoverM = null; pinM = null; hidePop(); marks = []; drawMarks();
+  }
+  if (deckEl) {
+    deckEl.addEventListener("mousemove", function (e) {
+      if (!marks.length) return;
+      var m = markAt(e.clientX, e.clientY);
+      if (m) { clearTimeout(hideT); if (m !== hoverM) { hoverM = m; showPop(m, false); } }
+      else if (hoverM) { hoverM = null; scheduleHide(); }
+    });
+    deckEl.addEventListener("mouseleave", function () { if (hoverM) { hoverM = null; scheduleHide(); } });
+    deckEl.addEventListener("scroll", function () { if (marks.length) { drawMarks(); } });
+    ["keyup", "click", "focus", "blur", "select"].forEach(function (ev) { deckEl.addEventListener(ev, function () { setTimeout(updatePop, 0); }); });
+    deckEl.addEventListener("keydown", function (e) {
+      var c = markAtCaret();
+      if (c && ((e.altKey && e.key === "Enter") || ((e.ctrlKey || e.metaKey) && e.key === "."))) { e.preventDefault(); accept(c); return; }
+      if (e.key === "Escape" && pinM) { escKey = key(pinM); pinM = null; hidePop(); }
+    });
   }
 
   /* ---------- the Andrew decision ---------- */
@@ -302,8 +443,8 @@ window.UX = (function () {
       '<p class="an-s">Worlds list: 2 Budew, 3 Ultra Ball. The other way: 1 Budew, 4 Ultra Ball.</p>' +
       '<div class="an-pick" role="group" aria-label="Your call"><button type="button" data-pick="cut">Yes, cut one Ultra Ball</button><button type="button" data-pick="keep">No, keep all four</button></div>' +
       '<div class="an-out" aria-live="polite"></div>';
-    var moments = $("moments");
-    scroller.insertBefore(sec, moments || null);
+    if (!start) buildStart();
+    start.insertBefore(sec, start.children[1] || null);
     var out = sec.querySelector(".an-out"), btns = [].slice.call(sec.querySelectorAll("[data-pick]"));
     btns.forEach(function (b) { b.addEventListener("click", function () { choose(b.dataset.pick); }); });
     function choose(pick) {
@@ -330,8 +471,8 @@ window.UX = (function () {
           '<p class="an-go"><button type="button" class="why-btn an-edit">Edit and rerun</button><span class="an-hint">Loads the real query into the prompt.</span></p>';
         out.querySelector(".an-edit").addEventListener("click", function () {
           if (window.__lab && window.__lab.setQuery) { window.__lab.setQuery(x.d.ex.dsl); }
+          setStart("hidden");
           q.focus(); q.setSelectionRange(q.value.length, q.value.length);
-          scroller.scrollTop = 0;
         });
       }).catch(function () { btns.forEach(function (b) { b.disabled = false; }); out.textContent = ""; out.appendChild(el("p", "an-wait bad", "The local engine did not answer.")); });
     }
@@ -339,5 +480,5 @@ window.UX = (function () {
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", andrewCard); else andrewCard();
 
-  return { arrive: arrive, busy: busy, runStart: runStart, beforeSwap: beforeSwap, answered: answered, hold: hold, dir: DIR };
+  return { arrive: arrive, busy: busy, runStart: runStart, beforeSwap: beforeSwap, answered: answered, hold: hold, deckMarks: deckMarks, dir: DIR };
 })();
