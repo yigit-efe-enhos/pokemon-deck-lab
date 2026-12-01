@@ -8,3 +8,4 @@ import Pokemon.EvalExamples
 import Pokemon.PrizeCondition
 import Pokemon.PrizeControls
 import Pokemon.PrizeExamples
+import Pokemon.PrizeName

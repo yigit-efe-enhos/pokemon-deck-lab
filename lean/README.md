@@ -85,6 +85,8 @@ JSON
 
 ## Prize soundness
 
+`Pokemon.EvalInput.WorkspaceRequest.evaluate_prizeName_sound` states the named-card result directly for the value returned by the workspace dispatcher. Supply a canonical name and a Basic classification for each printing row. On rows with physical copies, the resolver's target flag must identify exactly the rows bearing the requested name, and its Basic flag must match the classification. The reference then reads names and Basic classifications directly from that catalog. Distinct printings of the same name contribute to the same Prize count. [Named-card dispatcher theorem](Pokemon/PrizeName.lean)
+
 `Pokemon.Prize.run_exactly_sound` covers any finite resolved deck, Basic selector, target selector, and natural `k`. It equates the executable answer for exactly `k` target copies in the six Prizes to this experiment. Choose an unordered seven uniformly among hands containing a Basic. For that hand, choose six cards uniformly from its complement. Count a win when exactly `k` of those six physical labels match the target. The reference averages the winning fraction for each hand. A printing with quantity `q` contributes `q` distinct labels, and each label can satisfy both selectors. With fewer than 13 cards the result is `oversizedDraw`. On a deck large enough for both draws, no possible keep gives `zeroKeptMass` because the conditional probability is undefined. [Named-card theorem and executable](Pokemon/Prize.lean) · [Physical experiment](Pokemon/PrizePhysical.lean)
 
 The Racket counter sums in reverse deal order. Each winning six-card class vector represents a product of binomial coefficients. Its weight is the number of kept sevens left in the complement. The proof partitions physical Prize sets by count vector, reorders the sum over disjoint hands and Prize sets, and uses the fact that every kept hand has exactly `C(N − 7, 6)` continuations. [Weighted counting lemma](Pokemon/Eval.lean) · [Racket counter](../src/expr.rkt)
@@ -99,7 +101,8 @@ Reproduce the kernel axiom audit from `lean/` after `lake build`.
 
 ```sh
 lake env lean --stdin <<'LEAN'
-import Pokemon.EvalInput
+import Pokemon.PrizeName
+#print axioms Pokemon.EvalInput.WorkspaceRequest.evaluate_prizeName_sound
 #print axioms Pokemon.Prize.run_exactly_sound
 #print axioms Pokemon.Prize.runConditioned_sound
 #print axioms Pokemon.EvalInput.WorkspaceRequest.evaluate_sound
