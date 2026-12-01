@@ -7,13 +7,18 @@ else
     set -- python3 /usr/bin/python3 python
 fi
 
-for interpreter do
-    if PORT=0 "$interpreter" -c '
+can_run_server() {
+    PORT=0 "$1" -c '
 import runpy, sys
 if sys.version_info < (3, 8):
     sys.exit(1)
 runpy.run_path(sys.argv[1])
-' "$ui_dir/server.py" >/dev/null 2>&1; then
+' "$ui_dir/server.py"
+}
+
+for interpreter do
+    # A broken interpreter can also cause the shell itself to print a signal diagnostic.
+    if can_run_server "$interpreter" >/dev/null 2>&1; then
         exec "$interpreter" "$ui_dir/../launch.py" "$ui_dir"
     fi
 done

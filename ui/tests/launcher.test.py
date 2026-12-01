@@ -67,6 +67,7 @@ class LauncherTest(unittest.TestCase):
         result = subprocess.run([str(root / "ui" / ui / "open.sh")], env=dict(self.env, PORT=str(port)),
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
         url = result.stdout.strip()
         self.assertRegex(url, r"^http://127\.0\.0\.1:\d+/$")
         self.assertEqual(self.opened.read_text().strip(), url)
@@ -98,6 +99,16 @@ class LauncherTest(unittest.TestCase):
         self.assert_serves(other, second, "direction-b")
         self.assert_serves(baseline, first, "workspace")
         self.assertEqual(len(self.pids.read_text().splitlines()), 3)
+
+    def test_broken_default_python_falls_back_quietly(self):
+        self.env.pop("PYTHON")
+        broken = self.tmp / "python3"
+        broken.write_text("#!/bin/sh\nkill -KILL $$\n")
+        broken.chmod(0o755)
+        (self.tmp / "python").symlink_to(sys.executable)
+        root = self.checkout("fallback")
+        url = self.launch(root, "direction-b", 0)
+        self.assert_serves(url, root, "direction-b")
 
 
 if __name__ == "__main__":
