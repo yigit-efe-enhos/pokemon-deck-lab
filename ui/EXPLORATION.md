@@ -5,11 +5,11 @@ Branch `ui-design-exploration`, started from release-integration `ccd6e0e`. Noth
 Run each from the repo root (the engine and `/api/*` are identical, only the front end differs):
 
     PORT=4731 python3 ui/direction-a/server.py   # A  "Notebook"
-    PORT=4732 python3 ui/direction-b/server.py   # B  "Pokédex split"
+    PORT=4733 python3 ui/direction-b/server.py   # B  "Pokédex split"
     PORT=4720 python3 ui/workspace/server.py     # baseline, unchanged
 
 `ux.js` / `ux.css` are the same in both. `dir.css` (and B's `index.html` rail and lens markup) is what differs. `app.js` has eight small hook calls into `UX`.
-Lean checks need `lean/.lake` (gitignored; link it from a built checkout).
+The optional Lean checker lives in each worktree’s `lean/.lake/build/bin/`. For a fresh worktree, follow the [Lean build instructions](../lean/README.md).
 
 ## References that influenced the work (ideas only, no code copied)
 

@@ -2,10 +2,32 @@
 
 Ask exact questions about a 60-card list: "going second, how often is Budew in
 play after my first turn, and how much of that is the fourth Lillie's
-Determination?" Written in Racket (tested with v9.3 CS). No network, no keys.
+Determination?" Deck queries run locally using Racket (tested with v9.3 CS).
 
-    make          # build
-    make test     # 166 tests (about two minutes)
+New to Deck Lab? Paste Riley’s list, ask about Budew and try a one-card swap in [Using Deck Lab](ui/direction-b/USING_DECK_LAB.md).
+
+## Start the browser
+
+From the repository root, with Racket, Make and Python 3.8 or newer on your path, start the conversation UI (Direction B).
+
+```sh
+PORT=4733 python3 ui/direction-b/server.py
+```
+
+Leave the server running and open [Deck Lab on port 4733](http://127.0.0.1:4733/). The page has a **Chats** rail and a **New chat** button. If that port is busy, use a free port in both the command and the URL. If `python3` points to an older install on macOS, use the path to a working interpreter, such as `/usr/bin/python3`.
+
+The older `ui/workspace/open.sh` starts the baseline workspace when port 4720 is free. Both it and `ui/direction-b/open.sh` open whatever already answers on 4720.
+
+On a fresh checkout, opening-hand odds work immediately and show **Lean check unavailable** until you build the optional checker. With elan installed, run the following from the repository root, then rerun the hand question to see **Checked by Lean**. The first build needs the pinned dependencies. [Lean setup](lean/README.md)
+
+```sh
+(cd lean && lake exe cache get && lake build opening-eval)
+```
+
+## Command line
+
+    make          # build the Racket engine
+    make test     # run the engine tests
     make demo     # the whole tour, ~15 s
     ./bin/pdl repl                        # type queries yourself
     ./bin/pdl run examples/accepted.pdl   # the five accepted examples

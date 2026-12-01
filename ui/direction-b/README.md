@@ -6,6 +6,8 @@ From the repository root, start the preview at `http://127.0.0.1:4733/` with
 PORT=4733 python3 ui/direction-b/server.py
 ```
 
+Open that address in your browser. Look for **Chats** and **New chat**. If the port is occupied, choose a free port in both the command and the address. The Direction B and workspace `open.sh` scripts share port 4720 and can reopen a different checkout or interface. For a first session, follow [Using Deck Lab](USING_DECK_LAB.md).
+
 `server.py` serves the page and forwards normal queries, term edits, and list checks to `bin/pdl explain`.
 The legacy opening-turn Why? endpoint uses `bin/pdl repl`. The browser renders engine results.
 Prototype 1 is tagged `ui-prototype-1` (5f0fc9e).
@@ -48,17 +50,17 @@ Escape closes. A choice is re-validated by the engine against the alternatives i
 to that occurrence, and evaluated; rapid choices are resent together and only the newest reply is
 shown. Only terms with a real alternative stay outlined; the deck term always has some (see Decks below).
 
-    ui/workspace/open.sh                          # restart an older server first: it lacks /api/explain
-    raco test tests/explain.rkt                   # engine side: every form in examples/*.pdl and more
-    node ui/workspace/tests/stage.test.js         # browser checks against the running server (Playwright)
+With the Direction B preview running, use a second terminal at the repository root.
 
-Recordings: `demo/riley-budew-to-dreepy.webm` (28.48% → 51.38%) and
-`demo/opening-turn-scenario-pilot-edits.webm` (prob/5: seat, pilot target and board condition edits).
+    raco test tests/explain.rkt
+    node ui/direction-b/tests/stage.test.js http://127.0.0.1:4733/
+
+The baseline workspace recordings show the same query edits. [Budew to Dreepy](../workspace/demo/riley-budew-to-dreepy.webm) · [Seat, pilot target and board condition](../workspace/demo/opening-turn-scenario-pilot-edits.webm)
 
 ## Lean comparison in the workspace API
 
-Build the optional checker with `cd lean && lake build opening-eval`. See the Lean README for
-toolchain and dependency setup. The workspace looks for `lean/.lake/build/bin/opening-eval` by
+On a fresh checkout, follow the [root README’s checker setup](../../README.md#start-the-browser).
+The workspace looks for `lean/.lake/build/bin/opening-eval` by
 default. Set `PDL_OPENING_EVAL` before starting the server to use a different executable. An empty
 value disables comparison. [Lean build instructions](../../lean/README.md)
 
@@ -88,7 +90,7 @@ transport identity for the resolved request. The two parsers, the Lean compiler 
 the choice of executable, and the workspace response assembly remain trusted.
 
 ```sh
-python3 ui/workspace/tests/opening-check.test.py
+python3 ui/direction-b/tests/opening-check.test.py
 ```
 
 The HTTP tests start local workspace servers and exercise the browser's `/api/explain` route with
@@ -113,7 +115,7 @@ answer" note stands in; the reply then rebuilds everything, and an open `Why?` s
 answer. Rapid edits keep the newest reply only.
 
 ```sh
-node ui/workspace/tests/lean-check.test.js   # starts its own servers: real checker, two wrong ones, a missing one
+node ui/direction-b/tests/lean-check.test.js   # starts its own servers: real checker, two wrong ones, a missing one
 ```
 
 `Show the counting` uses the answer's saved deck source and resolved inputs. Opening requests
@@ -152,7 +154,7 @@ real query path, checks that every list imports as 60 legal cards, and that each
 sources. The workspace needs no code change.
 
     raco test tests/stories.rkt                  # the data against the engine
-    node ui/workspace/tests/stories.test.js      # the whole journey in a browser (own server, real checker)
+    node ui/direction-b/tests/stories.test.js    # the whole journey in a browser (own server, real checker)
 
 Engine side: `bin/pdl explain` accepts `decks` (`[{name, text, label?, note?}]`) and `deckChoices`; a
 list that cannot be imported is skipped and reported as `deckIssues`.
@@ -186,16 +188,15 @@ them (the sentence sits close under the query). Editable terms keep their outlin
 hover, keyboard and touch. Turning it off during an introduction settles that introduction at once;
 turning it on makes the next query animate, even one that was animated before.
 
-    node ui/workspace/tests/motion.test.js       # both modes, mid-introduction, persistence (own server)
+    node ui/direction-b/tests/motion.test.js     # both modes, mid-introduction, persistence (own server)
 
 ## Two ways in, and decks
 
-**First visit.** The Queries pane opens on two doors, **Use my own deck** and **Explore example decks**
-(on a phone the Queries tab opens first), with the Worlds moments directly beneath and in the bar
-(`Worlds moments`, `Example decks`). The doors go away once there are answers on the page; the deck
-dropdown and the bar buttons stay.
+**First visit.** The Deck dropdown shows Riley’s example list. Choose **My deck** to paste a list.
+On a phone, find the dropdown on the **List** tab. The **Queries** pane also has **Worlds moments**
+and **Example decks**.
 
-- **Use my own deck** shows a genuinely blank editor, focused, with the format in its placeholder. The
+- **My deck** opens an editable list with the format in its placeholder. The
   player's text and name are saved on every keystroke, so a draft that is unfinished or invalid is
   recovered exactly as typed after a reload. The editor distinguishes readable rows from deck checks:
   60 cards, a Basic Pokémon, shared-name copy and special-card limits, and printing eligibility in the
@@ -203,7 +204,7 @@ dropdown and the bar buttons stay.
   A typo identified by set and number keeps the original source text and carries a structured correction
   with its row, original name, resolved name, and printing. The query composer also restores its draft
   after reload. A past answer's **Edit and rerun** puts its DSL into the composer.
-- **Explore example decks** opens the collection; picking a deck shows its list read-only with its
+- **Example decks** opens the collection. Picking a deck shows its list read-only with its
   event, place, source and what is and is not confirmed, and asks the first question about it.
 
 **The deck dropdown** at the top of the editor (`DECK  Dragapult · Riley McKay ▾`) chooses what the
@@ -241,7 +242,7 @@ All twelve import and finalize on the supported catalog (every printing eligible
     python3 tools/fetch_collection.py            # rebuild the Worlds lists and the manifest (needs network once)
     python3 tools/fetch_collection.py --check    # compare with the committed files
     raco test tests/collection.rkt               # the collection against the catalog and the engine
-    node ui/workspace/tests/decks.test.js        # both ways in, the journey, desktop and phone (own server)
+    node ui/direction-b/tests/decks.test.js      # deck journeys on desktop and phone (own server)
 
 Adding a deck is an entry in the tool's list (or, for a one-off, in `data/collection.json` with its file in
 `data/decks/`); the dropdown, the grid, the menus and the tests pick it up.
@@ -281,7 +282,7 @@ was first executed, groups, `{deck}` question templates and the suggested change
 the temporary inventory file. Add an entry and the picker, the chips and the tests pick it up.
 
     raco test tests/examples.rkt                 # all 24 workspace examples and all 7 recipes against this commit
-    node ui/workspace/tests/examples.test.js     # the picker, deck rewriting, temporary copies, recipes, all 24 in the browser
+    node ui/direction-b/tests/examples.test.js   # the picker, deck rewriting, temporary copies, recipes, all 24 in the browser
 
 The **Andrew Budew versus Ultra Ball** comparison keeps Andrew's Worlds list and changes one card
 in a temporary copy. It returns exact odds for the kept seven and two turn-one estimates, each
@@ -310,4 +311,4 @@ seed and the interval of each measure. Rows the importer read differently from t
 resolved from its set and number) are marked in the editor and noted with the answer; the text itself is never
 edited. Questions that read HP or the Rule Box list the imported printings they matched.
 
-    node ui/workspace/tests/identity.test.js http://127.0.0.1:4720/    # needs a running server and Playwright
+    node ui/direction-b/tests/identity.test.js http://127.0.0.1:4733/  # needs a running server and Playwright
