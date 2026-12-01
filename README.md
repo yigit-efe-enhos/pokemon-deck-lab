@@ -32,6 +32,12 @@ On a fresh checkout, opening-hand odds work immediately and show **Lean check un
     ./bin/pdl repl                        # type queries yourself
     ./bin/pdl run examples/accepted.pdl   # the five accepted examples
 
+For the test suites, put Python 3.9 or newer on your `PATH` as `python3`. The
+launcher can fall back to a different interpreter, but `make test` and several
+browser suites invoke `python3` directly. On macOS, if `/usr/bin/python3 --version`
+shows 3.9 or newer, `export PATH="/usr/bin:$PATH"` selects it for your test shell.
+The [Direction B test commands](ui/direction-b/README.md#run-the-test-suites) cover HTTP and the browser.
+
 ## Your own Standard deck
 
 The default catalog is a dated English Standard snapshot (20,961 printings, 4,462 card
@@ -206,8 +212,9 @@ and [search rules](https://professorprogram.pokemon.com/news/11473085).
 In the browser, open **Examples** and choose the Andrew Budew versus Ultra Ball
 comparison. It makes a temporary copy of Andrew's Worlds list, swaps one Budew for
 one Ultra Ball, and compares exact kept-seven odds and separate turn-one estimates.
-Edit the swap, target, play order or pilot in the query editor and rerun. Open
-**Why?** for which search and draw effects each pilot can use.
+Open **Full report** for the pilot steps, enabled effects, trial counts and seeds.
+Choose **Edit and rerun** to change the swap, target, play order or pilot in the
+query editor, then press **Run**.
 
 ## Deck discovery
 

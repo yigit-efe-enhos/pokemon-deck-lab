@@ -12,10 +12,24 @@ The launcher opens the **Chats** UI from this checkout and prints its URL. It re
 The legacy opening-turn Why? endpoint uses `bin/pdl repl`. The browser renders engine results.
 Prototype 1 is tagged `ui-prototype-1` (5f0fc9e).
 
-For browser tests against this checkout, capture the launch URL once in your test shell.
+## Run the test suites
+
+From the repository root, build the [pinned Lean checker](../../README.md#start-the-browser).
+Use Python 3.9 or newer as `python3` on your `PATH`. The browser suites also need
+Node.js with built-in `fetch` and Playwright with its Chromium browser. If
+Playwright is installed elsewhere, set `PLAYWRIGHT` to its module directory.
+Capture the launch URL so the suites that use a running preview reach this checkout.
+The other suites start their own local servers from the same tree.
 
 ```sh
 b_url=$(./ui/direction-b/open.sh)
+(
+  set -e
+  make test
+  python3 ui/tests/launcher.test.py
+  for suite in ui/direction-b/tests/*.test.py; do python3 "$suite"; done
+  for suite in ui/direction-b/tests/*.test.js; do node "$suite" "$b_url"; done
+)
 ```
 
 ## Conversations
@@ -124,7 +138,8 @@ answer. Rapid edits keep the newest reply only.
 node ui/direction-b/tests/lean-check.test.js   # starts its own servers: real checker, two wrong ones, a missing one
 ```
 
-`Show the counting` uses the answer's saved deck source and resolved inputs. Opening requests
+For an opening-hand probability, **Why?** opens **The counting** for that value,
+including the answer’s saved deck source and resolved inputs. Opening requests
 include the exact printing rows, selector flags, observation and event used by the checker. Name-only
 selectors match canonical names. Tests such as HP, type, stage, Rule Box, and evolution predecessor
 consult catalog data associated with printings, including inside Boolean selectors. The workspace names
@@ -133,14 +148,16 @@ The automatic Basic requirement for kept hands is included in counting inputs.
 
 ## First visit: moments from real matches
 
-A first visit opens on a gallery of moments (on a phone, on the Queries tab). Picking one adds a story
-card to the transcript: what happened, with its source links and timestamped footage, and a box
-**What we can ask** that explains the setup being counted. Andrew’s story first compares the opening
-seven, then asks for both copies of Budew in the six Prizes. **Run the question** runs it on the
-ordinary path (`/api/explain`, the Racket engine, the Lean check) in the animated query workspace.
-Every outlined part can then be changed; **What you've tried** keeps each answer reached.
+A first visit opens on a gallery of moments (on a phone, on the **Queries** tab).
+Pick a moment to read its question. **Match context and sources** opens the match
+background and source links. In Andrew’s Ultra Ball story, choose whether to cut
+the fourth Ultra Ball to see how the two lists compare, or use **Open as an
+editable question** to ask about Budew in his NAIC opening hand. Change an
+outlined term to try another deck or card. **What you’ve tried** keeps the
+answers you reach by changing that question.
 
-Run `prob(andrew_worlds, prizes, exactly(2, budew), P).` in the query box or start from the story.
+Run `prob(andrew_worlds, prizes, exactly(2, budew), P).` in the query box or pick
+**How rare is it for both Budew to be Prized?** under **Worlds moments** and press **Run the question**.
 The exact answer comes from Racket. **Why?** explains the sequence from a kept seven to six Prize
 cards from the remainder and shows the checker’s single-hand scope.
 
@@ -255,7 +272,7 @@ Adding a deck is an entry in the tool's list (or, for a one-off, in `data/collec
 
 ## Examples: what can this language tell me about my deck?
 
-**Examples** (beside Run, under the prompt, and in the welcome panel) opens a picker built for that question.
+**Examples** beside **Run** opens the question picker.
 It leads with a relational query that returns several rows and groups the rest by what you want to know:
 shared variables, opening-hand odds, expressions, the catalog, deck edits and legality, the opening turn,
 simulations, coverage, discovery, metrics and policy comparisons, partial decks. Filter chips jump to any of

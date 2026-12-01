@@ -2,7 +2,7 @@
 
 Riley McKay played two Budew, four Lillie’s Determination and three Boss’s Orders. If you trade the fourth Lillie for a fourth Boss, how often can you still get Budew into play on turn one?
 
-Open the [conversation UI](../../README.md#start-the-browser). In the **Deck** dropdown (**List** tab on a phone), select **My deck**, leave **Called** set to `mine`, and paste [Riley’s deck list](../../data/riley.txt). Once you see “The engine accepts this list,” paste one block at a time under **Queries** and press **Run**. The period ends the question.
+Open the [conversation UI](../../README.md#start-the-browser). In the **Deck** dropdown (**List** tab on a phone), select **My deck**, leave **Called** set to `mine`, and paste [Riley’s deck list](../../data/riley.txt). Once you see “The engine accepts this list,” switch back to **Queries** if you’re on a phone. Paste one block at a time into the query box beside **Run**, then press **Run**. The period ends the question.
 
 ## Is Budew in my opening hand?
 
