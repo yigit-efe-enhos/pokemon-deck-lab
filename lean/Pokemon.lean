@@ -5,6 +5,9 @@ import Pokemon.DeckOpening
 import Pokemon.Riley
 import Pokemon.EvalCorollaries
 import Pokemon.EvalExamples
+import Pokemon.ResolvedEvent
+import Pokemon.Selector
+import Pokemon.HandSourceSound
 import Pokemon.PrizeCondition
 import Pokemon.PrizeControls
 import Pokemon.PrizeExamples

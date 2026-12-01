@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import Pokemon.Prize
 import Pokemon.PrizeCondition
+import Pokemon.HandSourceInput
 
 /-! JSON input for the proof executable. The theorem starts at the typed request.
 For the workspace protocol, the reply serializes that request together with the
@@ -80,12 +81,21 @@ inductive WorkspaceQuery (m : Nat) where
   | opening (observation : Observation m) (event : Event m)
   | prizes (basic : Fin m) (handEvent : Option (Event m)) (prizeEvent : Event m)
 
+abbrev PrintingRows := Array (String × Nat × Array Bool)
+
+def WorkspaceQuery.Source (atoms : Array String) (rows : PrintingRows) :
+    WorkspaceQuery atoms.size → Type
+  | .opening obs event =>
+    HandSource.Checked (requestOfRows atoms.size (rows.map Prod.snd) obs event) (fun a => atoms[a])
+  | .prizes .. => Unit
+
 /-- Selector names and printing identifiers stay attached to their ordinal
 indices when the evaluator echoes the interpreted request. -/
 structure WorkspaceRequest where
   atoms : Array String
-  rows : Array (String × Nat × Array Bool)
+  rows : PrintingRows
   query : WorkspaceQuery atoms.size
+  source : query.Source atoms rows
 
 def WorkspaceRequest.request (decoded : WorkspaceRequest) : Request decoded.atoms.size :=
   let make := requestOfRows decoded.atoms.size (decoded.rows.map Prod.snd)
@@ -125,6 +135,27 @@ theorem WorkspaceRequest.evaluate_sound (decoded : WorkspaceRequest) :
     | none => simpa only [evaluate, spec, h] using Pokemon.Prize.runEvent_sound decoded.request basic prizeEvent
     | some handEvent => simpa only [evaluate, spec, h] using
         Pokemon.Prize.runConditioned_sound decoded.request basic handEvent prizeEvent
+
+/-- Recover the resolved source event whose compilation evidence the dispatcher carries. -/
+def WorkspaceRequest.resolvedHand? : WorkspaceRequest → Option Resolved.HandEvent
+  | decoded@⟨_, _, .opening _ _, source⟩ => some (source.tree.resolve decoded.request source.catalog)
+  | ⟨_, _, .prizes .., _⟩ => none
+
+/-- The exact workspace draw counts the distinct physical hands satisfying
+the resolved source event, divided by the number of possible hands. -/
+theorem WorkspaceRequest.evaluate_sourceDraw_sound (decoded : WorkspaceRequest)
+    (k : Nat) (event : Event decoded.atoms.size) (source : Resolved.HandEvent)
+    (draw : decoded.query = .opening (.draw k) event)
+    (resolved : decoded.resolvedHand? = some source) (fits : k ≤ decoded.request.size) :
+    decoded.evaluate = .ok (((decoded.request.deck.powersetCard k).filter (fun h => source.holds h)).card /
+      ((decoded.request.deck.powersetCard k).card : ℚ)) := by
+  obtain ⟨atoms, rows, q, evidence⟩ := decoded
+  change Event atoms.size at event
+  change q = .opening (.draw k) event at draw
+  subst q
+  simp only [resolvedHand?, Option.some.injEq] at resolved
+  subst source
+  exact Resolved.HandEvent.run_draw_sound _ _ _ evidence.agrees k rfl fits
 
 /-- For any resolved event on the Prizes, dispatch returns the probability
 in the independent physical experiment after keeping a Basic-containing hand. -/
@@ -176,9 +207,15 @@ def parseWorkspace (input : String) : Except String WorkspaceRequest := do
   if kind == "prizes" then
     let basic ← atom m (← observation.getObjVal? "basic")
     let handEvent ← (observation.getObjVal? "handEvent").toOption.mapM (parseEvent m (input.length + 1))
-    return ⟨atoms, rows, .prizes basic handEvent event⟩
+    return ⟨atoms, rows, .prizes basic handEvent event, ()⟩
   else
-    return ⟨atoms, rows, .opening (← parseObservation m observation) event⟩
+    let obs ← parseObservation m observation
+    let catalog ← HandSource.parseCatalog ids (← j.getObjVal? "catalog")
+    let tree ← HandSource.parseTree rows.size (input.length + 1) (← j.getObjVal? "sourceEvent")
+    let req := requestOfRows m (rows.map Prod.snd) obs event
+    if agrees : (tree.resolve req catalog).compile req (fun a => atoms[a]) = some req.event then
+      return ⟨atoms, rows, .opening obs event, ⟨catalog, tree, agrees⟩⟩
+    else throw "source event compilation differs from indexed event or printing flags"
 
 private def eventObject (op : String) (fields : List (String × Json) := []) : Json :=
   Json.mkObj (("op", toJson op) :: fields)
@@ -209,6 +246,11 @@ private def resultJson : Result → Json
   | .zeroKeptMass => Json.mkObj [("status", toJson "zeroKeptMass")]
   | .zeroConditionedMass => Json.mkObj [("status", toJson "zeroConditionedMass")]
 
+private def WorkspaceRequest.sourceFields : WorkspaceRequest → List (String × Json)
+  | ⟨_, _, .opening _ _, source⟩ =>
+    [("catalog", HandSource.catalogJson source.catalog), ("sourceEvent", source.tree.json)]
+  | ⟨_, _, .prizes .., _⟩ => []
+
 /-- Reconstruct the wire request from the interpreted data, including the binary
 tree resulting from parsing any left-associated operators. -/
 def WorkspaceRequest.requestJson (decoded : WorkspaceRequest) : Json :=
@@ -222,8 +264,8 @@ def WorkspaceRequest.requestJson (decoded : WorkspaceRequest) : Json :=
     | .prizes basic handEvent _ =>
       let fields := [("kind", toJson "prizes"), ("basic", toJson basic.val)]
       Json.mkObj (fields ++ handEvent.toList.map (fun event => ("handEvent", eventJson event)))
-  Json.mkObj [("atoms", toJson decoded.atoms), ("printings", Json.arr rows),
-    ("observation", observation), ("event", eventJson req.event)]
+  Json.mkObj ([("atoms", toJson decoded.atoms), ("printings", Json.arr rows),
+    ("observation", observation), ("event", eventJson req.event)] ++ decoded.sourceFields)
 
 def WorkspaceRequest.response (decoded : WorkspaceRequest) (result : Result) : Json :=
   Json.mkObj [("protocol", toJson (1 : Nat)), ("request", decoded.requestJson),

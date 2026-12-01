@@ -133,6 +133,8 @@ async function runDraft(p) {
     await openPicker(p); await pick(p, 'odds-02'); await p.locator('.pk-insert').click();
     const ten = await p.inputValue('#q'), seven = ten.replace('draw(10)', 'draw(7)');
     await p.fill('#q', seven); await runDraft(p);
+    check('the seven-card Hammer edit shows its Lean badge',
+      await lastEntry(p).locator('.lc-state[data-status="agreement"]').isVisible());
     const sevenAnswer = () => lastEntry(p).locator('.xq-en').innerText();
     check('the edited draw(7) example reports first 7 cards and retains its relevant variation',
       /first 7 cards.*3.68%/.test(await sevenAnswer()) && await lastEntry(p).getByRole('button', { name: 'Run variation: restore draw(10)' }).isVisible());
@@ -242,6 +244,10 @@ async function runDraft(p) {
       await openPicker(p); await pick(p, e.id); await p.locator('.pk-insert').click();
       if ((await p.inputValue('#q')) !== e.dsl) badChips.push(e.id + ' insertion');
       const body = await runDraft(p);
+      if (e.id === 'odds-02') {
+        check('the ten-card Hammer example shows its Lean badge',
+          await lastEntry(p).locator('.lc-state[data-status="agreement"]').isVisible());
+      }
       const answerChips = lastEntry(p).locator('.ex-chip');
       const variants = body.ok && body.result.status !== 'error' ? e.variations : [];
       if ((await answerChips.count()) !== variants.length) badChips.push(e.id + ' variation count');

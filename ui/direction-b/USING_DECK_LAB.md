@@ -67,4 +67,4 @@ prob(mine, prizes, exactly(2, budew), P).
 
 **0.78%** (`1525380/195938509`). After keeping a seven with a Basic, Deck Lab deals six Prizes from the remaining 53 cards and counts how often both Budew land there.
 
-For opening-hand and Prize odds, **Checked by Lean** means the checker agreed on the deck, the conditions, and the exact fraction. Open **Why?** to see what it checked. Turn-one simulations report estimates from the games played.
+For opening-hand odds, **Checked by Lean** means the checker also checked how your event was compiled. In Riley’s “exactly two Items including a Hammer” query, Lean uses the supplied printing names and Trainer types to count a Hammer both as a Hammer and as one of the two Items. Its proof connects that reading of each hand to the exact draw probability. For Prize odds, the badge checks the exact fraction for the supplied deck and resolved conditions. Open **Why?** to see the inputs. Turn-one simulations report estimates from the games played.

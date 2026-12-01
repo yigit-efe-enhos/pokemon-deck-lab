@@ -842,7 +842,12 @@
                   (lambda ()
                     (define id (hash-count checked-requests))
                     (define observation (hash-ref request 'observation))
-                    (define check (compare-opening-check request racket-answer))
+                    (define comparison (compare-opening-check request racket-answer))
+                    (define check
+                      (if (hash-has-key? request 'sourceEvent)
+                          (hash-set* comparison 'sourceEvent (hash-ref request 'sourceEvent)
+                                                'catalog (hash-ref request 'catalog))
+                          comparison))
                     (set! checks
                           (cons (hash-set* check
                                            'id id

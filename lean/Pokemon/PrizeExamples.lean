@@ -21,6 +21,7 @@ def andrewWorldsBudew : WorkspaceRequest where
   atoms := #["budew", "basic"]
   rows := andrewRows%
   query := .prizes 1 none (.exactly 2 0)
+  source := ()
 
 -- Check the full wire object, including the selector and observation indices.
 #guard (Lean.Json.parse andrewJson).toOption == some andrewWorldsBudew.requestJson

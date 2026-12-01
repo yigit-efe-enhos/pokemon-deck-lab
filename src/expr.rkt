@@ -175,6 +175,41 @@
           rows)))
   (values (sort (hash->list classes) > #:key cdr) (reverse wire-rows)))
 
+;; Preserve the parsed operators, thresholds and operand order. This pass takes
+;; the substituted DSL term and the deck, independently of compile-event's
+;; predicate, atom table and signature bits.
+(define (hand-source deck event)
+  (define cards
+    (for/list ([entry (in-list (deck-printing-entries deck))])
+      (card-or-fail (car entry))))
+  (define catalog
+    (for/list ([c (in-list cards)])
+      (hasheq 'id (symbol->string (card-id c))
+              'name (symbol->string (card-name-id c))
+              'category (symbol->string (card-category c))
+              'subcategory (if (card-subcategory c) (symbol->string (card-subcategory c)) ""))))
+  (define (selector term)
+    (define label (term->string term))
+    (cond
+      [(memq term category-filters) (hasheq 'kind "category" 'label label)]
+      [(memq term trainer-filters) (hasheq 'kind "trainerKind" 'label label)]
+      [(and (symbol? term) (not (memq term '(basic stage1 stage2 basic_energy special_energy rulebox))))
+       (hasheq 'kind "name" 'label label)]
+      [else
+       (define matches? (filter->pred term))
+       (hasheq 'kind "rows" 'label label
+               'rows (for/list ([c (in-list cards)] [i (in-naturals)] #:when (matches? c)) i))]))
+  (define (walk e)
+    (define op (if (cmp? e) (cmp-f e) e))
+    (define args (if (cmp? e) (cmp-args e) '()))
+    (hasheq 'op (symbol->string op)
+            'args (case op
+                    [(true false) '()]
+                    [(and or not) (map walk args)]
+                    [(in_hand) (map selector args)]
+                    [(at_least at_most exactly) (list (car args) (selector (cadr args)))])))
+  (values (walk event) catalog))
+
 (define (resolve-event deck obs ev capture?)
   (define kept? (eq? obs 'kept_seven))
   (define-values (atoms0 f wire) (compile-event ev))
@@ -183,13 +218,14 @@
   (define-values (classes wire-rows) (group-event-printings deck atoms capture?))
   (define request
     (and capture?
-         (hasheq 'atoms (map term->string atoms)
-                 'printings wire-rows
-                 'observation
-                 (cond [kept? (hasheq 'kind "kept_seven" 'basic keep-idx)]
-                       [(eq? obs 'raw_seven) (hasheq 'kind "raw_seven")]
-                       [else (hasheq 'kind "draw" 'k (car (cmp-args obs)))])
-                 'event wire)))
+         (let-values ([(source catalog) (hand-source deck ev)])
+           (hasheq 'atoms (map term->string atoms)
+                   'printings wire-rows 'catalog catalog 'sourceEvent source
+                   'observation
+                   (cond [kept? (hasheq 'kind "kept_seven" 'basic keep-idx)]
+                         [(eq? obs 'raw_seven) (hasheq 'kind "raw_seven")]
+                         [else (hasheq 'kind "draw" 'k (car (cmp-args obs)))])
+                   'event wire))))
   (values classes f (length atoms) keep-idx request))
 
 ;; Draw validation precedes event compilation. Optionally check a resolved
