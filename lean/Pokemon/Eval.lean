@@ -35,6 +35,13 @@ def groupedCount (keys : Finset σ) (classSize : σ → ℕ) (project : σ → S
   ∑ x ∈ (vectors keys classSize k).filter (fun x => accept (groupedTotals keys project x)),
     ∏ key : ↥keys, (classSize key).choose (x key)
 
+/-- Sum an arbitrary weight over hands, using a binomial product for each
+class-count vector. A weight can count completions of a draw. -/
+def groupedWeightedSum (keys : Finset σ) (classSize : σ → ℕ) (project : σ → Signature m)
+    (k : ℕ) (weight : (Fin m → ℕ) → ℕ) : ℕ :=
+  ∑ x ∈ vectors keys classSize k,
+    (∏ key : ↥keys, (classSize key).choose (x key)) * weight (groupedTotals keys project x)
+
 /-- Evaluate an atom by counting the physical copies that satisfy it. -/
 def labeledTotals (flags : α → Signature m) (hand : Finset α) : Fin m → ℕ :=
   fun atom => (hand.filter fun card => flags card atom).card
@@ -111,6 +118,38 @@ private theorem groupedTotals_countVector (keys : Finset σ) (classOf : α → �
   funext atom
   exact (Group.selectorCount_eq_sum keys classOf hand (fun card => flags card atom)
     (fun key => project key atom) covered (fun card h => congrFun (compatible card h) atom)).symm
+
+/-- Each fiber of the count vector has a single selector weight. Counting
+its members by a binomial product also counts their total weight. -/
+theorem groupedWeightedSum_sound (deck : Finset α) (keys : Finset σ) (classOf : α → σ)
+    (classSize : σ → ℕ) (project : σ → Signature m) (flags : α → Signature m)
+    (k : ℕ) (weight : (Fin m → ℕ) → ℕ)
+    (covered : ∀ card ∈ deck, classOf card ∈ keys)
+    (sizes : ∀ key ∈ keys, classSize key = (Group.classCards deck classOf key).card)
+    (compatible : ∀ card ∈ deck, flags card = project (classOf card)) :
+    groupedWeightedSum keys classSize project k weight =
+      ∑ hand ∈ deck.powersetCard k, weight (labeledTotals flags hand) := by
+  have maps : ∀ hand ∈ deck.powersetCard k,
+      Group.countVector keys classOf hand ∈ vectors keys classSize k := by
+    intro hand hh
+    obtain ⟨hdeck, hsize⟩ := Finset.mem_powersetCard.mp hh
+    exact countVector_mem_vectors deck hand keys classOf classSize k covered sizes hdeck hsize
+  unfold groupedWeightedSum
+  rw [← Finset.sum_fiberwise_of_maps_to maps]
+  apply Finset.sum_congr rfl
+  intro x hx
+  have hsum := (Finset.mem_filter.mp hx).2
+  have fiberCard : (Group.fiber deck keys classOf k x).card =
+      ∏ key : ↥keys, (classSize key).choose (x key) := by
+    rw [Group.card_fiber_eq_prod deck keys classOf k x covered hsum]
+    exact Finset.prod_congr rfl (fun key _ => by rw [sizes key key.property])
+  rw [← fiberCard]
+  symm
+  apply Finset.sum_const_nat
+  intro hand hh
+  obtain ⟨hdeck, _, hcount⟩ := Group.mem_fiber.mp hh
+  rw [← groupedTotals_countVector keys classOf project flags hand
+    (fun card hc => covered card (hdeck hc)) (fun card hc => compatible card (hdeck hc)), hcount]
 
 /-- The grouped sum equals the number of admissible physical hands for any
 predicate on selector totals. The proof counts the fibers of the count vector. -/
