@@ -167,6 +167,56 @@ const cases = [
     await otherChat(page).click();
     assert.equal(await page.locator('#q').inputValue(), 'second draft');
   }],
+  ['Andrew’s swap decision reopens with its evidence and draft after a follow-up, chat switch and reload', async page => {
+    await visit(page);
+    const question = /Would you cut the fourth Ultra Ball for a second Budew/;
+    await page.locator('.moment').filter({hasText:question}).click();
+    const story = page.locator('#transcript .story-card');
+    const cut = story.getByRole('button', {name:'Yes, cut the fourth Ultra Ball'});
+    await cut.click();
+    const verdict = story.locator('.an-verdict');
+    const table = story.getByRole('table');
+    await table.waitFor();
+    const originalNumbers = await table.innerText();
+    assert.match(originalNumbers, /80997\/284381/);
+    assert.match(originalNumbers, /677615\/2275048/);
+    const originalVerdict = await verdict.innerText();
+    assert.match(originalVerdict, /Cutting the fourth Ultra Ball/);
+    await story.getByText('How the turn-one estimate was made', {exact:true}).click();
+    const method = story.locator('.an-pilot p');
+    assert.match(await method.innerText(), /10,000 games, seed 2026/);
+    const originalMethod = await method.innerText();
+
+    await ask(page, followUp);
+    await page.locator('#q').fill(draft);
+    const reruns = [];
+    page.on('request', req => {
+      if (/\/api\/(explain|run)$/.test(req.url())) reruns.push(req.url());
+    });
+    const history = story.getByRole('button', {name:question});
+    assert.ok(await history.isVisible(), 'The original decision should be visible in the conversation history');
+    await history.click();
+    const handLabels = (await table.getByRole('rowheader').allInnerTexts()).slice(0, 2);
+    assert.match(handLabels[0], /Budew.*kept/i);
+    assert.match(handLabels[1], /Ultra Ball.*kept/i);
+
+    async function checkDecision() {
+      await table.waitFor();
+      assert.equal(await cut.getAttribute('aria-pressed'), 'true');
+      assert.equal(await verdict.innerText(), originalVerdict);
+      assert.equal(await table.innerText(), originalNumbers);
+      assert.ok(await method.isVisible(), 'The previously opened method should still be readable');
+      assert.equal(await method.innerText(), originalMethod);
+      assert.equal(await page.locator('#q').inputValue(), draft);
+    }
+    await checkDecision();
+    await page.getByRole('button', {name:'New chat', exact:true}).click();
+    await otherChat(page).click();
+    await checkDecision();
+    await page.reload();
+    await checkDecision();
+    assert.deepEqual(reruns, []);
+  }],
   ['a delayed answer lands in its own chat while the other chat can run', async page => {
     await visit(page);
     const wait = await gateNextAnswer(page);

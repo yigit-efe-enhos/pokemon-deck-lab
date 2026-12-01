@@ -101,7 +101,7 @@
     var hd = el("h3", null, copy.head || (s.steps.length > 1 && entry.step > 0 ? step.label : s.title)); hd.id = "story-h-" + entry.id; art.appendChild(hd);
     art.appendChild(el("p", "story-claim", copy.body || step.prompt));
     var decision = s.id === "andrew-second-budew" && window.UX && window.UX.decisionInto;
-    if (decision) window.UX.decisionInto(art);
+    if (decision) window.UX.decisionInto(art, entry, h.saveDecision);
     var row = el("div", "story-actions");
     var run = el("button", "story-run", decision ? "Open as an editable question" : "Run the question"); run.type = "button";
     run.addEventListener("click", function () { h.run(entry); });

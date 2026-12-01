@@ -151,10 +151,15 @@ The automatic Basic requirement for kept hands is included in counting inputs.
 A first visit opens on a gallery of moments (on a phone, on the **Queries** tab).
 Pick a moment to read its question. **Match context and sources** opens the match
 background and source links. In Andrew’s Ultra Ball story, choose whether to cut
-the fourth Ultra Ball to see how the two lists compare, or use **Open as an
-editable question** to ask about Budew in his NAIC opening hand. Change an
-outlined term to try another deck or card. **What you’ve tried** keeps the
-answers you reach by changing that question.
+the fourth Ultra Ball. The table compares exact odds in opening sevens kept
+after mulligans and estimates of reaching Budew by the end of turn one. Open
+**How the turn-one estimate was made** for the pilot and seed. **Edit and rerun**
+puts the swap in the composer. After asking a follow-up, open the earlier
+comparison in the same chat to revisit your choice and its evidence.
+
+**Open as an editable question** starts a question about Budew in Andrew’s NAIC
+opening hand. Change an outlined term to try another deck or card. **What
+you’ve tried** keeps the answers you reach by changing that question.
 
 Run `prob(andrew_worlds, prizes, exactly(2, budew), P).` in the query box or pick
 **How rare is it for both Budew to be Prized?** under **Worlds moments** and press **Run the question**.
@@ -227,8 +232,9 @@ and **Example decks**.
   A typo identified by set and number keeps the original source text and carries a structured correction
   with its row, original name, resolved name, and printing. The query composer also restores its draft
   after reload. A past answer's **Edit and rerun** puts its DSL into the composer.
-- **Example decks** opens the collection. Picking a deck shows its list read-only with its
-  event, place, source and what is and is not confirmed, and asks the first question about it.
+- **Example decks** opens the collection. Picking a deck shows its read-only list, event,
+  place and source, then focuses the query box and preserves any draft. Type your own
+  question or open **Examples** to insert one for the selected deck.
 
 **The deck dropdown** at the top of the editor (`DECK  Dragapult · Riley McKay ▾`) chooses what the
 editor pane shows: *My deck* (the player's own text, editable) or any example deck (read-only). Choosing

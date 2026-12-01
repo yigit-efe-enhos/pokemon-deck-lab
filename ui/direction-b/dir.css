@@ -148,7 +148,10 @@ html[data-motion="off"] .open-b { display: none; }
 .pnote-i p { margin: 0; padding: .1rem 1rem .85rem 2.2rem; font: 400 14px/1.55 var(--prose); max-width: 90ch; }
 
 /* the story card */
-.story-card:not(.story-show) { display: none; }
+.story-card:not(.story-show):not(.saved-decision) { display: none; }
+.saved-decision:not(.story-show) { padding: .25rem 0; }
+.saved-decision:not(.story-show) > article, .saved-decision.story-show > .row-sum { display: none; }
+.saved-decision:not(.story-show) > .row-sum { min-height: 42px; margin: 0; }
 html.story-pending .entry.current { display: none; }
 .console .story { padding: 1.3rem 1.6rem 1.4rem; border-left: 4px solid var(--shell); border-radius: 0 8px 8px 0; box-shadow: 0 1px 0 rgba(15, 23, 42, .05); }
 .story-kicker { margin: 0 0 .5rem; font: 500 12px/1.4 var(--mono); color: var(--soft); }

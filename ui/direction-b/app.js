@@ -1289,7 +1289,24 @@
   var storyHandlers = {
     run: function (card) { runStory(card, false); },
     mine: function (card) { runStory(card, true); },
-    next: function (card) { startStory(card.story, card.step + 1); }
+    next: function (card) { startStory(card.story, card.step + 1); },
+    saveDecision: function (card, decision) {
+      var owner = S.chats.find(function (room) { return room.entries.includes(card); });
+      if (!owner) return;
+      // The estimate method now precedes the match context in the card's disclosures.
+      if (!card.decision && card.openDetails && card.openDetails.length) {
+        card.openDetails = card.openDetails.map(function (i) { return i + 1; });
+        if (owner.place.disclosures && owner.place.disclosures[card.id]) {
+          owner.place.disclosures[card.id].openDetails = card.openDetails;
+          savePlace(owner);
+        }
+      }
+      card.decision = decision;
+      saveState(card);
+      var li = turnNode(card.id);
+      if (li && !li.querySelector(":scope > .row-sum")) addTurnRow(li, card);
+      paintRail();
+    }
   };
   // The "Try it on my list" buttons say whose list it is, or why it cannot be used yet.
   function paintMine() {
@@ -1544,15 +1561,17 @@
     row.title = label;
     row.querySelector(".rs-v").textContent = isFailure(entry) ? "Error" : entry.status === "pending" ? "Running…" : "Open answer";
   }
+  function addTurnRow(li, entry) {
+    var row = el("button", "row-sum"); row.type = "button"; row.setAttribute("aria-expanded", "false");
+    row.append(el("span", "rs-c", "▸"), el("span", "rs-q"), el("span", "rs-v"));
+    row.addEventListener("click", function () { selectTurn(entry.id); });
+    li.prepend(row); updateTurnLabel(li, entry);
+    li.tabIndex = -1;
+    if (entry.decision) li.classList.add("saved-decision");
+  }
   function renderTurn(entry, newest) {
     var li = render(entry, newest);
-    if (entry.kind !== "story") {
-      var row = el("button", "row-sum"); row.type = "button"; row.setAttribute("aria-expanded", "false");
-      row.append(el("span", "rs-c", "▸"), el("span", "rs-q"), el("span", "rs-v"));
-      row.addEventListener("click", function () { selectTurn(entry.id); });
-      li.prepend(row); updateTurnLabel(li, entry);
-      li.tabIndex = -1;
-    }
+    if (entry.kind !== "story" || entry.decision) addTurnRow(li, entry);
     if (entry.openDetails) li.querySelectorAll("details").forEach(function (d, i) { d.open = entry.openDetails.includes(i); });
     return li;
   }
@@ -1572,12 +1591,16 @@
     return li && (li.querySelector(".xq-out, .ans, .rawout, .err, .query-pending") || li);
   }
   function selectTurn(id, jumpToResult) {
+    var li = turnNode(id);
     chat.place.selected = id;
-    chat.place.story = null;
+    chat.place.story = li && li.classList.contains("saved-decision") ? id : null;
     transcript.querySelectorAll(".story-show").forEach(function (li) { li.classList.remove("story-show"); });
     document.documentElement.classList.remove("story-pending");
+    if (chat.place.story) {
+      li.classList.add("story-show");
+      li.classList.remove("story-ran");
+    }
     paintSelection();
-    var li = turnNode(id);
     if (li) {
       li.focus({ preventScroll: true });
       UX.reveal(jumpToResult ? answerOf(li) : li);
@@ -1597,7 +1620,7 @@
         b.addEventListener("click", function () { switchChat(room); });
         list.prepend(b);
       }
-      var asked = room.entries.filter(function (e) { return e.query; });
+      var asked = room.entries.filter(function (e) { return e.query || e.decision; });
       var first = asked[0] || room.entries[0];
       var label = first ? questionLabel(first) : "Untitled chat";
       var n = asked.length;
@@ -1661,7 +1684,7 @@
   scrollEl.addEventListener("scroll", function () { rememberPosition(); checkNotice(); }, { passive: true });
   function saveReadingPlace() {
     // A native details element updates its open property before it dispatches toggle.
-    var li = transcript.querySelector(".entry.current");
+    var li = transcript.querySelector(".story-card.story-show:not(.story-ran)") || transcript.querySelector(".entry.current");
     if (li) rememberDisclosure({ target: li, type: "toggle" });
     rememberPosition(); saveDraft();
   }

@@ -357,68 +357,115 @@ window.UX = (function () {
     decisionData = Promise.all([fetch("/api/stories").then(function (r) { return r.json(); }), fetch("/api/examples").then(function (r) { return r.json(); })]).then(function (a) {
       var deck = a[0].decks.filter(function (d) { return d.id === "andrew_worlds"; })[0];
       var ex = a[1].examples.filter(function (e) { return e.id === "andrew-budew-ultra-ball"; })[0];
-      if (!deck) throw new Error("data");
-      return { deck: deck, pilot: ex && ex.prerequisites ? ex.prerequisites[2] || "" : "" };
+      if (!deck || !ex || !ex.prerequisites[2]) throw new Error("Missing story data");
+      return { deck: deck, pilot: ex.prerequisites[2] };
+    }).catch(function () {
+      decisionData = null;
+      throw new Error("The local engine could not load the comparison. Choose again to retry.");
     });
     return decisionData;
   }
   function percentOfFraction(f) {          // "80997/284381" -> 28.4818... (percent), exact to 9 places before any rounding
-    var p = String(f).split("/"); if (p.length !== 2) return NaN;
-    var n = BigInt(p[0]), d = BigInt(p[1]), scale = 1000000000n;
+    if (typeof f !== "string" || !/^\d+(?:\/\d+)?$/.test(f)) return NaN;
+    var p = f.split("/"), n = BigInt(p[0]), d = BigInt(p[1] || "1"), scale = 1000000000n;
+    if (d === 0n || n > d) return NaN;
     return Number(n * 100n * scale / d) / 1e9;
   }
   function parseEstimates(txt) {
-    var out = [], re = /Deck (\S+) \(60 cards\)[\s\S]*?at end of turn 1:\s*([\d.]+)%\s*\[([\d.]+)%,\s*([\d.]+)%\]/g, m;
+    var out = [], re = /Deck (\S+) \(60 cards\)[\s\S]*?at end of turn 1:\s*(\d+(?:\.\d+)?)%\s*\[(\d+(?:\.\d+)?)%,\s*(\d+(?:\.\d+)?)%\]/g, m;
     while ((m = re.exec(txt))) out.push({ deck: m[1], p: parseFloat(m[2]), lo: m[3], hi: m[4] });
     return out;
   }
   function pts(x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2); }
-  function decisionInto(host) {
+  // A chat switch can remount the card while its engine request is still running.
+  var pendingDecisions = new WeakMap();
+  async function compareDecision(pick) {
+    var data = await loadDecision();
+    var response = await fetch("/api/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      query: DECISION_DSL, decks: [{ name: "andrew_worlds", text: data.deck.text, label: data.deck.label, note: data.deck.note }], deckChoices: ["andrew_worlds"]
+    }) });
+    var res = await response.json();
+    if (!res.ok || res.result && res.result.status === "error") throw new Error("The engine said: " + (res.message || res.error || res.result && res.result.message));
+    var by = {};
+    var result = res.result || {}, row = result.rows && result.rows[0];
+    if (Array.isArray(row)) row.forEach(function (c) { if (c) by[c.var] = c.exact; });
+    var estimates = parseEstimates(result.output || "");
+    var validRates = ["WorldsBudew", "SwapBudew", "WorldsUltra", "SwapUltra"].every(function (name) {
+      return Number.isFinite(percentOfFraction(by[name]));
+    });
+    var validEstimates = estimates.length === 2 && ["andrew_worlds", "andrew_budew_swap"].every(function (deck, i) {
+      var e = estimates[i];
+      return e.deck === deck && +e.lo <= e.p && e.p <= +e.hi && +e.hi <= 100;
+    });
+    if (!validRates || !validEstimates) throw new Error("The engine returned an incomplete comparison. Choose again to retry.");
+    return { pick: pick, query: DECISION_DSL, pilot: data.pilot, estimates: estimates,
+      budew: { cut: by.WorldsBudew, keep: by.SwapBudew }, ultra: { cut: by.WorldsUltra, keep: by.SwapUltra } };
+  }
+  function decisionInto(host, entry, save) {
     var sec = el("section", "decision"); sec.setAttribute("aria-label", "Your call: cut the fourth Ultra Ball for a second Budew");
     sec.innerHTML = '<div class="an-pick" role="group" aria-label="Your call"><button type="button" data-pick="cut">Yes, cut the fourth Ultra Ball</button><button type="button" data-pick="keep">No, keep all four</button></div>' +
       '<div class="an-out" aria-live="polite"></div>';
     host.appendChild(sec);
     var out = sec.querySelector(".an-out"), btns = [].slice.call(sec.querySelectorAll("[data-pick]"));
     btns.forEach(function (b) { b.addEventListener("click", function () { choose(b.dataset.pick); }); });
-    function choose(pick) {
-      btns.forEach(function (b) { b.disabled = true; b.setAttribute("aria-pressed", String(b.dataset.pick === pick)); });
-      out.textContent = ""; out.appendChild(el("p", "an-wait", "Comparing both lists on the engine…")); var motion = beginRun();
-      loadDecision().then(function (d) {
-        return fetch("/api/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: DECISION_DSL, decks: [{ name: "andrew_worlds", text: d.deck.text, label: d.deck.label, note: d.deck.note }], deckChoices: ["andrew_worlds"] }) })
-          .then(function (r) { return r.json(); }).then(function (res) { return { res: res, d: d }; });
-      }).then(function (x) {
-        btns.forEach(function (b) { b.disabled = false; });
-        var res = x.res;
-        if (!res.ok || res.result.status === "error") { motion.stop(); out.textContent = ""; out.appendChild(el("p", "an-wait bad", "The engine said: " + (res.message || res.error || res.result.message))); return; }
-        motion.finish();
-        var by = {}; ((res.result.rows || [[]])[0]).forEach(function (c) { by[c.var] = c; });
-        var est = parseEstimates(res.result.output || ""), eCut = est[0] || {}, eKeep = est[1] || {};
-        var rows = [
-          { k: "Budew in your first seven", c: percentOfFraction(by.WorldsBudew.exact), kp: percentOfFraction(by.SwapBudew.exact), cs: by.WorldsBudew.exact, ks: by.SwapBudew.exact },
-          { k: "Ultra Ball in your first seven", c: percentOfFraction(by.WorldsUltra.exact), kp: percentOfFraction(by.SwapUltra.exact), cs: by.WorldsUltra.exact, ks: by.SwapUltra.exact },
-          { k: "Budew in play by the end of turn one", est: true, c: eCut.p, kp: eKeep.p, cs: "estimate " + eCut.lo + "–" + eCut.hi + "%", ks: "estimate " + eKeep.lo + "–" + eKeep.hi + "%" }
-        ];
-        var cutWins = pick === "cut";
-        var d0 = rows[0].c - rows[0].kp, d1 = rows[1].c - rows[1].kp, d2 = rows[2].c - rows[2].kp;
-        var verdict = cutWins
-          ? "Cutting the fourth Ultra Ball: Budew " + pts(d0) + " points in your first seven and " + pts(d2) + " by the end of turn one, Ultra Ball " + pts(d1) + " points in your first seven."
-          : "Keeping all four: Budew " + pts(-d0) + " points in your first seven and " + pts(-d2) + " by the end of turn one, Ultra Ball " + pts(-d1) + " points in your first seven.";
-        var tbl = '<table class="an-table"><thead><tr><th scope="col"><span class="sr">What</span></th><th scope="col" class="' + (cutWins ? "mine" : "") + '">Cut it<small>2 Budew · 3 Ultra Ball</small></th><th scope="col" class="' + (cutWins ? "" : "mine") + '">Keep four<small>1 Budew · 4 Ultra Ball</small></th><th scope="col">Cutting changes</th></tr></thead><tbody>';
-        rows.forEach(function (r) {
-          tbl += '<tr><th scope="row">' + r.k + (r.est ? ' <em>estimate</em>' : "") + '</th><td class="' + (cutWins ? "mine" : "") + '"><b>' + r.c.toFixed(2) + '%</b><small>' + esc(r.cs) + '</small></td><td class="' + (cutWins ? "" : "mine") + '"><b>' + r.kp.toFixed(2) + '%</b><small>' + esc(r.ks) + '</small></td><td class="chg"><b>' + pts(r.c - r.kp) + ' points</b></td></tr>';
-        });
-        tbl += '</tbody></table>';
-        out.innerHTML = '<p class="an-you">You chose to <b>' + (cutWins ? "cut it" : "keep all four") + '</b>.</p><p class="an-verdict">' + esc(verdict) + '</p>' + tbl +
-          '<details class="an-pilot"><summary>How the turn-one estimate was made</summary><p>' + esc(x.d.pilot || "") + ' 10,000 games, seed 2026, going first, quiet opponent.</p></details>' +
-          '<p class="an-go"><button type="button" class="why-btn an-edit">Edit and rerun</button><span class="an-hint">Puts the real query in the composer; your last draft stays one Undo away.</span></p>';
-        out.querySelector(".an-edit").addEventListener("click", function () {
-          q.focus(); q.select();
-          var ok = false; try { ok = document.execCommand("insertText", false, DECISION_DSL); } catch (e) { ok = false; }     // keeps your draft in the undo stack
-          if (!ok && window.__lab && window.__lab.setQuery) window.__lab.setQuery(DECISION_DSL);
-          q.dispatchEvent(new Event("input", { bubbles: true })); q.setSelectionRange(q.value.length, q.value.length);
-        });
-      }).catch(function () { motion.stop(); btns.forEach(function (b) { b.disabled = false; }); out.textContent = ""; out.appendChild(el("p", "an-wait bad", "The local engine did not answer.")); });
+    function showButtons(pick, busy) {
+      btns.forEach(function (b) { b.disabled = busy; b.setAttribute("aria-pressed", String(b.dataset.pick === pick)); });
     }
+    function showPending(request) {
+      showButtons(request.pick, true);
+      out.replaceChildren(el("p", "an-wait", "Comparing both lists on the engine…"));
+      request.reply.then(show, function (err) {
+        btns.forEach(function (b) { b.disabled = false; b.removeAttribute("aria-pressed"); });
+        out.replaceChildren(el("p", "an-wait bad", err.message || "The local engine did not answer."));
+      });
+    }
+    function choose(pick) {
+      if (entry.decision) {
+        var saved = Object.assign({}, entry.decision, { pick: pick });
+        show(saved); save(entry, saved); return;
+      }
+      var motion = beginRun();
+      var reply = compareDecision(pick).then(function (saved) {
+        save(entry, saved); motion.finish(); return saved;
+      }, function (err) {
+        motion.stop(); throw err;
+      }).finally(function () { pendingDecisions.delete(entry); });
+      var request = { pick: pick, reply: reply };
+      pendingDecisions.set(entry, request);
+      showPending(request);
+    }
+    function show(saved) {
+      showButtons(saved.pick, false);
+      var eCut = saved.estimates[0], eKeep = saved.estimates[1];
+      var methodOpen = out.querySelector(".an-pilot") && out.querySelector(".an-pilot").open;
+      var rows = [
+        { k: "Budew in your kept opening seven", c: percentOfFraction(saved.budew.cut), kp: percentOfFraction(saved.budew.keep), cs: saved.budew.cut, ks: saved.budew.keep },
+        { k: "Ultra Ball in your kept opening seven", c: percentOfFraction(saved.ultra.cut), kp: percentOfFraction(saved.ultra.keep), cs: saved.ultra.cut, ks: saved.ultra.keep },
+        { k: "Budew in play by the end of turn one", est: true, c: eCut.p, kp: eKeep.p, cs: "estimate " + eCut.lo + "–" + eCut.hi + "%", ks: "estimate " + eKeep.lo + "–" + eKeep.hi + "%" }
+      ];
+      var cutWins = saved.pick === "cut";
+      var d0 = rows[0].c - rows[0].kp, d1 = rows[1].c - rows[1].kp, d2 = rows[2].c - rows[2].kp;
+      var verdict = cutWins
+        ? "Cutting the fourth Ultra Ball: Budew " + pts(d0) + " points in your kept opening seven and " + pts(d2) + " by the end of turn one, Ultra Ball " + pts(d1) + " points in your kept opening seven."
+        : "Keeping all four: Budew " + pts(-d0) + " points in your kept opening seven and " + pts(-d2) + " by the end of turn one, Ultra Ball " + pts(-d1) + " points in your kept opening seven.";
+      var tbl = '<table class="an-table"><thead><tr><th scope="col"><span class="sr">What</span></th><th scope="col" class="' + (cutWins ? "mine" : "") + '">Cut it<small>2 Budew · 3 Ultra Ball</small></th><th scope="col" class="' + (cutWins ? "" : "mine") + '">Keep four<small>1 Budew · 4 Ultra Ball</small></th><th scope="col">Cutting changes</th></tr></thead><tbody>';
+      rows.forEach(function (r) {
+        tbl += '<tr><th scope="row">' + r.k + (r.est ? ' <em>estimate</em>' : "") + '</th><td class="' + (cutWins ? "mine" : "") + '"><b>' + r.c.toFixed(2) + '%</b><small>' + esc(r.cs) + '</small></td><td class="' + (cutWins ? "" : "mine") + '"><b>' + r.kp.toFixed(2) + '%</b><small>' + esc(r.ks) + '</small></td><td class="chg"><b>' + pts(r.c - r.kp) + ' points</b></td></tr>';
+      });
+      tbl += '</tbody></table>';
+      out.innerHTML = '<p class="an-you">You chose to <b>' + (cutWins ? "cut it" : "keep all four") + '</b>. The opening seven is kept only if it contains a Basic Pokémon.</p><p class="an-verdict">' + esc(verdict) + '</p>' + tbl +
+        '<details class="an-pilot"><summary>How the turn-one estimate was made</summary><p>' + esc(saved.pilot) + ' 10,000 games, seed 2026, going first, quiet opponent.</p></details>' +
+        '<p class="an-go"><button type="button" class="why-btn an-edit">Edit and rerun</button><span class="an-hint">Puts the real query in the composer; your last draft stays one Undo away.</span></p>';
+      if (methodOpen) out.querySelector(".an-pilot").open = true;
+      out.querySelector(".an-edit").addEventListener("click", function () {
+        q.focus(); q.select();
+        var ok = false; try { ok = document.execCommand("insertText", false, saved.query); } catch (e) { ok = false; }     // keeps your draft in the undo stack
+        if (!ok && window.__lab && window.__lab.setQuery) window.__lab.setQuery(saved.query);
+        q.dispatchEvent(new Event("input", { bubbles: true })); q.setSelectionRange(q.value.length, q.value.length);
+      });
+    }
+    if (entry.decision) show(entry.decision);
+    else if (pendingDecisions.has(entry)) showPending(pendingDecisions.get(entry));
     return sec;
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
