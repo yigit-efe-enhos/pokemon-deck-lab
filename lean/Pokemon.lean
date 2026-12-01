@@ -5,3 +5,5 @@ import Pokemon.DeckOpening
 import Pokemon.Riley
 import Pokemon.EvalCorollaries
 import Pokemon.EvalExamples
+import Pokemon.Prize
+import Pokemon.PrizeControls
