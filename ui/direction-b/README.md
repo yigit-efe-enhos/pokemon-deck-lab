@@ -97,18 +97,28 @@ ordinary Racket values.
 | `unsupported` | The requested observation or event is outside checker coverage, as with an opening-turn pilot query. |
 | `unavailable` | The executable is missing or disabled, failed, timed out, or returned an invalid protocol reply. The original Racket result is preserved. |
 
-The checker runs on the same printing quantities and selector flags that Racket used, and builds its
-own signature classes. Lean serializes the quantities, flags, observation, and event from its
-parsed request. Racket compares the decoded structures with ordered arrays and compares exact
-rationals before rounding display values. To replay a disagreement, write `replay.request` as one
-JSON line and pipe it to `lean/.lake/build/bin/opening-eval workspace-json`.
+For opening-hand queries, Racket sends the source event from the parsed, substituted DSL term alongside
+the indexed event and printing flags it used for counting. Lean resolves names, card categories and
+Trainer subtypes against the supplied printing catalog, checks each event selector against its flag
+column, compiles the source operators and requires the resulting indexed event to match. It then builds
+its own signature classes and counts the qualifying hands. Racket verifies the echo of the source,
+catalog, indexed request and exact outcome before the UI can show **Checked by Lean**.
+For a replay, write `replay.request` as one JSON line and pipe it to
+`lean/.lake/build/bin/opening-eval workspace-json`. [Source and counting paths](../../lean/README.md#from-rileys-query-to-the-checker)
 
-`Eval.run_eq_spec` covers single-hand draws. The Prize evaluators cover events on six Prizes
-after the Basic keep condition, including an optional event on the kept hand. Racket still
-supplies the parsed query, any applied term edits, deck import and printing resolution, catalog
-facts and selector matches, and the compiled event and keep condition. The comparison checks
-transport identity for the resolved request. The two parsers, the Lean compiler and runtime,
-the choice of executable, and the workspace response assembly remain trusted.
+For a demonstration, choose Riley and the **Opening odds** example asking about two Items including
+a Hammer. Its ten-card draw gives `525/53159` (0.99%). **Seven cards instead of ten** gives
+`7/190` (3.68%). Each Hammer counts as both a Hammer and an Item. The dispatcher theorem
+`WorkspaceRequest.evaluate_catalogDraw_sound` identifies the exact fraction with the share of
+physical hands satisfying the decoded query on the supplied catalog. A genuine zero can
+receive the badge when both evaluators compute zero and the structural checks pass.
+
+The opening-hand proof starts from the typed source and supplied printing data.
+DSL parsing, substitutions, term edits, imported quantities and catalog accuracy remain trusted.
+For filters such as HP, Basic status and compound card filters, Racket supplies the matching printing
+rows. The six-Prize evaluator keeps its existing proof from the indexed request and Basic keep condition,
+including an optional event on the kept hand. The executable comparison also trusts JSON decoding,
+Lean's compiler and runtime, the chosen checker executable and the workspace response assembly.
 
 ```sh
 python3 ui/direction-b/tests/opening-check.test.py
@@ -265,7 +275,7 @@ event, date, place and source link, and states two things separately:
 | | meaning |
 | --- | --- |
 | **Card counts: confirmed** | Two pages on Limitless (the Worlds decklists page and that player's Limitless Labs page) agree on every card name and quantity, and it is 60 cards. Two views of one source: this guards against a parsing or page error, not a wrong registration. *Single source* is said when only one page was read (Riley's, and Andrew's NAIC list). |
-| **Printings: unverified** | Always. No page says which printings were registered, and the two often disagree (2 to 8 cards per deck). Answers depend only on names and counts, so a printing choice never changes one. |
+| **Printings: unverified** | The sources omit the registered printings and often disagree on 2 to 8 cards per deck. Name-only counts combine all printings of that name. Filters on catalog fields such as HP can distinguish them, so those answers depend on the supplied printing rows. |
 
 All twelve import and finalize on the supported catalog (every printing eligible, at least one Basic).
 

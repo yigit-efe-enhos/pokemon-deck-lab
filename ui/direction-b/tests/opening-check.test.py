@@ -6,6 +6,7 @@ PDL_OPENING_CHECK_ARTIFACTS optionally saves representative HTTP replies.
 """
 
 import contextlib
+import copy
 import json
 import os
 import socket
@@ -17,6 +18,7 @@ import unittest
 import urllib.request
 from collections import Counter
 from fractions import Fraction
+from itertools import combinations
 from math import comb
 from pathlib import Path
 
@@ -29,6 +31,15 @@ RAW_BUDEW = "prob(riley, raw_seven, in_hand(budew), P)."
 KEPT_BUDEW = "prob(riley, kept_seven, in_hand(budew), P)."
 OVERLAP = "prob(riley, raw_seven, and(in_hand(budew), at_least(2, basic)), P)."
 OVERLAP_RESULT = {"status": "ok", "fraction": "43610/292581"}
+
+
+def hammer_query():
+    examples = json.loads((ROOT / "data/examples.json").read_text(encoding="utf-8"))["examples"]
+    return next(example["dsl"] for example in examples if example["id"] == "odds-02")
+
+
+def checker_request(check):
+    return {key: check[key] for key in ("atoms", "printings", "observation", "event", "sourceEvent", "catalog")}
 
 
 def explain(url, query, *, name="riley", text=RILEY, edits=None):
@@ -155,6 +166,75 @@ class RealEvaluator(OpeningChecks):
         stack = contextlib.ExitStack()
         cls.addClassCleanup(stack.close)
         cls.url = stack.enter_context(workspace_server(evaluator if override is not None else None))
+        cls.evaluator = evaluator
+
+    def test_hammer_example_and_seven_card_edit(self):
+        query = hammer_query()
+        for size, expected in [(10, "525/53159"), (7, "7/190")]:
+            with self.subTest(size=size):
+                result = self.result(explain(self.url, query.replace("draw(10)", f"draw({size})")))
+                check = self.checked_binding(result, expected)
+                source = check["sourceEvent"]
+                self.assertEqual([arg["op"] for arg in source["args"]], ["exactly", "at_least", "or"])
+                self.assertEqual(source["args"][0]["args"][1], {"kind": "trainerKind", "label": "item"})
+                self.assertEqual(source["args"][1]["args"][1], {"kind": "name", "label": "crushing_hammer"})
+
+    def test_hammer_printings_against_distinct_physical_cards(self):
+        # Keep the catalog facts and both representations produced by the live DSL.
+        # Shrink only the Energy quantity for exhaustive enumeration on tiny decks.
+        text = ("1 Crushing Hammer POR 71\n1 Crushing Hammer SVI 168\n1 Buddy-Buddy Poffin TEF 144\n"
+                "1 Ultra Ball MEG 131\n1 Judge POR 76\n1 Budew ASC 16\n54 Fire Energy MEE 10\n")
+        result = self.result(explain(self.url, hammer_query().replace("draw(10)", "draw(2)"), text=text))
+        wire = checker_request(self.checked_binding(result, "1/354"))
+        items = {"por_71", "svi_168", "tef_144", "meg_131"}
+        hammers = {"por_71", "svi_168"}
+        def wins(hand):
+            ids = [printing for printing, _ in hand]
+            supporters = ids.count("por_76")
+            return (sum(p in items for p in ids) == 2 and any(p in hammers for p in ids)
+                    and (supporters == 0 or (supporters == 1 and "tef_144" in ids)))
+
+        for energy in (2, 5):
+            next(row for row in wire["printings"] if row["id"] == "mee_10")["qty"] = energy
+            cards = [(row["id"], i) for row in wire["printings"] for i in range(row["qty"])]
+            for size in range(len(cards) + 1):
+                with self.subTest(energy=energy, size=size):
+                    expected = Fraction(sum(wins(hand) for hand in combinations(cards, size)), comb(len(cards), size))
+                    wire["observation"]["k"] = size
+                    proc = subprocess.run([str(self.evaluator), "workspace-json"], input=json.dumps(wire),
+                                          text=True, capture_output=True, check=True, timeout=10)
+                    response = json.loads(proc.stdout)
+                    self.assertEqual(response["request"], wire)
+                    self.assertEqual(response["result"], {"status": "ok", "num": str(expected.numerator),
+                                                         "den": str(expected.denominator)})
+
+    def test_mismatched_inputs_cannot_badge_even_at_the_same_probability(self):
+        # Five and six Hammers are both impossible. An exact-answer comparison alone accepts the mistake.
+        result = self.result(explain(self.url, "prob(riley, draw(7), at_least(5, crushing_hammer), P)."))
+        wire = checker_request(self.checked_binding(result, 0))
+        wrong_event = copy.deepcopy(wire)
+        wrong_event["event"]["k"] = 6
+        wrong_facts = copy.deepcopy(wire)
+        next(row for row in wrong_facts["catalog"] if row["name"] == "crushing_hammer")["name"] = "ultra_ball"
+        downgraded = copy.deepcopy(wire)
+        downgraded["sourceEvent"]["args"][1] = {
+            "label": "crushing_hammer", "kind": "rows",
+            "rows": [i for i, row in enumerate(wire["catalog"]) if row["name"] == "crushing_hammer"],
+        }
+        missing_source = {key: value for key, value in wire.items() if key != "sourceEvent"}
+        # Give the actual agreement gate each pair as its own original input. A faithful echo
+        # of a corrupt pair and the correct numeric zero must still be insufficient for a badge.
+        compare = ('(begin (require json "src/lean-check.rkt") '
+                   '(write-json (compare-opening-check (read-json) (hasheq (quote status) "ok" (quote fraction) "0"))))')
+        for label, req in [("event", wrong_event), ("catalog", wrong_facts),
+                           ("downgraded name", downgraded), ("missing source", missing_source)]:
+            with self.subTest(label=label):
+                proc = subprocess.run(["racket", "-e", compare], cwd=ROOT, input=json.dumps(req),
+                                      env=dict(os.environ, PDL_OPENING_EVAL=str(self.evaluator)),
+                                      text=True, capture_output=True, check=True, timeout=15)
+                outcome = json.loads(proc.stdout)
+                self.assertIn(outcome["status"], ("unavailable", "disagreement"), outcome)
+                self.assertEqual(outcome["racket"], {"status": "ok", "fraction": "0"})
 
     def test_exact_probabilities(self):
         raw = "raw_seven"
