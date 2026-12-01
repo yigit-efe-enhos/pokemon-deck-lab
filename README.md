@@ -114,8 +114,10 @@ With one already in hand, the probability is zero.
 
 Prize events accept `in_prizes`, `at_least`, `at_most`, `exactly`, and Boolean combinations.
 A condition with no possible kept hand makes the probability undefined. Racket evaluates these
-odds as exact fractions. The Lean theorem and checker currently cover single-hand draws. Pilots
-still observe only the hand and board.
+odds as exact fractions. For `prizes, exactly(K, Filter)`, the workspace also compares the
+resolved request and fraction against the proved Lean evaluator. Prize queries with an additional
+hand condition or a compound Prize event show their Racket result with an unsupported-check label.
+Pilots observe only the hand and board.
 
 ## Metrics and policies
 

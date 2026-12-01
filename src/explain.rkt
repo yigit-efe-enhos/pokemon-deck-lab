@@ -843,7 +843,9 @@
                     (define id (hash-count checked-requests))
                     (define observation (hash-ref request 'observation))
                     (define check
-                      (if (equal? (hash-ref observation 'kind) "prizes")
+                      (if (and (equal? (hash-ref observation 'kind) "prizes")
+                               (or (hash-has-key? observation 'handEvent)
+                                   (not (equal? (hash-ref (hash-ref request 'event) 'op) "exactly"))))
                           (hasheq 'status "unsupported" 'reason "prize-observation" 'racket racket-answer)
                           (compare-opening-check request racket-answer)))
                     (set! checks

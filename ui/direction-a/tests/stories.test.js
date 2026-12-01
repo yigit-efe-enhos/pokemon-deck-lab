@@ -141,12 +141,12 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     e = last(p); r = await read(e);
     check('Prize answer on Andrew’s Worlds list is exact', r.query === 'prob(andrew_worlds, prizes, exactly(2, budew), P).' &&
       r.english.endsWith('my six Prize cards contain exactly 2 copies of Budew is 0.78%.') &&
-      r.exact === '1525380/195938509' && r.lean[0] === 'Not checked by Lean', r);
+      r.exact === '1525380/195938509' && r.lean[0] === 'Checked by Lean', r);
     await e.locator('.lc-why').click();
     const prizeWhy = await e.locator('.lc-panel:not([hidden])').innerText();
-    check('Why? explains deal order, exact arithmetic and Lean scope',
+    check('Why? explains deal order and the resolved-deck comparison',
       /Andrew’s Worlds list/.test(prizeWhy) && /then set aside six Prize cards/.test(prizeWhy) &&
-      /exact arithmetic/.test(prizeWhy) && /single-hand draws/.test(prizeWhy), prizeWhy);
+      /independently counted the qualifying deals/.test(prizeWhy) && /same exact fraction/.test(prizeWhy), prizeWhy);
     await pick(p, e, 'event', 'Ultra Ball');
     r = await read(e);
     check('Prize answer can edit the card', r.query.includes('exactly(2, ultra_ball)') &&

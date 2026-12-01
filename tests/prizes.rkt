@@ -66,18 +66,26 @@
                        condition))))
     (check-regexp-match #rx"hidden-information reference" (hash-ref (hash-ref r 'result) 'message))))
 
-(test-case "Prize answers expose exact counts independently of existing Lean checks"
+(test-case "Prize check coverage follows each resolved observation and event"
+  (define env (environment-variables-copy (current-environment-variables)))
+  (environment-variables-set! env #"PDL_OPENING_EVAL" #"")
   (define r
-    (explain-request
-     (hasheq 'query "prob(riley, prizes, exactly(2, budew), P), prob(riley, kept_seven, in_hand(budew), Q)."
-             'checkOpening #t)))
+    (parameterize ([current-environment-variables env])
+      (explain-request
+       (hasheq 'query (string-append "prob(riley, prizes, exactly(2, budew), P), "
+                                     "prob(riley, prizes(not(in_hand(budew))), exactly(2, budew), Q), "
+                                     "prob(riley, prizes, in_prizes(budew), R).")
+               'checkOpening #t))))
   (define result (hash-ref r 'result))
-  (define-values (p q) (apply values (car (hash-ref result 'rows))))
   (define checks (hash-ref result 'openingChecks))
-  (define prize-check (list-ref checks (hash-ref p 'openingCheck)))
-  (define hand-check (list-ref checks (hash-ref q 'openingCheck)))
+  (define (binding-check binding) (list-ref checks (hash-ref binding 'openingCheck)))
+  (define-values (p q r-binding) (apply values (car (hash-ref result 'rows))))
   (check-equal? (hash-ref p 'exact) "1525380/195938509")
-  (check-equal? (hash-ref prize-check 'status) "unsupported")
-  (check-equal? (hash-ref prize-check 'reason) "prize-observation")
-  (check-false (hash-has-key? prize-check 'lean))
-  (check-equal? (hash-ref (hash-ref hand-check 'observation) 'kind) "kept_seven"))
+  (check-equal? (hash-ref (binding-check p) 'status) "unavailable")
+  (check-equal? (hash-ref (binding-check p) 'reason) "checker-disabled")
+  (check-equal? (hash-ref q 'exact) "15/1378")
+  (for ([binding (list q r-binding)])
+    (define check (binding-check binding))
+    (check-equal? (hash-ref check 'status) "unsupported")
+    (check-equal? (hash-ref check 'reason) "prize-observation")
+    (check-false (hash-has-key? check 'lean))))

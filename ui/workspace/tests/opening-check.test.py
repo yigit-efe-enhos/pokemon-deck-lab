@@ -31,8 +31,8 @@ OVERLAP = "prob(riley, raw_seven, and(in_hand(budew), at_least(2, basic)), P)."
 OVERLAP_RESULT = {"status": "ok", "fraction": "43610/292581"}
 
 
-def explain(url, query, *, text=RILEY, edits=None):
-    body = {"name": "riley", "text": text, "query": query}
+def explain(url, query, *, name="riley", text=RILEY, edits=None):
+    body = {"name": name, "text": text, "query": query}
     if edits is not None:
         body["edits"] = edits
     request = urllib.request.Request(
@@ -193,6 +193,25 @@ class RealEvaluator(OpeningChecks):
                 self.checked_binding(self.result(response), expected)
                 if query == OVERLAP:
                     capture("agreement", response)
+
+    def test_andrew_worlds_prizes(self):
+        worlds = (ROOT / "data/decks/andrew-hedrick-worlds-2026.txt").read_text(encoding="utf-8")
+        def query(observation):
+            source = f"prob(andrew_worlds, {observation}, exactly(2, budew), P)."
+            return self.result(explain(self.url, source, name="andrew_worlds", text=worlds))
+
+        check = self.checked_binding(query("prizes"), "1525380/195938509")
+        self.assertEqual(check["deck"], "andrew_worlds")
+        self.assertEqual(check["observation"], {"kind": "prizes", "basic": 1})
+        self.assertEqual(check["event"], {"op": "exactly", "k": 2, "atom": 0})
+        self.assertEqual(check["atoms"], ["budew", "basic"])
+        for hand, expected in [("not(in_hand(budew))", "15/1378"), ("exactly(1, budew)", "0")]:
+            result = query(f"prizes({hand})")
+            check = self.only_check(result, status="unsupported")
+            binding = self.only_binding(result)
+            self.assertEqual(binding["openingCheck"], check["id"])
+            self.assertEqual(binding["exact"], expected)
+            self.assertNotIn("lean", check)
 
     def test_replays_the_deck_and_query_edits(self):
         baseline = self.checked_binding(self.result(explain(self.url, KEPT_BUDEW)), "80997/284381")

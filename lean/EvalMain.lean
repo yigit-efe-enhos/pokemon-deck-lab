@@ -51,7 +51,7 @@ def main (args : List String) : IO UInt32 := do
           IO.eprintln err
           pure 1
       | .ok decoded => do
-          IO.println (decoded.response (run decoded.request)).compress
+          IO.println (decoded.response decoded.evaluate).compress
           pure 0
   | _ =>
       IO.eprintln "usage: opening-eval riley|overlap|partial-overlap|json|workspace-json"

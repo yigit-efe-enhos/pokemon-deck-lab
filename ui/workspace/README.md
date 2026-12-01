@@ -44,7 +44,7 @@ ordinary Racket values.
 | --- | --- |
 | `agreement` | The parsed requests match and both evaluators return the same exact rational or typed error. |
 | `disagreement` | The parsed request or the exact outcome differs. The API includes both outcomes and the sent request and checker echo under `replay`. |
-| `unsupported` | The query yielded no checkable opening-hand probability, as with an opening-turn pilot query. |
+| `unsupported` | The requested observation or event is outside checker coverage, as with a pilot or a hand-conditioned Prize query. |
 | `unavailable` | The executable is missing or disabled, failed, timed out, or returned an invalid protocol reply. The original Racket result is preserved. |
 
 The checker runs on the same printing quantities and selector flags that Racket used, and builds its
@@ -53,7 +53,8 @@ parsed request. Racket compares the decoded structures with ordered arrays and c
 rationals before rounding display values. To replay a disagreement, write `replay.request` as one
 JSON line and pipe it to `lean/.lake/build/bin/opening-eval workspace-json`.
 
-`Eval.run_eq_spec` covers the Lean evaluator from resolved inputs to an exact result. Racket still
+`Eval.run_eq_spec` covers single-hand draws. The Prize evaluator covers an exact count of a resolved selector
+after the ordinary Basic keep condition. Racket still
 supplies the parsed query, any applied term edits, deck import and printing resolution, catalog
 facts and selector matches, and the compiled event and keep condition. The comparison checks
 transport identity for the resolved request. The two parsers, the Lean compiler and runtime,
@@ -75,7 +76,7 @@ the compiled checker and with deliberately mismatching and unavailable checkers.
 | `agreement` | quiet `✓ Checked by Lean` (`Lean agrees` for a shared typed error) | what was checked in plain English, the exact fraction, and that Lean independently counted the qualifying hands for the deck and conditions the engine supplied; technical detail one level deeper |
 | `disagreement` | `! Lean disagrees`, plus a full-border alert that is visible without opening anything | both outcomes; when the fractions agree but the requests differ, what differed (card groups, event, observation, deck rows) and the request to replay |
 | `unavailable` | `– Lean check unavailable` | why (not built, disabled, failed, timed out, unreadable reply); the engine's result is shown as usual |
-| `unsupported` | `– Not checked by Lean`, only beside a probability answer | the question is not an opening-hand probability, so there is no check |
+| `unsupported` | `– Not checked by Lean`, only beside a probability answer | the observation or event is outside checker coverage |
 
 A check is shown on the answer it was computed for. A probability cell shows it through `openingCheck`.
 A probability inside a metric or arithmetic (`2 * prob(...)` → `392/885`) has no cell of its own, so it
@@ -105,8 +106,8 @@ ordinary path (`/api/explain`, the Racket engine, the Lean check) in the animate
 Every outlined part can then be changed; **What you've tried** keeps each answer reached.
 
 Run `prob(andrew_worlds, prizes, exactly(2, budew), P).` in the query box or start from the story.
-The exact answer comes from Racket. **Why?** explains the sequence from a kept seven to six Prize
-cards from the remainder and shows the checker’s single-hand scope.
+Racket and the Lean checker independently count this resolved query. **Why?** shows the exact
+fraction and explains how six Prizes are dealt from the remainder after a Basic-containing seven.
 
 The player's own list is never touched. Story runs go to the engine with their own named lists
 (`decks`), so they do not use the editor's revisions or its issue strip. **Try it on my list** reruns
