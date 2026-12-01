@@ -66,3 +66,5 @@ prob(mine, prizes, exactly(2, budew), P).
 ```
 
 **0.78%** (`1525380/195938509`). After keeping a seven with a Basic, Deck Lab deals six Prizes from the remaining 53 cards and counts how often both Budew land there.
+
+For opening-hand and Prize odds, **Checked by Lean** means the checker agreed on the deck, the conditions, and the exact fraction. Open **Why?** to see what it checked. Turn-one simulations report estimates from the games played.

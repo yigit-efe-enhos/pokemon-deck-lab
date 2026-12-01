@@ -88,6 +88,7 @@
   }
   function observationNote(o) {
     if (o && o.kind === "kept_seven") return "Only seven-card hands with at least one Basic Pokémon are counted, because you would redraw the others.";
+    if (o && o.kind === "prizes") return "Keep a seven-card hand with at least one Basic Pokémon, then set aside six Prize cards from the remaining deck.";
     if (o && o.kind === "raw_seven") return "This is the first seven cards before any mulligan, so every seven-card hand counts.";
     return "";
   }
@@ -242,7 +243,8 @@
     function checked() {
       if (!q) return;
       p.appendChild(el("p", "lc-h", "What was checked"));
-      p.appendChild(el("p", null, "How often " + q + ", counted over every possible hand from " + (ctx.deckName || "the deck") + "."));
+      var sample = c.observation.kind === "prizes" ? "every eligible hand and its possible six-card Prize sets" : "every possible hand";
+      p.appendChild(el("p", null, "How often " + q + ", counted over " + sample + " from " + (ctx.deckName || "the deck") + "."));
       var note = observationNote(c.observation); if (note) p.appendChild(el("p", "lc-note", note));
     }
     if (c.status === "agreement") {
@@ -252,7 +254,9 @@
         var fr = el("p", "lc-frac"); fr.appendChild(document.createTextNode("Exact answer: ")); fr.appendChild(el("b", null, out.fraction));
         var pc = percentOf(out.fraction); fr.appendChild(document.createTextNode(pc ? " (" + pc + " rounded for display)." : "."));
         p.appendChild(fr);
-        p.appendChild(el("p", null, "Lean independently counted the qualifying hands for the deck and conditions the engine supplied, and reached the same exact fraction."));
+        p.appendChild(el("p", null, c.observation.kind === "prizes" ?
+          "Lean independently counted the qualifying deals using the resolved printing quantities and card groups. Both evaluators reached the same exact fraction." :
+          "Lean independently counted the qualifying hands for the deck and conditions the engine supplied, and reached the same exact fraction."));
       } else {
         p.appendChild(el("p", "lc-frac", "Both the engine and Lean report: " + outcomeText(out) + "."));
         p.appendChild(el("p", null, "Lean independently worked this out from the deck and conditions the engine supplied, and reached the same result."));
@@ -274,12 +278,12 @@
     } else if (c.reason === "prize-observation") {
       p.appendChild(el("p", "lc-h", "How Prizes were counted"));
       p.appendChild(el("p", null, "How often " + q + " with " + (ctx.deckName || "this deck") + "."));
-      p.appendChild(el("p", null, "Keep a seven-card hand with at least one Basic Pokémon, then set aside six Prize cards from the remaining deck."));
+      p.appendChild(el("p", null, observationNote(c.observation)));
       p.appendChild(el("p", "lc-frac", (c.racket.status === "ok" ? "Exact answer: " : "Result: ") + outcomeText(c.racket) + "."));
-      p.appendChild(el("p", "lc-note", "Racket counts these deals with exact arithmetic. The current Lean theorem and checker cover single-hand draws."));
+      p.appendChild(el("p", "lc-note", "Racket counts these deals with exact arithmetic. This answer was recorded without a Lean comparison."));
     } else if (c.status === "unsupported") {
       p.appendChild(el("p", "lc-h", "No Lean check for this question"));
-      p.appendChild(el("p", null, "Lean checks opening-hand probabilities: how often a hand of cards drawn from the deck holds certain cards. This answer comes from a different kind of question, so it has no Lean check. " + (ctx.estimate ? "The engine's estimate (a seeded simulation, not an exact value) is shown as usual." : "The engine's exact result is shown as usual.")));
+      p.appendChild(el("p", null, "The checker covers opening-hand probabilities and Prize events after a kept hand. This answer comes from a different kind of question. " + (ctx.estimate ? "The engine's estimate (a seeded simulation, not an exact value) is shown as usual." : "The engine's exact result is shown as usual.")));
     } else {
       p.appendChild(el("p", null, "Lean check status: " + c.status + "."));
     }

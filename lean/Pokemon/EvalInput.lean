@@ -1,5 +1,6 @@
 import Lean.Data.Json
-import Pokemon.Request
+import Pokemon.Prize
+import Pokemon.PrizeCondition
 
 /-! JSON input for the proof executable. The theorem starts at the typed request.
 For the workspace protocol, the reply serializes that request together with the
@@ -74,13 +75,87 @@ def parse (input : String) : Except String (Σ m, Request m) := do
   let event ← parseEvent m 256 (← j.getObjVal? "event")
   return ⟨m, requestOfRows m rows obs event⟩
 
-/-- Names and printing IDs retain the order of the workspace request. Selector
-labels are metadata. Repeated labels can still identify distinct indices. -/
+/-- The constructor records the evaluator selected for this workspace request. -/
+inductive WorkspaceQuery (m : Nat) where
+  | opening (observation : Observation m) (event : Event m)
+  | prizes (basic : Fin m) (handEvent : Option (Event m)) (prizeEvent : Event m)
+
+/-- Selector names and printing identifiers stay attached to their ordinal
+indices when the evaluator echoes the interpreted request. -/
 structure WorkspaceRequest where
   atoms : Array String
-  printingIds : Array String
-  request : Request atoms.size
-  printingRange : request.printings = Finset.range printingIds.size
+  rows : Array (String × Nat × Array Bool)
+  query : WorkspaceQuery atoms.size
+
+def WorkspaceRequest.request (decoded : WorkspaceRequest) : Request decoded.atoms.size :=
+  let make := requestOfRows decoded.atoms.size (decoded.rows.map Prod.snd)
+  match decoded.query with
+  | .opening obs event => make obs event
+  | .prizes basic _ prizeEvent => make (.keptSeven basic) prizeEvent
+
+/-- Dispatch the decoded request to the evaluator used in the JSON response. -/
+def WorkspaceRequest.evaluate (decoded : WorkspaceRequest) : Result :=
+  match decoded.query with
+  | .opening _ _ => run decoded.request
+  | .prizes basic none prizeEvent => Pokemon.Prize.runEvent decoded.request basic prizeEvent
+  | .prizes basic (some handEvent) prizeEvent =>
+    Pokemon.Prize.runConditioned decoded.request basic handEvent prizeEvent
+
+/-- Interpret each workspace observation by sampling distinct physical copies. -/
+def WorkspaceRequest.spec (decoded : WorkspaceRequest) : Result :=
+  let req := decoded.request
+  let holds := fun (event : Event decoded.atoms.size) cards => event.eval (labeledTotals req.classOf cards)
+  match decoded.query with
+  | .opening _ _ => Pokemon.Eval.spec req
+  | .prizes basic none event =>
+    Pokemon.Prize.experiment req.deck (fun c => req.classOf c basic) (holds event)
+  | .prizes basic (some handEvent) event =>
+    Pokemon.Prize.conditionedExperiment req.deck (fun c => req.classOf c basic)
+      (holds handEvent) (holds event)
+
+/-- The computation returned by the checker agrees with the physical experiment
+for every typed workspace request, including an impossible observation. -/
+theorem WorkspaceRequest.evaluate_sound (decoded : WorkspaceRequest) :
+    decoded.evaluate = decoded.spec := by
+  cases h : decoded.query with
+  | opening obs event =>
+    simpa only [evaluate, spec, h] using Pokemon.Eval.run_eq_spec decoded.request
+  | prizes basic handEvent prizeEvent =>
+    cases handEvent with
+    | none => simpa only [evaluate, spec, h] using Pokemon.Prize.runEvent_sound decoded.request basic prizeEvent
+    | some handEvent => simpa only [evaluate, spec, h] using
+        Pokemon.Prize.runConditioned_sound decoded.request basic handEvent prizeEvent
+
+/-- For any resolved event on the Prizes, dispatch returns the probability
+in the independent physical experiment after keeping a Basic-containing hand. -/
+theorem WorkspaceRequest.evaluate_prizeEvent_sound (decoded : WorkspaceRequest)
+    (basic : Fin decoded.atoms.size) (event : Event decoded.atoms.size)
+    (h : decoded.query = .prizes basic none event) :
+    decoded.evaluate = Pokemon.Prize.experiment decoded.request.deck
+      (fun card => decoded.request.classOf card basic)
+      (fun prizes => event.eval (labeledTotals decoded.request.classOf prizes)) := by
+  simpa only [spec, h] using decoded.evaluate_sound
+
+/-- The optional observation restricts the uniformly sampled kept hands
+before the reference experiment samples six cards from each remainder. -/
+theorem WorkspaceRequest.evaluate_prizeConditioned_sound (decoded : WorkspaceRequest)
+    (basic : Fin decoded.atoms.size) (handEvent prizeEvent : Event decoded.atoms.size)
+    (h : decoded.query = .prizes basic (some handEvent) prizeEvent) :
+    decoded.evaluate = Pokemon.Prize.conditionedExperiment decoded.request.deck
+      (fun card => decoded.request.classOf card basic)
+      (fun hand => handEvent.eval (labeledTotals decoded.request.classOf hand))
+      (fun prizes => prizeEvent.eval (labeledTotals decoded.request.classOf prizes)) := by
+  simpa only [spec, h] using decoded.evaluate_sound
+
+/-- When a Prize request decodes to an exact count, the result returned by
+workspace dispatch has the physical, hand-first probability for that deck. -/
+theorem WorkspaceRequest.evaluate_prizeExact_sound (decoded : WorkspaceRequest)
+    (basic : Fin decoded.atoms.size) (k : Nat) (target : Fin decoded.atoms.size)
+    (query : decoded.query = .prizes basic none (.exactly k target)) :
+    decoded.evaluate =
+      Pokemon.Prize.experiment decoded.request.deck (fun c => decoded.request.classOf c basic)
+        (fun prizes => decide ((prizes.filter (fun c => decoded.request.classOf c target)).card = k)) := by
+  exact decoded.evaluate_prizeEvent_sound basic (.exactly k target) query
 
 /-- The workspace boundary supplies a string label for every selector and a
 distinct printing ID for each row. The evaluator indexes them by ordinal. -/
@@ -95,10 +170,15 @@ def parseWorkspace (input : String) : Except String WorkspaceRequest := do
   let ids := rows.map Prod.fst
   unless ids.toList.eraseDups.length == ids.size do
     throw "printing IDs must be distinct"
-  let obs ← parseObservation m (← j.getObjVal? "observation")
+  let observation ← j.getObjVal? "observation"
+  let kind ← (← observation.getObjVal? "kind").getStr?
   let event ← parseEvent m (input.length + 1) (← j.getObjVal? "event")
-  return ⟨atoms, ids, requestOfRows m (rows.map Prod.snd) obs event,
-    by simp [requestOfRows, ids]⟩
+  if kind == "prizes" then
+    let basic ← atom m (← observation.getObjVal? "basic")
+    let handEvent ← (observation.getObjVal? "handEvent").toOption.mapM (parseEvent m (input.length + 1))
+    return ⟨atoms, rows, .prizes basic handEvent event⟩
+  else
+    return ⟨atoms, rows, .opening (← parseObservation m observation) event⟩
 
 private def eventObject (op : String) (fields : List (String × Json) := []) : Json :=
   Json.mkObj (("op", toJson op) :: fields)
@@ -127,17 +207,23 @@ private def resultJson : Result → Json
     ("den", toJson (toString probability.den))]
   | .oversizedDraw => Json.mkObj [("status", toJson "oversizedDraw")]
   | .zeroKeptMass => Json.mkObj [("status", toJson "zeroKeptMass")]
+  | .zeroConditionedMass => Json.mkObj [("status", toJson "zeroConditionedMass")]
 
 /-- Reconstruct the wire request from the interpreted data, including the binary
 tree resulting from parsing any left-associated operators. -/
 def WorkspaceRequest.requestJson (decoded : WorkspaceRequest) : Json :=
   let req := decoded.request
-  let rows := decoded.printingIds.mapIdx fun i name =>
+  let rows := decoded.rows.mapIdx fun i row =>
     let flags := String.ofList (List.ofFn fun atom : Fin decoded.atoms.size =>
       if req.flags i atom then '1' else '0')
-    Json.mkObj [("id", toJson name), ("qty", toJson (req.quantity i)), ("flags", toJson flags)]
+    Json.mkObj [("id", toJson row.1), ("qty", toJson (req.quantity i)), ("flags", toJson flags)]
+  let observation := match decoded.query with
+    | .opening obs _ => observationJson obs
+    | .prizes basic handEvent _ =>
+      let fields := [("kind", toJson "prizes"), ("basic", toJson basic.val)]
+      Json.mkObj (fields ++ handEvent.toList.map (fun event => ("handEvent", eventJson event)))
   Json.mkObj [("atoms", toJson decoded.atoms), ("printings", Json.arr rows),
-    ("observation", observationJson req.observation), ("event", eventJson req.event)]
+    ("observation", observation), ("event", eventJson req.event)]
 
 def WorkspaceRequest.response (decoded : WorkspaceRequest) (result : Result) : Json :=
   Json.mkObj [("protocol", toJson (1 : Nat)), ("request", decoded.requestJson),

@@ -50,6 +50,7 @@ inductive Result where
   | ok (probability : ℚ)
   | oversizedDraw
   | zeroKeptMass
+  | zeroConditionedMass
   deriving DecidableEq, Repr
 
 abbrev Signature (m : ℕ) := Fin m → Bool

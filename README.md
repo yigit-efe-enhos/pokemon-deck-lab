@@ -18,7 +18,7 @@ The launcher prints the local URL and opens it in your browser. Look for **Chats
 
 You’ll need Racket, Make and Python 3.8 or newer. The launchers look for a working interpreter if the default `python3` cannot run the server. To select an interpreter explicitly, set `PYTHON` to its executable path, for example `PYTHON=/usr/bin/python3 ./ui/direction-b/open.sh` on macOS.
 
-On a fresh checkout, opening-hand odds work immediately and show **Lean check unavailable** until you build the optional checker. With elan installed, run the following from the repository root, then rerun the hand question to see **Checked by Lean**. The first build needs the pinned dependencies. [Lean setup](lean/README.md)
+On a fresh checkout, opening-hand and Prize odds work immediately and show **Lean check unavailable** until you build the optional checker. With elan installed, run the following from the repository root, then rerun the question to see **Checked by Lean** when the checker agrees. The first build needs the pinned dependencies. [Lean setup](lean/README.md)
 
 ```sh
 (cd lean && lake exe cache get && lake build opening-eval)
@@ -142,8 +142,10 @@ With one already in hand, the probability is zero.
 
 Prize events accept `in_prizes`, `at_least`, `at_most`, `exactly`, and Boolean combinations.
 A condition with no possible kept hand makes the probability undefined. Racket evaluates these
-odds as exact fractions. The Lean theorem and checker currently cover single-hand draws. Pilots
-still observe only the hand and board.
+odds as exact fractions. For Prize queries, including those with an additional hand condition,
+the workspace compares the resolved request and the exact outcome against the proved Lean evaluator.
+A “Checked by Lean” badge means the checker agreed on both the request and the fraction.
+Pilots observe only the hand and board.
 
 ## Metrics and policies
 

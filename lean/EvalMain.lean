@@ -14,6 +14,9 @@ private def printResult (result : Result) : IO UInt32 :=
   | .zeroKeptMass => do
       IO.eprintln "kept-seven has zero mass"
       pure 1
+  | .zeroConditionedMass => do
+      IO.eprintln "no kept seven satisfies the hand event"
+      pure 1
 
 private def printExample (label : String) (req : Request m) : IO UInt32 := do
   IO.print s!"{label}: "
@@ -51,7 +54,7 @@ def main (args : List String) : IO UInt32 := do
           IO.eprintln err
           pure 1
       | .ok decoded => do
-          IO.println (decoded.response (run decoded.request)).compress
+          IO.println (decoded.response decoded.evaluate).compress
           pure 0
   | _ =>
       IO.eprintln "usage: opening-eval riley|overlap|partial-overlap|json|workspace-json"
