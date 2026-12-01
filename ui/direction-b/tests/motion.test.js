@@ -103,7 +103,8 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
     check('off: browsing changes nothing', (await view(p)).exact === '80997/284381');
     await dreepy.click(); await done(p); v = await view(p);
     check('off: selecting updates query, sentence, result and check together', v.query.includes('dreepy') && v.english.endsWith('contains Dreepy is 51.38%.') && v.exact === '292215/568762' && v.lean[0] === 'Checked by Lean', v);
-    await e().locator('.t.r-obs.edt').focus(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await done(p); v = await view(p);
+    // B: the menu opens on focus with the current option highlighted, so one ArrowDown is one step
+    await e().locator('.t.r-obs.edt').focus(); await p.waitForSelector('.xq-opt.active'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForFunction(() => /raw_seven/.test(document.querySelector('.entry.current .xq-code').textContent)); await done(p); v = await view(p);
     check('off: keyboard selection works', v.query.includes('raw_seven') && v.exact === '38962/97527', v);
     check('off: edits never animated either', (await motion(p)) === 0, await saw(p));
     // story question and a deck switch

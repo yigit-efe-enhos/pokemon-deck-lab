@@ -157,25 +157,51 @@ window.UX = (function () {
     scroller.insertBefore(start, $("moments") || null);
     ["moments", "decks-grid"].forEach(function (id) { var n = $(id); if (n) start.appendChild(n); });
   }
-  function setStart(mode, quiet) {
+  var pinWhat = "";
+  function setStart(mode, quiet, what) {
     if (!start) return;
     var anchor = !quiet && (transcript.querySelector(":scope > .entry.current") || form);
     var y0 = anchor ? anchor.getBoundingClientRect().top : 0;
     startMode = mode;
+    var stageMain = $("stage-main");
+    if (mode === "pinned") {                      // a panel over the conversation, whatever the scroll position
+      pinWhat = what || pinWhat || "decks";
+      if (stageMain && start.parentNode !== stageMain) stageMain.insertBefore(start, scroller);
+    } else if (start.parentNode !== scroller) scroller.appendChild(start);
     start.classList.toggle("hide", mode === "hidden");
     start.classList.toggle("pin", mode === "pinned");
+    start.classList.toggle("pin-decks", mode === "pinned" && pinWhat === "decks");
+    start.classList.toggle("pin-moments", mode === "pinned" && pinWhat === "moments");
+    var title = start.querySelector(".start-h span"); if (title) title.textContent = mode === "pinned" ? (pinWhat === "decks" ? "Example decks" : "Worlds moments") : "Start here";
     document.documentElement.classList.toggle("working", mode === "hidden");
     if (anchor && anchor.isConnected) hold(anchor, 260);
     void y0;
   }
-  // Header links are the deliberate way back to stories and example decks.
-  ["decks-btn", "moments-btn"].forEach(function (id) {
-    var b = $(id); if (b) b.addEventListener("click", function () {
-      if (startMode !== "hidden") return;
-      setStart("pinned", true);
-      if (id === "moments-btn") { var m = $("moments"); if (m) m.open = false; }   // the link toggles the list: it must open it
-    }, true);
+  // The header links open a panel over the conversation: always visibly open, never a toggled-shut summary.
+  function panelFor(what) {
+    var g = $("decks-grid"), m = $("moments");
+    if (what === "decks" && g) g.open = true;
+    if (what === "moments" && m) m.open = true;
+  }
+  function openPanel(what, btn) {
+    if (startMode === "pinned" && pinWhat === what) { closeStart(); return; }      // the same link closes it again
+    panelFor(what);
+    if (startMode === "auto") {                  // the welcome screen already shows them in the page
+      var n = what === "decks" ? $("decks-grid") : $("moments"); if (n && n.scrollIntoView) n.scrollIntoView({ block: "nearest" });
+    } else setStart("pinned", true, what);
+    var f = start.querySelector(what === "decks" ? ".dgcard" : ".moment"); if (f) f.focus({ preventScroll: true });
+    start.dataset.opener = btn ? btn.id : "";
+  }
+  function closeStart(returnFocus) {
+    var op = start && start.dataset.opener && $(start.dataset.opener);
+    setStart("hidden", true);
+    if (returnFocus !== false && op && document.activeElement === document.body) op.focus();
+  }
+  [["decks-btn", "decks"], ["moments-btn", "moments"]].forEach(function (pair) {
+    var b = $(pair[0]); if (b) b.addEventListener("click", function (e) { e.stopImmediatePropagation(); openPanel(pair[1], b); }, true);
   });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && startMode === "pinned" && !document.querySelector(".xq-menu:not([hidden])")) { e.preventDefault(); closeStart(); } });
+  form.addEventListener("focusin", function () { if (startMode === "pinned") closeStart(false); });     // going back to the composer puts the panel away
   q.addEventListener("input", function () { if (q.value.trim() && startMode !== "hidden") setStart("hidden"); });
 
   /* ---------- opening: the shell is in the page from the first paint and splits open when the app is ready ---------- */
@@ -320,67 +346,84 @@ window.UX = (function () {
     });
   }
 
-  /* ---------- the Andrew decision ---------- */
-  var andrewData = null;
-  function loadAndrew() {
-    if (andrewData) return andrewData;
-    andrewData = Promise.all([fetch("/api/stories").then(function (r) { return r.json(); }), fetch("/api/examples").then(function (r) { return r.json(); })]).then(function (a) {
+  /* ---------- Andrew: would you cut the fourth Ultra Ball for a second Budew? ---------- */
+  // One component, used by the Worlds story card. You choose a side; the engine compares the two lists and the card shows what
+  // changed in the kept seven and by the end of turn one. Point differences are taken from the unrounded fractions.
+  var DECISION_DSL = "copy(andrew_worlds, andrew_budew_swap),\nremove(andrew_budew_swap, 1, asc_16),\nadd(andrew_budew_swap, 1, meg_131),\nfinalize(andrew_budew_swap),\n" +
+    "prob(andrew_worlds, kept_seven, in_hand(budew), WorldsBudew),\nprob(andrew_budew_swap, kept_seven, in_hand(budew), SwapBudew),\n" +
+    "prob(andrew_worlds, kept_seven, in_hand(ultra_ball), WorldsUltra),\nprob(andrew_budew_swap, kept_seven, in_hand(ultra_ball), SwapUltra),\n" +
+    "simulate(andrew_worlds, on_the_play_ultra, in_play(budew), reach_basic_with_ultra(budew), 10000, 2026),\n" +
+    "simulate(andrew_budew_swap, on_the_play_ultra, in_play(budew), reach_basic_with_ultra(budew), 10000, 2026).";
+  var decisionData = null;
+  function loadDecision() {
+    if (decisionData) return decisionData;
+    decisionData = Promise.all([fetch("/api/stories").then(function (r) { return r.json(); }), fetch("/api/examples").then(function (r) { return r.json(); })]).then(function (a) {
       var deck = a[0].decks.filter(function (d) { return d.id === "andrew_worlds"; })[0];
       var ex = a[1].examples.filter(function (e) { return e.id === "andrew-budew-ultra-ball"; })[0];
-      if (!deck || !ex) throw new Error("data");
-      return { deck: deck, ex: ex };
+      if (!deck) throw new Error("data");
+      return { deck: deck, pilot: ex && ex.prerequisites ? ex.prerequisites[2] || "" : "" };
     });
-    return andrewData;
+    return decisionData;
   }
-  function pctOf(display) { return display || ""; }
+  function percentOfFraction(f) {          // "80997/284381" -> 28.4818... (percent), exact to 9 places before any rounding
+    var p = String(f).split("/"); if (p.length !== 2) return NaN;
+    var n = BigInt(p[0]), d = BigInt(p[1]), scale = 1000000000n;
+    return Number(n * 100n * scale / d) / 1e9;
+  }
   function parseEstimates(txt) {
-    var out = [], re = /Deck (\S+) \(60 cards\)[\s\S]*?at end of turn 1:\s*([\d.]+%)\s*\[([\d.]+)%,\s*([\d.]+)%\]/g, m;
-    while ((m = re.exec(txt))) out.push({ deck: m[1], p: m[2], lo: m[3], hi: m[4] });
+    var out = [], re = /Deck (\S+) \(60 cards\)[\s\S]*?at end of turn 1:\s*([\d.]+)%\s*\[([\d.]+)%,\s*([\d.]+)%\]/g, m;
+    while ((m = re.exec(txt))) out.push({ deck: m[1], p: parseFloat(m[2]), lo: m[3], hi: m[4] });
     return out;
   }
-  function andrewCard() {
-    if ($("andrew")) return;
-    var sec = el("section", "andrew"); sec.id = "andrew"; sec.setAttribute("aria-labelledby", "andrew-h");
-    sec.innerHTML = '<p class="an-k">Worlds 2026 · Andrew Hedrick</p><h3 id="andrew-h">Would you cut an Ultra Ball for a second Budew?</h3>' +
-      '<p class="an-s">Worlds list: 2 Budew, 3 Ultra Ball. The other way: 1 Budew, 4 Ultra Ball.</p>' +
-      '<div class="an-pick" role="group" aria-label="Your call"><button type="button" data-pick="cut">Yes, cut one Ultra Ball</button><button type="button" data-pick="keep">No, keep all four</button></div>' +
+  function pts(x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2); }
+  function decisionInto(host) {
+    var sec = el("section", "decision"); sec.setAttribute("aria-label", "Your call: cut the fourth Ultra Ball for a second Budew");
+    sec.innerHTML = '<div class="an-pick" role="group" aria-label="Your call"><button type="button" data-pick="cut">Yes, cut the fourth Ultra Ball</button><button type="button" data-pick="keep">No, keep all four</button></div>' +
       '<div class="an-out" aria-live="polite"></div>';
-    if (!start) buildStart();
-    start.insertBefore(sec, start.children[1] || null);
+    host.appendChild(sec);
     var out = sec.querySelector(".an-out"), btns = [].slice.call(sec.querySelectorAll("[data-pick]"));
     btns.forEach(function (b) { b.addEventListener("click", function () { choose(b.dataset.pick); }); });
     function choose(pick) {
       btns.forEach(function (b) { b.disabled = true; b.setAttribute("aria-pressed", String(b.dataset.pick === pick)); });
-      out.textContent = ""; out.appendChild(el("p", "an-wait", "Running both lists on the engine…")); busy(true);
-      loadAndrew().then(function (d) {
-        return fetch("/api/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: d.ex.dsl, decks: [{ name: "andrew_worlds", text: d.deck.text, label: d.deck.label, note: d.deck.note }], deckChoices: ["andrew_worlds"] }) })
+      out.textContent = ""; out.appendChild(el("p", "an-wait", "Comparing both lists on the engine…")); busy(true);
+      loadDecision().then(function (d) {
+        return fetch("/api/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: DECISION_DSL, decks: [{ name: "andrew_worlds", text: d.deck.text, label: d.deck.label, note: d.deck.note }], deckChoices: ["andrew_worlds"] }) })
           .then(function (r) { return r.json(); }).then(function (res) { return { res: res, d: d }; });
       }).then(function (x) {
         busy(false); btns.forEach(function (b) { b.disabled = false; });
         var res = x.res;
         if (!res.ok) { out.textContent = ""; out.appendChild(el("p", "an-wait bad", "The engine said: " + (res.message || res.error))); return; }
-        var row = (res.result.rows || [[]])[0], by = {}; row.forEach(function (c) { by[c.var] = c; });
-        var est = parseEstimates(res.result.output || ""), eW = est[0] || {}, eS = est[1] || {};
-        var pilot = (x.d.ex.prerequisites || [])[2] || "";
-        var card = function (cls, title, sub, ex, es) {
-          return '<div class="an-col ' + cls + '"><h4>' + title + '<small>' + sub + '</small></h4>' +
-            '<p class="an-m"><span>Exact, in the opening seven</span><b>' + pctOf(ex && ex.display) + '</b><em>' + (ex ? ex.exact : "") + '</em></p>' +
-            '<p class="an-m est"><span>Estimated, in play after turn one</span><b>' + (es.p || "") + '</b><em>' + (es.lo ? es.lo + "–" + es.hi + "% · 95% interval" : "") + '</em></p></div>';
-        };
-        out.innerHTML = '<p class="an-you">You chose: <b>' + (pick === "cut" ? "cut an Ultra Ball for the second Budew" : "keep all four Ultra Ball") + '</b>. The engine ran both lists.</p>' +
-          '<div class="an-cols">' + card(pick === "cut" ? "mine" : "", "Cut", "2 Budew · 3 Ultra Ball", by.WorldsOpening, eW) + card(pick === "keep" ? "mine" : "", "Keep", "1 Budew · 4 Ultra Ball", by.SwapOpening, eS) + '</div>' +
-          '<p class="an-pilot"><b>Estimated under this pilot.</b> ' + esc(pilot) + ' 10,000 trials, seed 2026, going first, quiet opponent.</p>' +
-          '<p class="an-go"><button type="button" class="why-btn an-edit">Edit and rerun</button><span class="an-hint">Loads the real query into the prompt.</span></p>';
+        var by = {}; ((res.result.rows || [[]])[0]).forEach(function (c) { by[c.var] = c; });
+        var est = parseEstimates(res.result.output || ""), eCut = est[0] || {}, eKeep = est[1] || {};
+        var rows = [
+          { k: "Budew in your first seven", c: percentOfFraction(by.WorldsBudew.exact), kp: percentOfFraction(by.SwapBudew.exact), cs: by.WorldsBudew.exact, ks: by.SwapBudew.exact },
+          { k: "Ultra Ball in your first seven", c: percentOfFraction(by.WorldsUltra.exact), kp: percentOfFraction(by.SwapUltra.exact), cs: by.WorldsUltra.exact, ks: by.SwapUltra.exact },
+          { k: "Budew in play by the end of turn one", est: true, c: eCut.p, kp: eKeep.p, cs: "estimate " + eCut.lo + "–" + eCut.hi + "%", ks: "estimate " + eKeep.lo + "–" + eKeep.hi + "%" }
+        ];
+        var cutWins = pick === "cut";
+        var d0 = rows[0].c - rows[0].kp, d1 = rows[1].c - rows[1].kp, d2 = rows[2].c - rows[2].kp;
+        var verdict = cutWins
+          ? "Cutting the fourth Ultra Ball: Budew " + pts(d0) + " points in your first seven and " + pts(d2) + " by the end of turn one, Ultra Ball " + pts(d1) + " points in your first seven."
+          : "Keeping all four: Budew " + pts(-d0) + " points in your first seven and " + pts(-d2) + " by the end of turn one, Ultra Ball " + pts(-d1) + " points in your first seven.";
+        var tbl = '<table class="an-table"><thead><tr><th scope="col"><span class="sr">What</span></th><th scope="col" class="' + (cutWins ? "mine" : "") + '">Cut it<small>2 Budew · 3 Ultra Ball</small></th><th scope="col" class="' + (cutWins ? "" : "mine") + '">Keep four<small>1 Budew · 4 Ultra Ball</small></th><th scope="col">Cutting changes</th></tr></thead><tbody>';
+        rows.forEach(function (r) {
+          tbl += '<tr><th scope="row">' + r.k + (r.est ? ' <em>estimate</em>' : "") + '</th><td class="' + (cutWins ? "mine" : "") + '"><b>' + r.c.toFixed(2) + '%</b><small>' + esc(r.cs) + '</small></td><td class="' + (cutWins ? "" : "mine") + '"><b>' + r.kp.toFixed(2) + '%</b><small>' + esc(r.ks) + '</small></td><td class="chg"><b>' + pts(r.c - r.kp) + ' points</b></td></tr>';
+        });
+        tbl += '</tbody></table>';
+        out.innerHTML = '<p class="an-you">You chose to <b>' + (cutWins ? "cut it" : "keep all four") + '</b>.</p><p class="an-verdict">' + esc(verdict) + '</p>' + tbl +
+          '<details class="an-pilot"><summary>How the turn-one estimate was made</summary><p>' + esc(x.d.pilot || "") + ' 10,000 games, seed 2026, going first, quiet opponent.</p></details>' +
+          '<p class="an-go"><button type="button" class="why-btn an-edit">Edit and rerun</button><span class="an-hint">Puts the real query in the composer; your last draft stays one Undo away.</span></p>';
         out.querySelector(".an-edit").addEventListener("click", function () {
-          if (window.__lab && window.__lab.setQuery) { window.__lab.setQuery(x.d.ex.dsl); }
-          setStart("hidden");
-          q.focus(); q.setSelectionRange(q.value.length, q.value.length);
+          q.focus(); q.select();
+          var ok = false; try { ok = document.execCommand("insertText", false, DECISION_DSL); } catch (e) { ok = false; }     // keeps your draft in the undo stack
+          if (!ok && window.__lab && window.__lab.setQuery) window.__lab.setQuery(DECISION_DSL);
+          q.dispatchEvent(new Event("input", { bubbles: true })); q.setSelectionRange(q.value.length, q.value.length);
         });
       }).catch(function () { busy(false); btns.forEach(function (b) { b.disabled = false; }); out.textContent = ""; out.appendChild(el("p", "an-wait bad", "The local engine did not answer.")); });
     }
+    return sec;
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", andrewCard); else andrewCard();
 
-  return { arrive: arrive, busy: busy, runStart: runStart, roomChanged: roomChanged, inView: inView, reveal: reveal, hold: hold, deckMarks: deckMarks, dir: DIR };
+  return { decisionInto: decisionInto, closeStart: closeStart, arrive: arrive, busy: busy, runStart: runStart, roomChanged: roomChanged, inView: inView, reveal: reveal, hold: hold, deckMarks: deckMarks, dir: DIR };
 })();

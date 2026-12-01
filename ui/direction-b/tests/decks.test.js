@@ -57,11 +57,11 @@ const editorText = p => p.inputValue('#deck');
     // ===================================================== desktop
     let p = await page(b, srv.url);
     await p.waitForSelector('#deck-pick', { timeout: 20000 }); await p.waitForSelector('.moment', { timeout: 20000 });
-    const vh = 900, box = async id => (await p.locator(id).boundingBox());
-    const ab = await box('#andrew'), exb = await box('#ex-open'), dg = await box('#decks-grid');
-    check('desktop first visit (B): the deck dropdown, header links, Examples picker, Andrew card and example decks are on the first screen',
+    const vh = 900, box = async id => (await p.locator(id).first().boundingBox());
+    const ab = await box('.moment'), exb = await box('#ex-open'), dg = await box('#decks-grid');
+    check('desktop first visit (B): the deck dropdown, header links, Examples picker, the Worlds moments and the example decks are on the first screen',
       ab && ab.y + 60 < vh && exb && exb.height >= 30 && dg && dg.y < vh && (await p.locator('#decks-btn').isVisible()) && (await p.locator('#moments-btn').isVisible()) && (await p.locator('#deck-pick').isVisible()), { ab, exb, dg });
-    check('the Worlds moments are one click away and on the first screen', (await p.locator('.moment').count()) === 2 && /Worlds moments/.test(await p.locator('#moments-btn').innerText()) && (await p.locator('.moment').first().boundingBox()).y < vh);
+    check('the Worlds moments are one click away and on the first screen', (await p.locator('.moment').count()) === 3 && /Worlds moments/.test(await p.locator('#moments-btn').innerText()) && (await p.locator('.moment').first().boundingBox()).y < vh);
     const pick = await p.locator('#deck-pick').boundingBox();
     check('the deck name is an obvious dropdown', (await p.locator('#deck-pick').getAttribute('aria-haspopup')) === 'listbox' && /▾/.test(await p.locator('#deck-pick').innerText()) && /Dragapult · Riley McKay/.test(await p.locator('#deck-pick').innerText()) && pick.height >= 36, pick);
     check('first visit: the player’s own deck is blank and Riley is the example on show', (await editorText(p)) === '' && (await p.inputValue('#deck-view')).includes('Riley McKay') && !(await p.locator('#deck-view').getAttribute('hidden')) !== null);
@@ -70,9 +70,14 @@ const editorText = p => p.inputValue('#deck');
     await p.click('#decks-btn');                                  // B: the header link opens the example decks
     const cards = await p.locator('.dgcard').allInnerTexts();
     check('explore: every example deck is offered, across at least six archetypes', cards.length === COLLECTION.length && new Set(COLLECTION.map(d => d.archetype)).size >= 6 && COLLECTION.length >= 10 && COLLECTION.length <= 12, { n: cards.length });
-    await p.locator('.dgcard', { hasText: 'N’s Zoroark' }).click(); await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 1); await settle(p);
+    await p.locator('.dgcard', { hasText: 'N’s Zoroark' }).click(); await p.waitForTimeout(400);
+    check('explore: picking a deck shows its list read-only, puts the panel away, runs nothing and hands over the composer',
+      (await p.inputValue('#deck-view')).includes('Öjvind Svinhufvud') && (await p.locator('#deck-view').getAttribute('readonly')) !== null && (await p.locator('.entry:not(.story-card)').count()) === 0 &&
+      await p.evaluate(() => document.activeElement.id === 'q' && document.getElementById('start').classList.contains('hide')));
+    await p.keyboard.type('prob(ojvind_worlds, kept_seven, in_hand(basic), P).'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 1); await settle(p);
     let r = await read(p), info = await p.locator('#libinfo').innerText();
-    check('explore: picking a deck shows its list read-only and asks the first question about it', (await p.inputValue('#deck-view')).includes('Öjvind Svinhufvud') && /ojvind_worlds/.test(r.query) && /Checked by Lean/.test(r.lean[0]) && (await p.locator('#deck-view').getAttribute('readonly')) !== null, r);
+    check('explore: then the player asks about that deck and the answer is checked', /ojvind_worlds/.test(r.query) && /Checked by Lean/.test(r.lean[0]), r);
     check('provenance: event, place and source are shown', /N’s Zoroark · Öjvind Svinhufvud · World Championships 2026, August 2026 · 9th/.test(info) && (await p.locator('#libinfo a[href*="limitlesstcg.com/tournaments/515"]').count()) === 1, info);
     check('provenance: confirmed counts are kept apart from unverified printings', /✓ Card counts confirmed/.test(info) && /Printings unverified/.test(info) && /different printings for \d+ card/.test(info), info);
     check('provenance: the cross-check page is linked', (await p.locator('#libinfo a[href*="labs.limitlesstcg.com/0071/player/0027"]').count()) === 1);
@@ -195,8 +200,8 @@ const editorText = p => p.inputValue('#deck');
     // ===================================================== phone
     p = await page(b, srv.url, { phone: true });
     await p.waitForSelector('#moments-btn');
-    const ph = 800, pa = await p.locator('#andrew').boundingBox(), pe = await p.locator('#ex-open').boundingBox();
-    check('phone first visit (B): opens on Queries with the Andrew card on screen and a finger-sized Examples button', (await p.evaluate(() => document.getElementById('main').dataset.tab)) === 'console' && pa.y + 60 < ph && pe.height >= 36, { pa, pe });
+    const ph = 800, pa = await p.locator('.moment').first().boundingBox(), pe = await p.locator('#ex-open').boundingBox();
+    check('phone first visit (B): opens on Queries with the Worlds moments on screen and a finger-sized Examples button', (await p.evaluate(() => document.getElementById('main').dataset.tab)) === 'console' && pa.y + 60 < ph && pe.height >= 36, { pa, pe });
     check('phone: the Worlds moments are in the first screens', (await p.locator('#moments-btn').isVisible()) && (await p.locator('.moment').first().count()) === 1);
     await p.locator('#tab-list').tap(); await p.locator('#deck-pick').tap(); await p.locator('.dm-o', { hasText: 'My deck' }).tap();
     check('phone: “My deck” goes to a blank editor', (await p.evaluate(() => document.getElementById('main').dataset.tab)) === 'list' && (await editorText(p)) === '' && await p.evaluate(() => document.activeElement.id === 'deck'));

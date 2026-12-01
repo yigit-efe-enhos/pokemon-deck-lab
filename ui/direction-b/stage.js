@@ -424,7 +424,8 @@
       // happened during the intro, when the menu could not yet open.
       if (wasIntro && window.matchMedia("(hover: hover)").matches) {
         var hovered = code.querySelector(".t.edt:hover");
-        if (hovered) offerAfterHover(byId[hovered.dataset.id]);
+        // only a pointer that moved onto the term during the intro counts: an answer that appears under a resting pointer does not
+        if (hovered && hoverIntent && hoverIntent.id === hovered.dataset.id) offerAfterHover(byId[hovered.dataset.id]);
       }
     }
 
@@ -459,6 +460,12 @@
       }
       for (var k = p; k < newText.length - s; k++) if (newB[k]) add(newText[k], null, newB[k], "in");
     }
+    var quietFocus = false;
+    function focusedTermId() { var a = document.activeElement; return a && a.classList && a.classList.contains("t") && root.contains(a) ? a.dataset.id : null; }
+    function refocus(id) {
+      var T = id && byId[id]; if (!T || !T.srcEl.isConnected || document.activeElement === T.srcEl) return;
+      quietFocus = true; try { T.srcEl.focus({ preventScroll: true }); } finally { quietFocus = false; }   // focusing must not reopen the menu that was just used
+    }
     function update(d, info) {
       info = info || {};
       cancelAnimationFrame(raf);
@@ -468,8 +475,10 @@
       var instant = reduced() || hadIntro;
       var before = instant ? null : snapshot();
       closeMenu(true);
+      var fid = focusedTermId();          // an edit rebuilds every term: keep the keyboard on the one it was on
       build(d);
       rest();
+      refocus(fid);
       if (instant) return;
       var after = snapshot(), list = [], washes = [], arrowPairs = [];
       actors.textContent = "";
@@ -599,10 +608,11 @@
       var T = openT, o = optEls[i];
       if (!T || !o) return;
       if (o.option.disabled) return;      // shown so the player can see why; nothing to choose yet
+      var hadFocus = document.activeElement === T.srcEl || root.contains(document.activeElement);
       closeMenu(true);
       if (o.option.current) return;
       if (opts.onEdit) opts.onEdit(T.id, o.slot, o.option);
-      var again = byId[T.id]; if (again && document.activeElement !== again.srcEl && root.contains(document.activeElement)) again.srcEl.focus();
+      if (hadFocus) refocus(T.id);
     }
     function termOf(e) { var t = e.target.closest && e.target.closest(".t.edt"); return t && root.contains(t) ? byId[t.dataset.id] : null; }
     var lastTouch = 0;
@@ -615,15 +625,27 @@
       // neighbouring term on its way down to its own menu, and must not lose that menu to a pass-by.
       openTimer = setTimeout(function () { openMenu(T); }, openT ? 150 : 180);
     }
+    // Content that lands under a resting pointer (an answer appearing where a button was clicked) must not open a menu by itself:
+    // hover opens a menu only when the pointer actually moved.
+    var lastMove = 0;
+    document.addEventListener("pointermove", function () { lastMove = Date.now(); }, true);
     code.addEventListener("pointerover", function (e) {
       if (e.pointerType === "touch" || Date.now() - lastTouch < 600) return;
       var T = termOf(e); if (!T) return;
+      if (Date.now() - lastMove > 250) { staleOver = T; return; }       // it arrived under a resting pointer: wait for a real move
+      staleOver = null; hoverIntent = T;
       offerAfterHover(T);
+    });
+    var staleOver = null, hoverIntent = null;
+    code.addEventListener("pointermove", function (e) {
+      if (e.pointerType === "touch" || !staleOver) return;
+      var T = termOf(e); if (T && T === staleOver) { staleOver = null; hoverIntent = T; offerAfterHover(T); }
     });
     code.addEventListener("pointerout", function (e) {
       if (e.pointerType === "touch") return;
       var T = termOf(e); if (!T) return;
       if (e.relatedTarget && T.srcEl.contains(e.relatedTarget)) return;
+      if (hoverIntent === T) hoverIntent = null; if (staleOver === T) staleOver = null;
       clearTimeout(openTimer);
       if (openT !== T) setHot(T, false);
       closeTimer = setTimeout(function () { if (!root.contains(document.activeElement) || document.activeElement !== (openT && openT.srcEl)) closeMenu(); }, 260);
@@ -647,7 +669,7 @@
       if (openT && !root.contains(e.target)) closeMenu();
     }
     document.addEventListener("pointerdown", outsideMenu);
-    code.addEventListener("focusin", function (e) { var T = termOf(e); if (T && Date.now() - lastTouch > 600) openMenu(T); });
+    code.addEventListener("focusin", function (e) { var T = termOf(e); if (T && !quietFocus && Date.now() - lastTouch > 600) openMenu(T, true); });
     code.addEventListener("focusout", function (e) {
       var T = termOf(e); if (!T) return;
       if (e.relatedTarget && (menu.contains(e.relatedTarget) || T.srcEl.contains(e.relatedTarget))) return;
@@ -659,7 +681,9 @@
       var now = Date.now(); typed = (now - typedAt > 800 ? "" : typed) + ch.toLowerCase(); typedAt = now;
       if (openT !== T) openMenu(T, true);
       if (!optEls.length) return;
-      var start = Math.max(0, active), i, n = optEls.length;
+      // One letter steps to the next option starting with it; more letters narrow from the top of the list, so "bu" shows Budew
+      // first and "budd" moves on to Buddy-Buddy Poffin. What is highlighted is exactly what Enter picks.
+      var start = typed.length === 1 ? Math.max(0, active) : 0, i, n = optEls.length;
       for (var k = 0; k < n; k++) {
         i = (start + (typed.length === 1 ? k + 1 : k)) % n;
         if (optEls[i].option.label.toLowerCase().replace(/[^a-z0-9]/g, "").indexOf(typed.replace(/[^a-z0-9]/g, "")) === 0) { setActive(i); return; }

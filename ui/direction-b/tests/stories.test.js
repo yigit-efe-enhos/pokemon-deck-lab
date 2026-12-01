@@ -56,19 +56,19 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     let p = await b.newPage({ viewport: { width: 1280, height: 900 } });
     p.on('pageerror', e => { console.log('pageerror:', e.message); fails++; });
     await p.goto(srv.url); await p.waitForSelector('.moment', { timeout: 20000 });
-    check('first visit: both moments offered, gallery open', (await p.locator('.moment').count()) === 2 && await p.locator('#moments').evaluate(d => d.open));
+    check('first visit: three moments offered (the trade, the Prize question, Brent), gallery open', (await p.locator('.moment').count()) === 3 && await p.locator('#moments').evaluate(d => d.open));
     check('first visit: Riley is on show as an example, the player’s own deck is blank', (await p.inputValue('#deck-view')).includes('Riley McKay') && (await p.inputValue('#deck')) === '' && (await p.inputValue('#deck-name')) === 'mine' && (await p.evaluate(() => window.__lab.view())) === 'riley');
     await p.locator('.moment').first().focus(); await p.keyboard.press('Enter');
     await p.waitForSelector('.story-card');
     check('moment opens by keyboard; focus lands on Run', await p.evaluate(() => document.activeElement.classList.contains('story-run')));
 
-    // ---- story 1: the card, its sources and the Prize-vs-opening-seven distinction
+    // ---- story 1: the trade. It leads with the call to make, and the Prize tangent is its own moment
     const card = await p.locator('.story-card').first().textContent();   // B: the match context sits behind a disclosure
-    check('card: the match moment is about Prize cards', /both of Andrew Hedrick’s Budew ended up in his Prize cards/.test(card), card.slice(0, 300));
-    check('card: says the question is about the opening seven, not Prizes', /Prized Budew never reaches the opening seven/.test(card) && /the seven cards you keep at the start/.test(card), card);
+    check('card: leads with the call to make', /Would you cut the fourth Ultra Ball for a second Budew\?/.test(card) && /one Budew and four Ultra Ball/.test(card), card.slice(0, 300));
+    check('card: the trade story carries no Prize tangent (that is its own moment)', !/Prize/i.test(card), card.slice(0, 600));
+    check('card: offers the two choices', (await p.locator('.story-card .an-pick button').count()) === 2);
     const links = await p.locator('.story-card a').evaluateAll(as => as.map(a => ({ t: a.textContent, h: a.href, rel: a.rel, target: a.target })));
-    check('card: sources link out safely', links.length >= 6 && links.every(l => l.target === '_blank' && /noopener/.test(l.rel)), links);
-    check('card: Game 2 footage is timestamped', links.some(l => /KQ-32rHXKM8&t=1878s/.test(l.h)), links);
+    check('card: sources link out safely', links.length >= 3 && links.every(l => l.target === '_blank' && /noopener/.test(l.rel)), links);
     check('card: both lists link to their sources', links.some(l => /labs\.limitlesstcg\.com\/0070\/player\/3196/.test(l.h)) && links.some(l => /tournaments\/515\/decklists/.test(l.h)));
 
     // ---- run it: the normal path, animated, with its Lean check
@@ -136,8 +136,10 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     check('the invalid list is exactly as the player left it', (await p.inputValue('#deck')) === short);
 
     // Follow Andrew's second step through the same browser route, then edit its card and deck.
-    await p.locator('.story-card.story-show .story-next', { hasText: 'Prized' }).click();
-    await p.locator('.story-card').last().locator('.story-run').click();
+    await p.click('#moments-btn'); await p.locator('.moment', { hasText: 'both Budew to be Prized' }).click(); await p.waitForSelector('.story-card.story-show');
+    const prizeCard = await p.locator('.story-card.story-show').textContent(), prizeLinks = await p.locator('.story-card.story-show a').evaluateAll(as => as.map(a => ({ h: a.href, rel: a.rel, target: a.target })));
+    check('the Prize moment is its own runnable question, with the Game 2 footage timestamped', /How rare is it for both Budew to be Prized/.test(prizeCard) && prizeLinks.every(l => l.target === '_blank' && /noopener/.test(l.rel)) && prizeLinks.some(l => /KQ-32rHXKM8&t=1878s/.test(l.h)), prizeLinks);
+    await p.locator('.story-card.story-show .story-run').click();
     await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length === 5);
     await settle(p);
     e = last(p); r = await read(e);
@@ -167,7 +169,7 @@ async function openMoment(p, title) { await p.locator('.moment', { hasText: titl
     p = await b.newPage({ viewport: { width: 1280, height: 900 } });
     p.on('pageerror', e2 => { console.log('pageerror:', e2.message); fails++; });
     await p.goto(srv.url); await p.waitForSelector('.moment');
-    await openMoment(p, 'Brent played four');
+    await openMoment(p, 'Four Poffin and none');
     let c1 = await p.locator('.story-card').last().textContent();
     const l1 = await p.locator('.story-card').last().locator('a').evaluateAll(as => as.map(a => a.href));
     check('Round 3: Madsen, Game 2, no Poffin, recovered', /Round 3, Game 2/.test(c1) && /Oscar Madsen/.test(c1) && /no Buddy-Buddy Poffin in his opening hand/.test(c1) && /Recon Directive/.test(c1), c1);

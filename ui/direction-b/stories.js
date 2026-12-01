@@ -13,7 +13,17 @@
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function load() {
-    return fetch("/api/stories").then(function (r) { if (!r.ok) throw new Error("no stories"); return r.json(); }).then(function (d) { lib = d; return d; });
+    return fetch("/api/stories").then(function (r) { if (!r.ok) throw new Error("no stories"); return r.json(); }).then(function (d) { lib = d; splitAndrew(d); return d; });
+  }
+  // The Andrew story is about the trade, not about Prize cards. The Prize question is its own runnable moment, and the Prize
+  // paragraph and its explanation leave the trade story.
+  function splitAndrew(d) {
+    var i = d.stories.findIndex(function (s) { return s.id === "andrew-second-budew"; }), s = d.stories[i];
+    if (!s || s.steps.length < 2 || d.stories.some(function (x) { return x.id === "andrew-both-prized"; })) return;
+    var prize = s.steps[1], trade = s.steps[0];
+    var both = Object.assign({}, s, { id: "andrew-both-prized", title: prize.label, teaser: "Andrew Hedrick · Worlds 2026, Game 2", steps: [prize] });
+    s.steps = [Object.assign({}, trade, { moment: Object.assign({}, trade.moment, { paragraphs: trade.moment.paragraphs.slice(1), distinction: "" }) })];
+    d.stories.splice(i + 1, 0, both);
   }
   function deck(id) { return lib && lib.decks.filter(function (d) { return d.id === id; })[0]; }
   function story(id) { return lib && lib.stories.filter(function (s) { return s.id === id; })[0]; }
@@ -56,9 +66,9 @@
     if (!lib) return;
     lib.stories.forEach(function (s) {
       var b = el("button", "moment"); b.type = "button"; b.dataset.story = s.id;
-      b.appendChild(el("span", "moment-t", s.title));
+      b.appendChild(el("span", "moment-t", ((COPY[s.id] || [])[0] || {}).head || s.title));
       b.appendChild(el("span", "moment-s", s.teaser));
-      var go = el("span", "moment-go", "See the moment and run the question"); go.setAttribute("aria-hidden", "true");
+      var go = el("span", "moment-go", s.id === "andrew-second-budew" ? "Make the call and see what changes" : "See the moment and run the question"); go.setAttribute("aria-hidden", "true");
       b.appendChild(go);
       b.addEventListener("click", function () { onPick(s.id); });
       host.appendChild(b);
@@ -71,7 +81,9 @@
   // The claims are framed from the data in data/stories.json only (list contents, results); nothing is attributed to commentators.
   var COPY = {
     "andrew-second-budew": [
-      { head: "Did trading an Ultra Ball for a second Budew cost Andrew his opening hand?", body: "NAIC: 1 Budew, 4 Ultra Ball. Worlds: 2 Budew, 3 Ultra Ball. Run both lists and see what the trade did to the opening seven." },
+      { head: "Would you cut the fourth Ultra Ball for a second Budew?", body: "At NAIC Andrew ran one Budew and four Ultra Ball. At Worlds he ran two and three. Make the call, then see what the trade changes." }
+    ],
+    "andrew-both-prized": [
       { head: "How rare is it for both Budew to be Prized?", body: "In Game 2 both of his Budew were in the Prizes, and he still won. With two copies, how often does that happen?" }
     ],
     "brent-no-poffin": [
@@ -88,8 +100,10 @@
     art.appendChild(el("p", "story-kicker", mo.kicker));
     var hd = el("h3", null, copy.head || (s.steps.length > 1 && entry.step > 0 ? step.label : s.title)); hd.id = "story-h-" + entry.id; art.appendChild(hd);
     art.appendChild(el("p", "story-claim", copy.body || step.prompt));
+    var decision = s.id === "andrew-second-budew" && window.UX && window.UX.decisionInto;
+    if (decision) window.UX.decisionInto(art);
     var row = el("div", "story-actions");
-    var run = el("button", "story-run", "Run the question"); run.type = "button";
+    var run = el("button", "story-run", decision ? "Open as an editable question" : "Run the question"); run.type = "button";
     run.addEventListener("click", function () { h.run(entry); });
     row.appendChild(run);
     var mine = el("button", "story-mine", "Try it on my list"); mine.type = "button";
@@ -109,7 +123,7 @@
       p.sources.forEach(function (src) { var li2 = el("li"); li2.appendChild(sourceLink(src)); ul.appendChild(li2); });
       ctx.appendChild(ul);
     });
-    ctx.appendChild(el("p", "story-p story-distinction", mo.distinction));
+    if (mo.distinction) ctx.appendChild(el("p", "story-p story-distinction", mo.distinction));
     var lists = el("p", "story-lists"); lists.appendChild(document.createTextNode("Lists: "));
     s.decks.forEach(function (id, i) {
       var d = deck(id); if (!d) return;
@@ -122,7 +136,10 @@
     return li;
   }
 
+  function heading(id, step) { var c = (COPY[id] || [])[step || 0]; var st = story(id); return (c && c.head) || (st && st.title) || id; }
+
   window.Stories = {
+    heading: heading,
     load: load, deck: deck, story: story, deckIds: deckIds, mentioned: mentioned,
     expand: expand, matchTemplate: matchTemplate, gallery: gallery, card: card,
     ready: function () { return !!lib; }, data: function () { return lib; }

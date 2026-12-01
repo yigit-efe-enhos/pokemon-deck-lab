@@ -44,6 +44,14 @@ async function page(b, url, { phone = false } = {}) {
   await p.goto(url); await p.waitForSelector('#ex-open:not([hidden])', { timeout: 20000 }); await p.waitForTimeout(400);
   return p;
 }
+const flat = t => t.replace(/\s+/g, '');
+// B: a suggestion is an explicit action ("Run variation: …") that runs as a new turn; this clicks one and returns the new turn's query
+async function runVariation(p, entry, label) {
+  const n = await p.locator('.entry:not(.story-card)').count(), lc = label.charAt(0).toLowerCase() + label.slice(1);
+  await entry.getByRole('button', { name: 'Run variation: ' + lc, exact: true }).click();
+  await p.waitForFunction(n => document.querySelectorAll('.entry:not(.story-card) .xq-out').length > n, n, { timeout: 90000 }); await settle(p);
+  return p.locator('.entry:not(.story-card)').last().locator('.xq-code').innerText();
+}
 const settle = p => p.waitForFunction(() => !document.querySelector('.xq.intro') && !document.querySelector('.xq.flipping') && !document.querySelector('.xq-out.pending') && !document.querySelector('.lc-wait'), null, { timeout: 120000 });
 const openPicker = async (p, how = '#ex-open') => { await p.click(how); await p.waitForSelector('#picker[open]'); };
 const pick = async (p, id) => { await p.locator(`.pk-item[data-id="${id}"]`).scrollIntoViewIfNeeded(); await p.locator(`.pk-item[data-id="${id}"]`).click(); };
@@ -111,13 +119,13 @@ async function runDraft(p) {
     const poffin = await p.inputValue('#q');
     check('the one-Item example shows its Budew question and waits for Run', /at most one search Item for Budew/.test(await p.locator('#ex-ctx-q').innerText()) && poffin.includes('in_hand(budew)') && await p.locator('.ex-chip').count() === 0);
     const budewAnswer = await runDraft(p);
-    const budewEntry = lastEntry(p), aim = budewEntry.getByRole('button', { name: 'Aim for Dreepy', exact: true });
-    check('the real Budew answer contains the suggested follow-up', budewAnswer.result.status === 'values' && await aim.isVisible() && (await budewEntry.locator('.xq-out').innerText()).includes('PoffinPlay'));
+    const budewEntry = lastEntry(p), aim = budewEntry.getByRole('button', { name: 'Run variation: aim for Dreepy', exact: true });
+    check('the real Budew answer contains the suggested follow-up, labelled as an action', budewAnswer.result.status === 'values' && await aim.isVisible() && (await budewEntry.locator('.xq-out').innerText()).includes('PoffinPlay'));
+    await p.focus('#q'); await p.keyboard.type('half-typed draft'); const draftBefore = await p.inputValue('#q');
     await aim.click();
-    const dreepy = await p.inputValue('#q');
-    check('Aim for Dreepy fills the editor from that answer', dreepy === poffin.replaceAll('budew', 'dreepy'));
-    const dreepyAnswer = await runDraft(p);
-    check('Run adds the Dreepy answer to the same chat', dreepyAnswer.query === dreepy && dreepyAnswer.result.status === 'values' && await p.locator('.entry:not(.story-card)').count() === 2 && await p.locator('.rail-i').count() === 1);
+    await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 2, null, { timeout: 90000 }); await settle(p);
+    const dreepy = await lastEntry(p).locator('.xq-code').innerText();
+    check('Run variation runs the Dreepy variation as a new turn in the same chat and leaves the draft alone', flat(dreepy) === flat(poffin.replaceAll('budew', 'dreepy')) && await p.locator('.entry:not(.story-card)').count() === 2 && await p.locator('.rail-i').count() === 1 && (await p.inputValue('#q')) === draftBefore, { dreepy, draft: await p.inputValue('#q') });
     await p.context().close();
 
     // ============================================================ the deck an example uses
@@ -162,7 +170,7 @@ async function runDraft(p) {
     await p.click('#run'); await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 3, null, { timeout: 90000 }); await settle(p);
     await lastEntry(p).locator('details.full-report > summary').click();
     out = await lastEntry(p).locator('.xq-out').innerText();
-    check('a second deck-changing example (a Lillie swap) also runs on my list’s copy', /Question: P\(in_play\(budew\)\)/.test(out) && /deck budew_three_lillie/i.test(out), out.slice(0, 160));
+    check('a second deck-changing example (a Lillie swap) also runs on my list’s copy', /Question: P\(in_play\(budew\)\)/.test(out) && /−1 Lillie, \+1 Boss/.test(out), out.slice(0, 160));   // B: the copy is named by its edit, and the shared assumptions are printed once
     check('and my draft is still untouched', (await p.inputValue('#deck')) === before);
     // a temporary copy never takes the name of my deck
     await p.fill('#deck-name', 'ace_probe'); await p.waitForTimeout(300);
@@ -209,21 +217,26 @@ async function runDraft(p) {
       const answerChips = lastEntry(p).locator('.ex-chip');
       const variants = body.ok && body.result.status !== 'error' ? e.variations : [];
       if ((await answerChips.count()) !== variants.length) badChips.push(e.id + ' variation count');
+      const origId = await lastEntry(p).getAttribute('data-id'), ent = () => p.locator('.entry[data-id="' + origId + '"]');   // B shows one answer at a time: the example's own answer is picked by id
       for (const v of variants) {
         const from = v.from.replace(/\{deck\}/g, 'riley'), to = v.to.replace(/\{deck\}/g, 'riley');
-        await answerChips.filter({ hasText: v.label }).click();
-        if ((await p.inputValue('#q')) !== e.dsl.split(from).join(to)) badChips.push(e.id + ' ' + v.label);
+        const before = await p.locator('.entry:not(.story-card)').count();
+        await p.locator('.entry[data-id="' + origId + '"] > .row-sum').click().catch(() => {});
+        await p.locator('.entry[data-id="' + origId + '"] .ex-chip', { hasText: v.label }).click();     // one click runs the variation as a new turn
+        await p.waitForFunction(n => document.querySelectorAll('.entry:not(.story-card) .xq-out').length > n, before, { timeout: 90000 }); await settle(p);
+        if (flat(await lastEntry(p).locator('.xq-code').innerText()) !== flat(e.dsl.split(from).join(to))) badChips.push(e.id + ' ' + v.label);
       }
+      await p.locator('.entry[data-id="' + origId + '"] > .row-sum').click().catch(() => {});
       const diffs = body.ok ? compare(e.observed, body.result) : ['reply not ok: ' + (body.message || body.stage)];
       if (diffs.length) bad.push(e.id + ': ' + diffs.join('; '));
       for (const c of (body.result && body.result.openingChecks) || []) if (c.status === 'disagreement') disagree.push(e.id);
-      const txt = await lastEntry(p).locator('.xq-out').innerText();
+      const txt = await ent().locator('.xq-out').innerText();
       shown[e.id] = txt;
       if (e.observed.status === 'false' && !/false/.test(txt)) bad.push(e.id + ': a false result is not shown as false');
       if (e.observed.status === 'error' && !/Undefined|ACE SPEC/.test(txt)) bad.push(e.id + ': the diagnostic is not shown');
-      if (e.observed.status === 'values' && e.observed.rows.length > 1 && (await lastEntry(p).locator('.xq-out tr').count()) !== e.observed.rows.length + 1) bad.push(e.id + ': several answers are not shown as rows');
+      if (e.observed.status === 'values' && e.observed.rows.length > 1 && (await ent().locator('.xq-out tr').count()) !== e.observed.rows.length + 1) bad.push(e.id + ': several answers are not shown as rows');
       if (e.id === 'andrew-budew-ultra-ball') {
-        const entry = lastEntry(p), estimates = entry.locator('.estimate-report');
+        const entry = ent(), estimates = entry.locator('.estimate-report');
         const summary = await entry.locator('.turn-summary').allInnerTexts();
         check('turn-one estimates show trial counts and intervals before opening the report',
           summary.length === 2 && summary.every(s => /10,?000 trials/.test(s) && /95% Wilson/.test(s)), summary);
@@ -232,7 +245,8 @@ async function runDraft(p) {
         const rates = await estimates.locator('tr:nth-child(2)').allInnerTexts();
         check('the Andrew swap shows two named turn-one estimates, each with trials and a Wilson interval',
           labels.length === 2 && labels.every(s => /10000 trials.*95% Wilson/.test(s)) &&
-          /Worlds/i.test(labels[0]) && /andrew_budew_swap/.test(labels[1]) &&
+          /Worlds/i.test(labels[0]) && /−1 Budew, \+1 Ultra Ball/.test(labels[1]) &&   // B: the variant is named by its real edit
+          
           /87\.13%.*86\.459%.*87\.772%/s.test(rates[0]) && /79\.19%.*78\.383%.*79\.974%/s.test(rates[1]), { labels, rates });
         const panels = entry.locator('.full-report .setup-coverage');
         check('one Full report shows both simulations’ setup coverage', await panels.count() === 2);
@@ -272,8 +286,7 @@ async function runDraft(p) {
     const rows1 = await e1.locator('.xq-out tr').allInnerTexts();
     check('a question with several bindings shows one row each', rows1.length === 4 && /Card\s+Copies/.test(rows1[0]) && /Budew\s+2/.test(rows1[1]) && /Dreepy\s+4/.test(rows1[2]) && /Munkidori\s+2/.test(rows1[3]), rows1);
     await p.locator('.ex-chip', { hasText: 'Three or more copies' }).click();
-    check('changing one condition puts the new question in the box', (await p.inputValue('#q')) === 'basic(Card), in_deck(riley, Card, Copies), Copies >= 3.');
-    await p.click('#run'); await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 2, null, { timeout: 60000 }); await settle(p);
+    await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 2, null, { timeout: 60000 }); await settle(p);
     e1 = lastEntry(p);
     check('and the answer follows: only Dreepy has three or more', /Dreepy is a Basic Pokémon; Riley’s deck has 4 copies of Dreepy/.test(await e1.locator('.xq-en').innerText()));
     await e1.locator('.t.r-deck.edt').hover(); await p.waitForTimeout(450);
@@ -283,9 +296,8 @@ async function runDraft(p) {
     const got = (await e1.locator('.xq-out tr').allInnerTexts()).slice(1).map(r => r.replace(/\s+/g, ' ').trim().toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9 ]+/g, '_').replace(/_ /g, ' '));
     check('run on another deck, the same question gives that deck’s own rows', (await e1.locator('.xq-code').innerText()).includes('boming_worlds') && wantCards.length >= 1 && got.length === wantCards.length, { got, wantCards });
     check('and the other choices in the question stayed (only the deck changed)', (await e1.locator('.xq-code').innerText()) === 'basic(Card), in_deck(boming_worlds, Card, Copies), Copies >= 3.');
-    await e1.getByRole('button', { name: 'Restore Copies >= 2' }).click();
-    check('the next suggestion uses the deck selected in the last answer', (await p.inputValue('#q')) ===
-      'basic(Card), in_deck(boming_worlds, Card, Copies), Copies >= 2.');
+    const restored = await runVariation(p, e1, 'Restore Copies >= 2');
+    check('the next suggestion uses the deck selected in the last answer', flat(restored) === flat('basic(Card), in_deck(boming_worlds, Card, Copies), Copies >= 2.'), restored);
     await p.context().close();
 
     p = await page(b, srv.url);
@@ -296,16 +308,16 @@ async function runDraft(p) {
     check('a free edit clears the example’s stale English', (await p.textContent('#ex-ctx-q')) === '');
     check('editing the example draft offers no changes before its answer', await p.locator('.ex-chip').count() === 0);
     await runDraft(p);
-    await lastEntry(p).getByRole('button', { name: 'Three or more copies' }).click();
-    check('the suggestion uses the alias I ran and keeps my added condition', (await p.inputValue('#q')) ===
-      'basic(Card), in_deck(my_locals, Card, Copies), Copies >= 3, Copies >= 2.');
-    await runDraft(p);
-    await lastEntry(p).getByRole('button', { name: 'Restore Copies >= 2' }).click();
-    check('reversing the change from the next answer restores the authored query exactly', await p.inputValue('#q') === authored);
+    const v1 = await runVariation(p, lastEntry(p), 'Three or more copies');
+    check('the suggestion uses the alias I ran and keeps my added condition', flat(v1) === flat('basic(Card), in_deck(my_locals, Card, Copies), Copies >= 3, Copies >= 2.'), v1);
+    const v2 = await runVariation(p, lastEntry(p), 'Restore Copies >= 2');
+    check('reversing the change from the next answer restores the authored query exactly', flat(v2) === flat(authored), v2);
+    // "Edit and rerun" brings an answer's query, and the example behind it, back into the composer; then edit the operand
+    await lastEntry(p).getByRole('button', { name: 'Edit and rerun' }).click();
     await p.fill('#q', authored.replace('Copies >= 2', 'Copies >= 20'));
     await runDraft(p);
-    await lastEntry(p).getByRole('button', { name: 'Three or more copies' }).click();
-    check('a variation targets the entire edited operand without changing an added occurrence', await p.inputValue('#q') === authored.replace('Copies >= 2', 'Copies >= 3'));
+    const v3 = await runVariation(p, lastEntry(p), 'Three or more copies');
+    check('a variation targets the entire edited operand without changing an added occurrence', flat(v3) === flat(authored.replace('Copies >= 2', 'Copies >= 3')), v3);
     await p.context().close();
 
     // ============================================================ phone
@@ -321,7 +333,7 @@ async function runDraft(p) {
     check('phone: a recipe can be copied', /Copied/.test(await p.locator('.pk-copied').innerText()) && (await p.evaluate(() => navigator.clipboard.readText())).startsWith('./bin/pdl repl'));
     await p.locator('.pk-back').tap(); await p.locator('.pk-chip', { hasText: 'All' }).tap(); await p.locator('.pk-item').first().tap(); await p.locator('.pk-insert').tap();
     check('phone: inserting closes the picker and shows the query box', !(await p.locator('#picker').evaluate(x => x.open)) && (await p.inputValue('#q')).startsWith('basic(Card)') && (await p.evaluate(() => document.getElementById('main').dataset.tab)) === 'console');
-    await runDraft(p); await lastEntry(p).locator('.ex-chip').first().tap(); check('phone: a suggested change works by tap', (await p.inputValue('#q')).endsWith('Copies >= 3.'));
+    await runDraft(p); await lastEntry(p).locator('.ex-chip').first().tap(); await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 2, null, { timeout: 60000 }); check('phone: a suggested change works by tap and runs at once', (await lastEntry(p).locator('.xq-code').innerText()).trim().endsWith('Copies >= 3.'));
     await p.context().close();
   } finally { await b.close(); srv.stop(); }
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');

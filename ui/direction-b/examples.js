@@ -117,6 +117,11 @@
       p.appendChild(document.createTextNode("Asks about "));
       p.appendChild(el("b", null, d.label));
       p.appendChild(document.createTextNode(d.id === "riley" ? ", the deck it was written for. Choose another deck above to ask the same question about it." : ", the deck you chose. Cards the question names that it does not play simply count as none."));
+      var cur = hooks.current && hooks.current();
+      if (cur && d.id !== cur) {     // the example's deck is not the one open in the editor: say so, and say the editor is untouched
+        var open = hooks.decks().filter(function (x) { return x.id === cur; })[0];
+        p.appendChild(el("span", "pk-editor-note", " Your editor shows " + (open ? open.label : cur) + " and stays as it is; this runs on " + d.label + "."));
+      }
     } else if ((e.workspaceDecks || []).length) {
       p.appendChild(document.createTextNode("Uses its own example decks (" + e.workspaceDecks.map(function (id) { var x = hooks.decks().filter(function (k) { return k.id === id; })[0]; return x ? x.label : id; }).join(" and ") + "), whichever deck you chose."));
     } else p.appendChild(document.createTextNode("No deck needed: this asks about the catalog."));

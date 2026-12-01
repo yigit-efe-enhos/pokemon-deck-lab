@@ -32,3 +32,19 @@
   .turn-summary, .report-deck { padding: .75rem .85rem; }
   .full-report > summary { padding-inline: .85rem; }
 }
+
+/* the exact comparison inside Full report */
+.report-compare, .report-shared { padding: .9rem 1.2rem; border-bottom: 1px solid var(--rule); }
+.report-compare h3, .report-shared h3 { margin: 0 0 .5rem; font: 600 17px/1.4 var(--prose); }
+.route-t { width: 100%; border-collapse: collapse; font: 400 13px/1.4 var(--mono); }
+.route-t th, .route-t td { padding: .45rem .6rem; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+.route-t thead th, .route-t tr:first-child th { font-weight: 700; border-bottom: 2px solid var(--ink); }
+.route-t tbody th, .route-t tr + tr th { font-weight: 500; }
+.route-t td b { font: 500 17px/1.2 var(--prose); font-variant-numeric: tabular-nums; margin-right: .5ch; }
+.route-t td small { color: var(--soft); font-variant-numeric: tabular-nums; }
+.route-t tr.changed td, .route-t tr.changed th { background: var(--blue-wash); }
+.route-t .chg { text-align: right; white-space: nowrap; }
+.route-t .route-total th, .route-t .route-total td { border-top: 2px solid var(--ink); font-weight: 700; }
+.route-note { margin: .5rem 0 0; color: var(--soft); font: 400 12px/1.4 var(--mono); }
+.report-shared .report-original { border-top: 0; padding-top: .2rem; }
+.route-t th, .route-t thead th { color: var(--ink); }

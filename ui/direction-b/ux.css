@@ -147,3 +147,22 @@ html[data-motion="off"] .runner .rn-speed { opacity: 0; }
 .con-bar { flex-wrap: wrap; gap: .15rem 1rem; }
 
 @media (pointer: coarse) { .lc-ind .lc-why { min-height: 36px; min-width: 52px; padding: .3rem .8rem; } }
+
+/* ---------- the Andrew decision, inside its story card ---------- */
+.decision { margin: 0 0 1.1rem; }
+.decision .an-pick button { min-height: 44px; }
+.an-verdict { margin: 0 0 .8rem; font: 500 17px/1.45 var(--prose); max-width: 70ch; }
+.an-table { width: 100%; border-collapse: collapse; font: 400 13px/1.4 var(--mono); }
+.an-table th, .an-table td { padding: .55rem .7rem; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.an-table thead th { font-weight: 700; border-bottom: 2px solid var(--ink); }
+.an-table thead th small { display: block; font-weight: 400; color: var(--soft); }
+.an-table tbody th { font-weight: 500; max-width: 18ch; }
+.an-table tbody th em { font-style: normal; color: #8a5a00; border: 1px solid currentColor; border-radius: 3px; padding: 0 .35em; font-size: 11px; }
+.an-table td b { display: block; font: 500 24px/1.15 var(--prose); font-variant-numeric: tabular-nums; }
+.an-table td small { color: var(--soft); font-variant-numeric: tabular-nums; }
+.an-table td.chg b { font-size: 17px; }
+.an-table .mine, .an-table th.mine { background: var(--blue-wash); }
+.an-pilot { margin: .7rem 0 0; font-size: 12.5px; color: var(--soft); }
+.an-pilot summary { cursor: pointer; }
+.an-pilot p { margin: .3rem 0 0; max-width: 78ch; }
+@media (max-width: 560px) { .an-table th, .an-table td { padding: .4rem .35rem; } .an-table td b { font-size: 19px; } }

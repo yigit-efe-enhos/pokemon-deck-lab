@@ -407,7 +407,8 @@
       var fb = name === "riley" && entry.fallback ? ", used because " + entry.fallback : "";
       return { kind: "lib", fallback: !!fb, short: d.label + fb, deckName: d.label + " (60 cards)", deckNote: d.label + ", 60 cards", labels: labelsFor(d.text) };
     }
-    return { kind: "other", short: name, deckName: name, deckNote: name, labels: {} };
+    var made = entry.deckLabels && entry.deckLabels[name];     // a copy the query made: named by the edit that produced it
+    return { kind: "other", short: made || name, deckName: made || name, deckNote: made || name, labels: {} };
   }
   function checkContext(entry) {
     var rv = revOf(entry);
@@ -437,14 +438,15 @@
     return s;
   }
   // Every named deck represented in the answer, in query order.
-  function decksPhrase(entry, res) {
-    var seen = [], out = [];
-    function add(name) {
-      if (name && seen.indexOf(name) < 0) { seen.push(name); out.push(deckInfo(entry, name).short); }
-    }
+  function queriedDecks(entry, res) {
+    var seen = [];
+    function add(name) { if (name && seen.indexOf(name) < 0) seen.push(name); }
     (res.terms || []).forEach(function (t) { if (t.role === "deck" && /^[a-z][a-z0-9_]*$/.test(t.text)) add(t.text); });
     ((res.result && res.result.openingChecks) || []).forEach(function (c) { add(c.deck); });
-    return out.join(" and ");
+    return seen;
+  }
+  function decksPhrase(entry, res) {
+    return queriedDecks(entry, res).map(function (n) { return deckInfo(entry, n).short; }).join(" and ");
   }
   // text of a deck as the engine imported it, for the printing lines
   function textOfDeck(entry, name) {
@@ -584,6 +586,7 @@
     out.textContent = "";
     var report = TurnReports.render(r, function (name) { return deckInfo(entry, name).short; });
     if (report) {
+      entry.deckLabels = report.labels;
       var host = out.parentElement.querySelector(".xq-host");
       if (host) out.parentElement.insertBefore(out, host);
       if (r.status === "true" || r.status === "values") out.appendChild(report.host);
@@ -648,8 +651,13 @@
     var decks = r.status === "error" && entry.rev === null ? "" : decksPhrase(entry, res);
     var kind = r.status === "error" ? "no answer" : isEstimate ? "seeded simulation" : "exact";
     var secs = res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s" : "";
-    var multi = (decks && / and /.test(decks)) || entry.fallback || entry.mine || entry.bind;   // two decks, a stand-in, or the player's own list (its revision matters)
-    meta.appendChild(el("span", null, (multi ? decks + " · " : "") + kind + secs));
+    // Say which decks produced this result whenever that is not simply the deck open in the editor.
+    var editorIds = view === "mine" ? [nameEl.value] : [view], asked = queriedDecks(entry, res).filter(function (n) { return deckInfo(entry, n).kind !== "other"; });
+    var elsewhere = asked.some(function (n) { return editorIds.indexOf(n) < 0; });
+    var multi = (decks && / and /.test(decks)) || entry.fallback || entry.mine || entry.bind || elsewhere;   // two decks, a stand-in, the player's own list, or a deck other than the editor's
+    var queried = el("span", elsewhere ? "queried" : null, (multi ? (elsewhere ? "Queried " : "") + decks + " · " : "") + kind + secs);
+    if (elsewhere) queried.title = "The editor shows " + (view === "mine" ? (nameEl.value || "your list") : (libDeckById(view) ? libDeckById(view).label : view)) + "; this answer was computed on the deck named here.";
+    meta.appendChild(queried);
     out.classList.toggle("multi-deck", !!multi);
     meta.appendChild(editAndRerun(entry));
     if (!counted && !isLib(entry) && r.status === "values" &&
@@ -923,6 +931,10 @@
     if (snap && mentions(text, snap.name)) entry.bind = snap;
     if (opts.composer && pendingFallback && mentions(text, "riley")) entry.fallback = pendingFallback.reason;
     if (opts.story) { entry.story = opts.story; entry.step = opts.step; }
+    if (opts.variation) {
+      entry.exampleContext = Examples.withText(opts.variation, text);
+      if (opts.variation.info && opts.variation.info.fallback && mentions(text, "riley")) entry.fallback = opts.variation.info.fallback;
+    }
     owner.entries.push(entry);
     owner.place.selected = entry.id;
     owner.place.story = opts.story ? owner.place.story : null;
@@ -1004,7 +1016,9 @@
     if (!q.clientWidth) return;
     var top = q.scrollTop, left = q.scrollLeft;
     q.style.height = "auto";
-    q.style.height = Math.min(q.scrollHeight + 2, 260) + "px";
+    // the composer grows with the draft but never past a share of the console, so the answer above keeps room to be read
+    var room = q.closest(".console") ? q.closest(".console").clientHeight : 700, cap = Math.max(84, Math.min(260, Math.round(room * (window.innerWidth <= 820 ? 0.24 : 0.34))));
+    q.style.height = Math.min(q.scrollHeight + 2, cap) + "px";
     q.scrollTop = top; q.scrollLeft = left;
     qHighlight.style.width = q.clientWidth + "px";
     qHighlight.style.height = q.clientHeight + "px";
@@ -1270,11 +1284,14 @@
     a.appendChild(ask); libinfo.appendChild(a);
   }
   // the first question about an example deck: how often its main starter is in the kept seven
+  // "Ask about this deck" hands the composer over: whatever is already typed stays, and the question is the player's to write.
   function askAbout(id) {
     var d = libDeckById(id); if (!d) return;
     tab("console"); decksGrid.open = false; put("dl.decks", "0");
-    run(Stories.expand("prob({deck}, kept_seven, in_hand({card}), P).", { deck: d.id, card: starterCard(d) }));
+    if (window.UX && UX.closeStart) UX.closeStart(false);
+    q.focus(); q.setSelectionRange(q.value.length, q.value.length);
   }
+  // Choosing an example deck shows it and focuses the composer; nothing is run, and the draft and the chat are untouched.
   function exploreDeck(id) { setView(id); askAbout(id); }
   function buildDeckGrid() {
     deckGrid.textContent = "";
@@ -1392,12 +1409,11 @@
     var row = el("div", "ex-ctx-try");
     row.appendChild(el("span", "ex-ctx-k", "Try a change"));
     options.forEach(function (opt) {
-      var button = el("button", "ex-chip", opt.label); button.type = "button";
-      button.addEventListener("click", function () {
-        restoreExampleContext(opt.draft);
-        tab("console"); setQuery(opt.draft.text); histIdx = -1;
-        q.focus(); q.setSelectionRange(q.value.length, q.value.length);
-      });
+      var label = "Run variation: " + opt.label.charAt(0).toLowerCase() + opt.label.slice(1);
+      var button = el("button", "ex-chip", label); button.type = "button";
+      button.title = "Runs this variation as a new question in this chat. Your composer is not touched.";
+      // One click runs it, as a new turn in this chat. Whatever is already typed in the composer stays exactly as it is.
+      button.addEventListener("click", function () { run(opt.draft.text, { variation: opt.draft }); });
       row.appendChild(button);
     });
     out.appendChild(row);
@@ -1427,7 +1443,7 @@
   /* ---------- conversations ---------- */
   function questionLabel(entry) {
     if (entry.exampleContext && entry.query === entry.exampleContext.info.text) return entry.exampleContext.info.question;
-    if (entry.kind === "story") { var story = Stories.story(entry.story); return story && story.title || entry.story; }
+    if (entry.kind === "story") return Stories.heading(entry.story, entry.step);
     return entry.query || "";
   }
   function updateTurnLabel(li, entry) {

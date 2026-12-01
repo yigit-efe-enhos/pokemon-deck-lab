@@ -50,3 +50,13 @@ Lean checks need `lean/.lake` (gitignored; link it from a built checkout).
 * Full-width panels, compact deck status with a "What was checked" disclosure, one-line "Depends on the imported printings" disclosures, red error blocks, owl runs until the sentence has formed, no arrows when Animate is off (a two-way term/phrase highlight instead), duplicate text removed (deck named once, exact result stated once).
 
 Known gaps: none in the browser suites. `ui/direction-b/tests/*` were adapted where B changed on purpose: one answer at a time (rail), welcome doors replaced by the deck dropdown and header links, story context behind a disclosure, counting inside each value's Why panel, the settled sentence directly under the query.
+
+## b-usability-polish (from 2bee671)
+
+Three reported problems, then the five voted findings from the usability pass.
+
+1. **Composer covers answers.** The composer is its own layout row (`.composer` under `#scroll` inside `.stage-main`), no longer sticky over the answer. The answer pane scrolls in the space above it and a taller draft takes room from the pane (capped at 34% of the console, 24% on a phone) instead of covering it. Checked at 1440×900 and 390×844 with a 1, 5 and 9 line draft: the last line of a fully expanded Lean "Why?" stays inside the pane and its last control activates.
+2. **Example decks link.** It opens a panel over the conversation (always open, never the old toggled-shut summary), whatever the scroll position. Choosing a deck shows it and focuses the composer; nothing is run and the draft and chat are untouched. Esc, the same link, "Hide", or going back to the composer closes it.
+3. **Worlds story.** The Andrew moment leads with "Would you cut the fourth Ultra Ball for a second Budew?". You choose, the engine compares both lists, and the card shows Budew and Ultra Ball in the kept seven and Budew in play by the end of turn one, with point differences taken from the unrounded values. The Prize tangent is its own moment, "How rare is it for both Budew to be Prized?", with its own runnable question.
+
+Findings: "Ask about this deck" focuses the composer (no auto-run, draft kept); keyboard selection highlights the option clearly, matches typed text from the top of the list, Enter takes what is highlighted, and focus returns to the rebuilt term; the post-answer chip reads "Run variation: …" and runs one click as a new turn without touching a draft; Full report shows the route comparison first, shared assumptions once and differences beside each deck; decks are named by what produced them ("Riley’s deck · −1 Lillie, +1 Boss") and a result computed on a deck other than the editor's says "Queried …".

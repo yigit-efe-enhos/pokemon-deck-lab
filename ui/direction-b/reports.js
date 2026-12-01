@@ -170,6 +170,109 @@ window.TurnReports = (function () {
     });
     section.append(block);
   }
+  /* ---------- labels: name the decks that actually produced each result, and the variant by its real edit ---------- */
+  const shortCard = name => name.replace(/[’']s\s.+$/, "");              // Lillie’s Determination -> Lillie, Boss’s Orders -> Boss
+  const baseShort = label => label.replace(/[’']s deck$/, "");
+  function editLabel(a, b, baseLabel) {
+    const cards = new Map(a.deckCards.map(c => [c.printing || c.id, { name: c.name, delta: -c.count }]));
+    b.deckCards.forEach(c => { const id = c.printing || c.id, net = cards.get(id) || { name: c.name, delta: 0 }; net.delta += c.count; cards.set(id, net); });
+    const edits = [...cards.values()].filter(c => c.delta);
+    if (!edits.length || edits.length > 4) return "";
+    const parts = edits.filter(c => c.delta < 0).map(c => "−" + (-c.delta) + " " + shortCard(c.name)).concat(edits.filter(c => c.delta > 0).map(c => "+" + c.delta + " " + shortCard(c.name)));
+    return baseShort(baseLabel) + " · " + parts.join(", ");
+  }
+  function labels(reports, deckLabel) {
+    const out = {}, first = new Map();
+    reports.forEach(r => { if (!first.has(r.deck)) first.set(r.deck, r); });
+    let base = null;
+    for (const [deck, r] of first) {
+      if (!base) { base = r; out[deck] = deckLabel(deck); continue; }
+      out[deck] = (r.deckCards && base.deckCards && editLabel(base, r, out[base.deck])) || deckLabel(deck);
+    }
+    return out;
+  }
+  /* ---------- the exact comparison: routes first, assumptions once, differences beside their deck ---------- */
+  const FIELD = /^(Question|Hand|Opponent|Scenario [^:]+|Pilot [^:]+|Excluded[^:]*|Result|Disjoint first-success routes[^:]*|Engine|Trials|Two measures per turn|Compared pilots[^:]*):/u;
+  function parseFields(text) {
+    const blocks = []; let cur = null;
+    for (const line of text.trimEnd().split("\n")) {
+      const m = FIELD.exec(line);
+      if (m) { cur = { name: m[1], lines: [line] }; blocks.push(cur); }
+      else if (cur) cur.lines.push(line);
+      else { cur = { name: "", lines: [line] }; blocks.push(cur); }
+    }
+    return blocks.map(b => ({ name: b.name, text: b.lines.join("\n") }));
+  }
+  function fieldPre(text) {
+    const pre = el("pre", "report-original");
+    text.split("\n").forEach((line, i) => {
+      if (i) pre.append("\n");
+      const m = FIELD.exec(line);
+      if (m) pre.append(el("b", "report-field", m[0]), line.slice(m[0].length)); else pre.append(line);
+    });
+    return pre;
+  }
+  function rawRoutes(fields) {
+    const block = fields.find(f => /^Disjoint/.test(f.name)), out = new Map();
+    if (block) block.text.split("\n").slice(1).forEach(l => { const m = /^\s+(\S+)\s+([\d.]+)%/.exec(l); if (m) out.set(m[1], m[2] + "%"); });
+    return out;
+  }
+  function signed(q) { const p = percent(q); return p === "0.00" ? "0.00" : (q.n < 0n ? "−" : "+") + p; }
+  function exactFull(detail, reports, slice, labelOf) {
+    const per = reports.map(r => ({ r, label: labelOf[r.deck], fields: parseFields(slice(r.startByte, r.endByte)) }));
+    per.forEach(p => { p.raw = rawRoutes(p.fields); });
+    // 1. the routes (or just the results), first
+    const routeLabels = []; per.forEach(p => (p.r.routes || []).forEach(x => { if (!routeLabels.includes(x.label)) routeLabels.push(x.label); }));
+    const cmp = el("section", "report-compare");
+    cmp.append(el("h3", "", routeLabels.length ? "Routes to " + per[0].r.goal : "Result"));
+    const table = el("table", "route-t"), head = el("tr");
+    head.append(el("th", "", "Route")); per.forEach(p => head.append(el("th", "", p.label)));
+    const two = per.length === 2; if (two) head.append(el("th", "chg", "Change"));
+    table.append(head);
+    const cell = (frac, raw) => { const td = el("td", "mono"); td.append(el("b", "", percent(fraction(frac)) + "%")); if (raw) td.append(el("small", "", raw)); return td; };
+    const addRow = (name, fracs, raws, total) => {
+      const tr = el("tr", total ? "route-total" : ""); tr.append(el("th", "", name));
+      fracs.forEach((f, i) => tr.append(f ? cell(f, raws[i]) : el("td", "mono", "—")));
+      if (two) {
+        const td = el("td", "mono chg");
+        if (fracs[0] && fracs[1]) { const d = difference(fraction(fracs[1]), fraction(fracs[0])); td.append(el("b", "", signed(d) + " pts")); if (d.n !== 0n) tr.classList.add("changed"); }
+        tr.append(td);
+      }
+      table.append(tr);
+    };
+    routeLabels.forEach(lbl => addRow(lbl, per.map(p => (p.r.routes.find(x => x.label === lbl) || {}).fraction), per.map(p => p.raw.get(lbl)), false));
+    const resultRaw = p => { const f = p.fields.find(x => x.name === "Result"); const m = f && /\(([\d.]+%)\)/.exec(f.text); return m ? m[1] : ""; };
+    addRow(routeLabels.length ? "Total" : "Chance", per.map(p => p.r.fraction), per.map(resultRaw), true);
+    cmp.append(table);
+    if (two) cmp.append(el("p", "route-note", "Changes are exact differences, taken before rounding."));
+    detail.append(cmp);
+    // 2. what every result shares, once
+    const SKIP = /^(Result|Disjoint|Engine)/, names = [];
+    per[0].fields.forEach(f => { if (f.name && !SKIP.test(f.name) && !names.includes(f.name)) names.push(f.name); });
+    const norm = (p, t) => t.split(p.r.deck).join("\u2039deck\u203a");
+    const shared = [], diffs = per.map(() => []);
+    names.forEach(n => {
+      const found = per.map(p => p.fields.find(f => f.name === n));
+      if (found.every(Boolean) && found.every(f => norm(per[found.indexOf(f)], f.text) === norm(per[0], found[0].text))) shared.push(found[0].text.split(per[0].r.deck).join("each deck"));
+      else found.forEach((f, i) => { if (f) diffs[i].push(f.text); });
+    });
+    if (shared.length) {
+      const sec = el("section", "report-shared"); sec.append(el("h3", "", "Same for " + (per.length > 1 ? "every deck" : "this deck")));
+      shared.forEach(t => sec.append(fieldPre(t)));
+      detail.append(sec);
+    }
+    // 3. what differs, beside the deck it belongs to
+    const grid = el("div", "report-decks");
+    per.forEach((p, i) => {
+      const sec = el("section", "report-deck");
+      sec.append(el("h3", "", p.label));
+      const extra = p.fields.filter(f => /^(Result|Engine)/.test(f.name)).map(f => f.text);
+      const all = diffs[i].concat(extra);
+      all.forEach(t => sec.append(fieldPre(t)));
+      grid.append(sec);
+    });
+    detail.append(grid);
+  }
   function render(result, deckLabel) {
     const reports = result.turnReports || [], text = result.output || "";
     const host = el("section", "turn-answer");
@@ -182,8 +285,16 @@ window.TurnReports = (function () {
       coverageInto(detail, result.setupCoverage || []);
       return { host, rest: "" };
     }
-    summaries(host, reports, deckLabel);
+    const labelOf = labels(reports, deckLabel);
+    summaries(host, reports, name => labelOf[name] || deckLabel(name));
     const detail = fullReport(host), decks = new Map();
+    if (reports.every(r => r.kind === "exact")) {
+      const enc = new TextEncoder().encode(text), dec = new TextDecoder(), cut = (a, b) => dec.decode(enc.subarray(a, b));
+      exactFull(detail, reports, cut, labelOf);
+      let rest0 = "", e0 = 0;
+      for (const r of reports) { rest0 += cut(e0, r.startByte); e0 = r.endByte; }
+      return { host, rest: rest0 + cut(e0), labels: labelOf };
+    }
     const grid = el("div", "report-decks");
     detail.append(grid);
     const encoded = new TextEncoder().encode(text), decoder = new TextDecoder();
@@ -194,7 +305,7 @@ window.TurnReports = (function () {
       let section = decks.get(r.deck);
       if (!section) {
         section = el("section", "report-deck");
-        section.append(el("h3", "", deckLabel(r.deck)));
+        section.append(el("h3", "", labelOf[r.deck] || deckLabel(r.deck)));
         decks.set(r.deck, section);
         grid.append(section);
       }
@@ -203,14 +314,14 @@ window.TurnReports = (function () {
         p.append(el("strong", "", percent(fraction(r.fraction)) + "%"), el("span", "", "Exact fraction " + r.fraction));
         section.append(p);
       } else {
-        simulationTable(section, r, deckLabel(r.deck));
+        simulationTable(section, r, labelOf[r.deck] || deckLabel(r.deck));
         coverageInto(section, result.setupCoverage.slice(coverageIndex, coverageIndex + r.pilots.length));
         coverageIndex += r.pilots.length;
       }
       originalInto(section, slice(r.startByte, r.endByte));
       end = r.endByte;
     }
-    return { host, rest: rest + slice(end) };
+    return { host, rest: rest + slice(end), labels: labelOf };
   }
-  return { render };
+  return { render, labels };
 })();

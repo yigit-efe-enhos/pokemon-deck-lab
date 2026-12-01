@@ -54,7 +54,7 @@
 
   <section class="console" id="console-pane" aria-label="Query console">
     <div class="con-bar">
-      <span id="con-title">Queries on <b id="con-deck">riley</b></span>
+      <span id="con-title">Editor: <b id="con-deck">riley</b></span>
       <button type="button" class="quiet" id="decks-btn" title="Example decks, with their sources">Example decks</button>
       <button type="button" class="quiet" id="moments-btn" title="Moments from real matches">Worlds moments</button>
       <button type="button" class="quiet" id="clear">Clear this chat</button>
@@ -64,6 +64,7 @@
       <div class="rail-heading"><h2 class="rail-h">Chats</h2><button type="button" id="new-chat" disabled>New chat</button></div>
       <div class="chat-list" id="chat-list"></div>
     </aside>
+    <div class="stage-main" id="stage-main">
     <div class="scroll" id="scroll">
       <p id="history-error" role="status" hidden>Browser storage is unavailable. This session’s latest changes may be lost on refresh.</p>
       <section class="welcome" id="welcome" aria-labelledby="welcome-h" hidden>
@@ -89,6 +90,8 @@
         <p class="ex-ctx-how">The query below is yours now. Change anything in it, then Run. Shift+Enter starts a new line.</p>
         <p class="ex-ctx-note" id="ex-ctx-note"></p>
       </div>
+    </div>
+    <div class="composer" id="composer">
       <form class="prompt" id="prompt-form" autocomplete="off">
         <label for="q" class="pre">?-</label>
         <div class="q-editor">
@@ -100,6 +103,7 @@
       </form>
       <p class="example"><button type="button" id="example" class="linklike" hidden></button></p>
       <p class="keys" id="keys">Ctrl+Enter runs from the list too, and reruns the last query when the prompt is empty. Alt+E list, Alt+Q query.</p>
+    </div>
     </div>
     </div>
   </section>
