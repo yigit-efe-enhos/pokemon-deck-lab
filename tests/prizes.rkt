@@ -66,7 +66,7 @@
                        condition))))
     (check-regexp-match #rx"hidden-information reference" (hash-ref (hash-ref r 'result) 'message))))
 
-(test-case "Prize check coverage follows each resolved observation and event"
+(test-case "Prize queries keep their Racket results when the checker is disabled"
   (define env (environment-variables-copy (current-environment-variables)))
   (environment-variables-set! env #"PDL_OPENING_EVAL" #"")
   (define r
@@ -81,11 +81,9 @@
   (define (binding-check binding) (list-ref checks (hash-ref binding 'openingCheck)))
   (define-values (p q r-binding) (apply values (car (hash-ref result 'rows))))
   (check-equal? (hash-ref p 'exact) "1525380/195938509")
-  (check-equal? (hash-ref (binding-check p) 'status) "unavailable")
-  (check-equal? (hash-ref (binding-check p) 'reason) "checker-disabled")
   (check-equal? (hash-ref q 'exact) "15/1378")
-  (for ([binding (list q r-binding)])
+  (for ([binding (list p q r-binding)])
     (define check (binding-check binding))
-    (check-equal? (hash-ref check 'status) "unsupported")
-    (check-equal? (hash-ref check 'reason) "prize-observation")
+    (check-equal? (hash-ref check 'status) "unavailable")
+    (check-equal? (hash-ref check 'reason) "checker-disabled")
     (check-false (hash-has-key? check 'lean))))

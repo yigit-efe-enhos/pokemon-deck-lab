@@ -57,7 +57,7 @@
             (define den (decimal-integer (hash-ref j 'den #f)))
             (and num den (positive? den)
                  (hasheq 'status status 'fraction (number->string (/ num den))))]
-           [(member status '("oversizedDraw" "zeroKeptMass"))
+           [(member status '("oversizedDraw" "zeroKeptMass" "zeroConditionedMass"))
             (hasheq 'status status)]
            [else #f]))))
 

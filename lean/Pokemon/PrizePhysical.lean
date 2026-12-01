@@ -71,9 +71,11 @@ private theorem kept_avoiding (deck prizes : Finset α) (basic : α → Bool) (h
 theorem card_kept_complement (deck prizes : Finset α) (basic : α → Bool) (h p : ℕ)
     (hp : prizes ∈ deck.powersetCard p) :
     (kept (deck \ prizes) basic h).card =
-      keepCount (deck.card - p) ((deck.filter (fun a => basic a = true)).card - (prizes.filter (fun a => basic a = true)).card) h := by
+      keepCount (deck.card - p)
+        ((deck.filter (fun a => basic a)).card - (prizes.filter (fun a => basic a)).card) h := by
   obtain ⟨sub, size⟩ := Finset.mem_powersetCard.mp hp
-  have filters : (deck \ prizes).filter (fun a => basic a = true) = deck.filter (fun a => basic a = true) \ prizes.filter (fun a => basic a = true) := by
+  have filters : (deck \ prizes).filter (fun a => basic a) =
+      deck.filter (fun a => basic a) \ prizes.filter (fun a => basic a) := by
     ext a
     simp only [Finset.mem_filter, Finset.mem_sdiff]
     tauto
@@ -85,8 +87,9 @@ reindexed by its Prize set, even when Basic and target labels overlap. -/
 theorem handFirstWins_eq (deck : Finset α) (basic : α → Bool) (h p : ℕ)
     (accept : Finset α → Bool) :
     handFirstWins deck basic h p accept =
-      ∑ prizes ∈ deck.powersetCard p, if accept prizes then
-        keepCount (deck.card - p) ((deck.filter (fun a => basic a = true)).card - (prizes.filter (fun a => basic a = true)).card) h
+      ∑ prizes ∈ deck.powersetCard p,
+        if accept prizes then keepCount (deck.card - p)
+          ((deck.filter (fun a => basic a)).card - (prizes.filter (fun a => basic a)).card) h
         else 0 := by
   unfold handFirstWins
   have perHand (hand : Finset α) :
@@ -102,33 +105,49 @@ theorem handFirstWins_eq (deck : Finset α) (basic : α → Bool) (h p : ℕ)
     rw [← Finset.card_filter, kept_avoiding, card_kept_complement deck prizes basic h p hp]
   · simp [pass]
 
-/-- Mean of the per-hand winning probabilities: choose a kept hand uniformly,
-then choose a Prize set uniformly from the cards that particular hand leaves.
-Use on a nonempty experiment; the caller handles impossible draws and keeps. -/
+/-- Choose a hand uniformly from the supplied family, then choose a Prize set
+uniformly from that hand's complement. The caller handles zero sample mass. -/
+def meanGivenHands (deck : Finset α) (hands : Finset (Finset α)) (p : ℕ)
+    (accept : Finset α → Bool) : ℚ :=
+  (∑ hand ∈ hands,
+    ((((deck \ hand).powersetCard p).filter (fun prizes => accept prizes)).card : ℚ) /
+      ((deck \ hand).powersetCard p).card) / hands.card
+
+/-- Every hand of the same size leaves equally many continuations. This makes
+uniform sampling on pairs agree with the mean of per-hand probabilities. -/
+theorem meanGivenHands_eq (deck : Finset α) (hands : Finset (Finset α)) {h : ℕ} (p : ℕ)
+    (accept : Finset α → Bool) (hh : ∀ hand ∈ hands, hand ∈ deck.powersetCard h) :
+    meanGivenHands deck hands p accept =
+      (↑(∑ hand ∈ hands,
+        (((deck \ hand).powersetCard p).filter (fun prizes => accept prizes)).card) : ℚ) /
+        (hands.card * (deck.card - h).choose p : ℕ) := by
+  unfold meanGivenHands
+  calc
+    _ = (∑ hand ∈ hands,
+          ((((deck \ hand).powersetCard p).filter (fun prizes => accept prizes)).card : ℚ) /
+            (deck.card - h).choose p) / hands.card := by
+      congr 1
+      apply Finset.sum_congr rfl
+      intro hand hmem
+      obtain ⟨sub, size⟩ := Finset.mem_powersetCard.mp (hh hand hmem)
+      rw [Finset.card_powersetCard, Finset.card_sdiff_of_subset sub, size]
+    _ = _ := by
+      rw [← Finset.sum_div, div_div]
+      simp [mul_comm]
+
+/-- Uniformly sample a kept hand and then its Prizes from the remainder. -/
 def handFirstMean (deck : Finset α) (basic : α → Bool) (h p : ℕ)
     (accept : Finset α → Bool) : ℚ :=
-  (∑ hand ∈ kept deck basic h,
-    ((((deck \ hand).powersetCard p).filter (fun prizes => accept prizes = true)).card : ℚ) /
-      ((deck \ hand).powersetCard p).card) / (kept deck basic h).card
+  meanGivenHands deck (kept deck basic h) p accept
 
-/-- Uniform conditional sampling gives the ratio of winning pairs to all pairs,
-because all kept hands have the same number of continuations. -/
 theorem handFirstMean_eq (deck : Finset α) (basic : α → Bool) (h p : ℕ)
     (accept : Finset α → Bool) :
     handFirstMean deck basic h p accept =
       (handFirstWins deck basic h p accept : ℚ) / handFirstTotal deck basic h p := by
-  unfold handFirstMean
-  calc
-    _ = (∑ hand ∈ kept deck basic h,
-          ((((deck \ hand).powersetCard p).filter (fun prizes => accept prizes = true)).card : ℚ) /
-            (deck.card - h).choose p) / (kept deck basic h).card := by
-      congr 1
-      apply Finset.sum_congr rfl
-      intro hand hh
-      obtain ⟨sub, size, _⟩ := mem_kept.mp hh
-      rw [Finset.card_powersetCard, Finset.card_sdiff_of_subset sub, size]
-    _ = _ := by
-      rw [← Finset.sum_div, div_div, handFirstTotal_eq]
-      simp [handFirstWins, mul_comm]
+  rw [handFirstMean, meanGivenHands_eq (h := h), handFirstTotal_eq]
+  · rfl
+  · intro hand hh
+    obtain ⟨sub, size, _⟩ := mem_kept.mp hh
+    exact Finset.mem_powersetCard.mpr ⟨sub, size⟩
 
 end Pokemon.PrizePhysical

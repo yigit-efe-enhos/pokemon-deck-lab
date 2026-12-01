@@ -72,7 +72,7 @@ ordinary Racket values.
 | --- | --- |
 | `agreement` | The parsed requests match and both evaluators return the same exact rational or typed error. |
 | `disagreement` | The parsed request or the exact outcome differs. The API includes both outcomes and the sent request and checker echo under `replay`. |
-| `unsupported` | The requested observation or event is outside checker coverage, as with a pilot or a hand-conditioned Prize query. |
+| `unsupported` | The requested observation or event is outside checker coverage, as with an opening-turn pilot query. |
 | `unavailable` | The executable is missing or disabled, failed, timed out, or returned an invalid protocol reply. The original Racket result is preserved. |
 
 The checker runs on the same printing quantities and selector flags that Racket used, and builds its
@@ -81,8 +81,8 @@ parsed request. Racket compares the decoded structures with ordered arrays and c
 rationals before rounding display values. To replay a disagreement, write `replay.request` as one
 JSON line and pipe it to `lean/.lake/build/bin/opening-eval workspace-json`.
 
-`Eval.run_eq_spec` covers single-hand draws. The Prize evaluator covers an exact count of a resolved selector
-after the ordinary Basic keep condition. Racket still
+`Eval.run_eq_spec` covers single-hand draws. The Prize evaluators cover events on six Prizes
+after the Basic keep condition, including an optional event on the kept hand. Racket still
 supplies the parsed query, any applied term edits, deck import and printing resolution, catalog
 facts and selector matches, and the compiled event and keep condition. The comparison checks
 transport identity for the resolved request. The two parsers, the Lean compiler and runtime,

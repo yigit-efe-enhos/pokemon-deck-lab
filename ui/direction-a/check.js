@@ -243,7 +243,7 @@
     function checked() {
       if (!q) return;
       p.appendChild(el("p", "lc-h", "What was checked"));
-      var sample = c.observation.kind === "prizes" ? "every possible kept hand and six-card Prize set" : "every possible hand";
+      var sample = c.observation.kind === "prizes" ? "every eligible hand and its possible six-card Prize sets" : "every possible hand";
       p.appendChild(el("p", null, "How often " + q + ", counted over " + sample + " from " + (ctx.deckName || "the deck") + "."));
       var note = observationNote(c.observation); if (note) p.appendChild(el("p", "lc-note", note));
     }
@@ -280,10 +280,10 @@
       p.appendChild(el("p", null, "How often " + q + " with " + (ctx.deckName || "this deck") + "."));
       p.appendChild(el("p", null, observationNote(c.observation)));
       p.appendChild(el("p", "lc-frac", (c.racket.status === "ok" ? "Exact answer: " : "Result: ") + outcomeText(c.racket) + "."));
-      p.appendChild(el("p", "lc-note", "Racket counts these deals with exact arithmetic. The Prize checker covers an exact count for one card group after the ordinary Basic keep condition."));
+      p.appendChild(el("p", "lc-note", "Racket counts these deals with exact arithmetic. This answer was recorded without a Lean comparison."));
     } else if (c.status === "unsupported") {
       p.appendChild(el("p", "lc-h", "No Lean check for this question"));
-      p.appendChild(el("p", null, "The checker covers opening-hand probabilities and exact counts for one card group in Prizes. This answer comes from a different kind of question. " + (ctx.estimate ? "The engine's estimate (a seeded simulation, not an exact value) is shown as usual." : "The engine's exact result is shown as usual.")));
+      p.appendChild(el("p", null, "The checker covers opening-hand probabilities and Prize events after a kept hand. This answer comes from a different kind of question. " + (ctx.estimate ? "The engine's estimate (a seeded simulation, not an exact value) is shown as usual." : "The engine's exact result is shown as usual.")));
     } else {
       p.appendChild(el("p", null, "Lean check status: " + c.status + "."));
     }

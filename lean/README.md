@@ -82,3 +82,45 @@ lake exe opening-eval json <<'JSON'
 JSON
 # 2/3
 ```
+
+## Prize soundness
+
+`Pokemon.Prize.run_exactly_sound` covers any finite resolved deck, Basic selector, target selector, and natural `k`. It equates the executable answer for exactly `k` target copies in the six Prizes to this experiment. Choose an unordered seven uniformly among hands containing a Basic. For that hand, choose six cards uniformly from its complement. Count a win when exactly `k` of those six physical labels match the target. The reference averages the winning fraction for each hand. A printing with quantity `q` contributes `q` distinct labels, and each label can satisfy both selectors. With fewer than 13 cards the result is `oversizedDraw`. On a deck large enough for both draws, no possible keep gives `zeroKeptMass` because the conditional probability is undefined. [Named-card theorem and executable](Pokemon/Prize.lean) · [Physical experiment](Pokemon/PrizePhysical.lean)
+
+The Racket counter sums in reverse deal order. Each winning six-card class vector represents a product of binomial coefficients. Its weight is the number of kept sevens left in the complement. The proof partitions physical Prize sets by count vector, reorders the sum over disjoint hands and Prize sets, and uses the fact that every kept hand has exactly `C(N − 7, 6)` continuations. [Weighted counting lemma](Pokemon/Eval.lean) · [Racket counter](../src/expr.rkt)
+
+`runEvent_sound` extends the result to Boolean combinations of Prize events. `runConditioned_sound` adds a separate event on the kept hand. For the latter, Lean counts eligible seven-card vectors first and subtracts their multiplicities before counting the matching six-card draws. Racket counts Prize vectors first. Both return `zeroConditionedMass` when kept hands exist and none satisfy the extra condition. [Conditioned evaluator and theorem](Pokemon/PrizeCondition.lean) · [Counts in the remaining deck](Pokemon/PrizeRemaining.lean)
+
+### What the workspace checks
+
+The value serialized by `opening-eval workspace-json` comes from `Pokemon.EvalInput.WorkspaceRequest.evaluate`. The general theorem `WorkspaceRequest.evaluate_sound` starts at the decoded request. Racket supplies the printing quantities, the Basic flag, the resolved card-name or filter flags, and the event trees. The bridge checks that Lean echoes those same fields and that the two exact outcomes agree before showing **Checked by Lean** for a probability. Catalog accuracy, DSL and JSON parsing, the comparison code, and the compiler/runtime are trusted at this boundary. Racket rejects decks with fewer than 13 cards before constructing a Prize request, so that diagnostic carries no Prize comparison. [Dispatcher and wire format](Pokemon/EvalInput.lean) · [Racket comparison](../src/lean-check.rkt)
+
+Reproduce the kernel axiom audit from `lean/` after `lake build`.
+
+```sh
+lake env lean --stdin <<'LEAN'
+import Pokemon.EvalInput
+#print axioms Pokemon.Prize.run_exactly_sound
+#print axioms Pokemon.Prize.runConditioned_sound
+#print axioms Pokemon.EvalInput.WorkspaceRequest.evaluate_sound
+LEAN
+```
+
+The proofs use Lean's standard `propext`, `Classical.choice`, and `Quot.sound`.
+
+### Andrew's Worlds list
+
+These results exercise one real deck. Its 60 physical cards include 11 Basics and two Budew, both Basic. Import the list with `bin/pdl repl` from the repository root. The workspace regression compares its live resolved request with a captured fixture. A closed theorem, `Pokemon.Prize.Examples.andrewWorlds_bothBudew`, kernel-checks the exact answer for that fixture's typed printing rows. The fixture's JSON parsing and echo equality are build-time checks. [Deck list](../data/decks/andrew-hedrick-worlds-2026.txt) · [Closed example](Pokemon/PrizeExamples.lean) · [Workspace regression](../ui/workspace/tests/opening-check.test.py)
+
+```text
+import(andrew_worlds, 'data/decks/andrew-hedrick-worlds-2026.txt').
+finalize(andrew_worlds).
+prob(andrew_worlds, prizes, exactly(2, budew), P).
+P = 1525380/195938509
+prob(andrew_worlds, prizes(not(in_hand(budew))), exactly(2, budew), P).
+P = 15/1378
+prob(andrew_worlds, prizes(exactly(1, budew)), exactly(2, budew), P).
+P = 0
+```
+
+An independent hand-first calculation explains the first fraction. Among kept sevens, the fraction containing neither Budew is `[C(58,7) − C(49,7)] / [C(60,7) − C(49,7)] = 203384/284381`. Each such hand leaves both targets among 53 cards, giving `C(51,4) / C(53,6) = 15/1378`. Holding either target makes the event impossible. Multiplication gives `1525380/195938509`. The fixed-hand statements also have general proofs parameterized by the physical deck, target set and hand. [Fixed-hand controls](Pokemon/PrizeControls.lean)

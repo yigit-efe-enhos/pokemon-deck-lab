@@ -196,22 +196,27 @@ class RealEvaluator(OpeningChecks):
 
     def test_andrew_worlds_prizes(self):
         worlds = (ROOT / "data/decks/andrew-hedrick-worlds-2026.txt").read_text(encoding="utf-8")
-        def query(observation):
-            source = f"prob(andrew_worlds, {observation}, exactly(2, budew), P)."
+        def query(observation, event="exactly(2, budew)"):
+            source = f"prob(andrew_worlds, {observation}, {event}, P)."
             return self.result(explain(self.url, source, name="andrew_worlds", text=worlds))
 
         check = self.checked_binding(query("prizes"), "1525380/195938509")
         self.assertEqual(check["deck"], "andrew_worlds")
         self.assertEqual(check["observation"], {"kind": "prizes", "basic": 1})
-        self.assertEqual(check["event"], {"op": "exactly", "k": 2, "atom": 0})
-        self.assertEqual(check["atoms"], ["budew", "basic"])
+        fixture = json.loads((ROOT / "lean/fixtures/andrew-worlds-budew.json").read_text(encoding="utf-8"))
+        self.assertEqual({key: check[key] for key in ("atoms", "event", "observation", "printings")}, fixture)
         for hand, expected in [("not(in_hand(budew))", "15/1378"), ("exactly(1, budew)", "0")]:
-            result = query(f"prizes({hand})")
-            check = self.only_check(result, status="unsupported")
-            binding = self.only_binding(result)
-            self.assertEqual(binding["openingCheck"], check["id"])
-            self.assertEqual(binding["exact"], expected)
-            self.assertNotIn("lean", check)
+            check = self.checked_binding(query(f"prizes({hand})"), expected)
+            self.assertIn("handEvent", check["observation"])
+
+        compound = "and(exactly(2, budew), at_least(2, basic))"
+        self.checked_binding(query("prizes", compound), "1525380/195938509")
+        self.checked_binding(query("prizes(exactly(1, budew))", compound), "0")
+        result = query("prizes(exactly(3, budew))")
+        self.assertEqual(result["status"], "error")
+        check = self.only_check(result)
+        self.assertEqual(check["racket"], {"status": "zeroConditionedMass"})
+        self.assertEqual(check["lean"], check["racket"])
 
     def test_replays_the_deck_and_query_edits(self):
         baseline = self.checked_binding(self.result(explain(self.url, KEPT_BUDEW)), "80997/284381")
@@ -317,11 +322,11 @@ def make_stub(directory, mutation, numerator, denominator):
 
 
 class EvaluatorFailures(OpeningChecks):
-    def explain_with_stub(self, mutation, numerator, denominator):
+    def explain_with_stub(self, mutation, numerator, denominator, query=OVERLAP):
         with tempfile.TemporaryDirectory() as tmp:
             executable = make_stub(Path(tmp), mutation, numerator, denominator)
             with workspace_server(executable) as url:
-                return explain(url, OVERLAP)
+                return explain(url, query)
 
     def test_disagreement_preserves_the_racket_binding(self):
         response = self.explain_with_stub("", 1, 2)
@@ -355,6 +360,15 @@ class EvaluatorFailures(OpeningChecks):
         self.assertEqual(binding["exact"], OVERLAP_RESULT["fraction"])
         self.assertEqual(binding["openingCheck"], check["id"])
         capture("request-mismatch", response)
+
+    def test_prize_fraction_requires_the_same_hand_condition(self):
+        result = self.result(self.explain_with_stub(
+            'del request["observation"]["handEvent"]', 15, 1378,
+            "prob(riley, prizes(not(in_hand(budew))), exactly(2, budew), P)."))
+        check = self.only_check(result, status="disagreement")
+        self.assertEqual(check["reason"], "request-mismatch")
+        self.assertEqual(check["racket"], check["lean"])
+        self.assertEqual(self.only_binding(result)["exact"], "15/1378")
 
     def test_missing_evaluator_preserves_the_racket_binding(self):
         with tempfile.TemporaryDirectory() as tmp:

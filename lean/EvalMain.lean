@@ -14,6 +14,9 @@ private def printResult (result : Result) : IO UInt32 :=
   | .zeroKeptMass => do
       IO.eprintln "kept-seven has zero mass"
       pure 1
+  | .zeroConditionedMass => do
+      IO.eprintln "no kept seven satisfies the hand event"
+      pure 1
 
 private def printExample (label : String) (req : Request m) : IO UInt32 := do
   IO.print s!"{label}: "

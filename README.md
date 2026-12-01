@@ -114,9 +114,9 @@ With one already in hand, the probability is zero.
 
 Prize events accept `in_prizes`, `at_least`, `at_most`, `exactly`, and Boolean combinations.
 A condition with no possible kept hand makes the probability undefined. Racket evaluates these
-odds as exact fractions. For `prizes, exactly(K, Filter)`, the workspace also compares the
-resolved request and fraction against the proved Lean evaluator. Prize queries with an additional
-hand condition or a compound Prize event show their Racket result with an unsupported-check label.
+odds as exact fractions. For Prize queries, including those with an additional hand condition,
+the workspace compares the resolved request and the exact outcome against the proved Lean evaluator.
+A “Checked by Lean” badge means the checker agreed on both the request and the fraction.
 Pilots observe only the hand and board.
 
 ## Metrics and policies
