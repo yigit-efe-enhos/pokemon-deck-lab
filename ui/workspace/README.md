@@ -1,6 +1,12 @@
 # Deck Lab workspace (UI prototype 2)
 
-    ui/workspace/open.sh        # starts the bridge on http://127.0.0.1:4720/ and opens it
+From the repository root, launch the baseline workspace.
+
+```sh
+./ui/workspace/open.sh
+```
+
+The launcher opens this checkout’s workspace in your browser and prints its URL. It reuses a verified workspace server for this checkout or starts one on an available port. For the conversation UI, run `./ui/direction-b/open.sh`.
 
 `server.py` serves the page and forwards normal queries, term edits, and list checks to `bin/pdl explain`.
 The legacy opening-turn Why? endpoint uses `bin/pdl repl`. The browser renders engine results.
@@ -20,9 +26,9 @@ Escape closes. A choice is re-validated by the engine against the alternatives i
 to that occurrence, and evaluated; rapid choices are resent together and only the newest reply is
 shown. Only terms with a real alternative stay outlined; the deck term always has some (see Decks below).
 
-    ui/workspace/open.sh                          # restart an older server first: it lacks /api/explain
-    raco test tests/explain.rkt                   # engine side: every form in examples/*.pdl and more
-    node ui/workspace/tests/stage.test.js         # browser checks against the running server (Playwright)
+    workspace_url=$(./ui/workspace/open.sh)
+    raco test tests/explain.rkt
+    node ui/workspace/tests/stage.test.js "$workspace_url"  # Playwright
 
 Recordings: `demo/riley-budew-to-dreepy.webm` (28.48% → 51.38%) and
 `demo/opening-turn-scenario-pilot-edits.webm` (prob/5: seat, pilot target and board condition edits).
@@ -279,4 +285,4 @@ seed and the interval of every number. Rows the importer read differently from t
 resolved from its set and number) are marked in the editor and noted with the answer; the text itself is never
 edited. Questions that read HP or the Rule Box list the imported printings they matched.
 
-    node ui/workspace/tests/identity.test.js http://127.0.0.1:4720/    # needs a running server and Playwright
+    node ui/workspace/tests/identity.test.js "$workspace_url"  # needs a running server and Playwright

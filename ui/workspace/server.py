@@ -6,13 +6,13 @@ Serves the static page and the JSON workspace API. Normal queries and edits use
 The legacy Why? view uses the REPL and compares its display-only binomial
 explanation with the Racket result.
 """
-import hashlib, json, os, re, subprocess, tempfile, time
+import errno, hashlib, json, os, re, subprocess, sys, tempfile, time
 from fractions import Fraction
 from functools import lru_cache
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from math import comb
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 PDL = os.path.join(ROOT, "bin", "pdl")
 TMP = os.path.join(HERE, ".tmp")
@@ -377,7 +377,11 @@ class H(SimpleHTTPRequestHandler):
         if self.path == "/api/stories":
             return self._json(200, load_stories())
         if self.path == "/api/engine":
-            return self._json(200, {"commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()})
+            return self._json(200, {
+                "checkout": ROOT,
+                "ui": os.path.basename(HERE),
+                "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip(),
+            })
         self.send_header_no_cache = True
         return super().do_GET()
     def end_headers(self):
@@ -401,6 +405,15 @@ class H(SimpleHTTPRequestHandler):
             return self._json(500, {"ok": False, "kind": "server", "error": f"{type(e).__name__}: {e}"})
 
 if __name__ == "__main__":
+    launching = sys.argv[1:] == ["--launch"]
     if not os.path.exists(os.path.join(ROOT, "src", "compiled")):
-        subprocess.run(["make"], cwd=ROOT, check=True)
-    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+        subprocess.run(["make"], cwd=ROOT, check=True, stdout=sys.stderr if launching else None)
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    except OSError as exc:
+        if not launching or exc.errno != errno.EADDRINUSE:
+            raise
+        server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    if launching:
+        print(server.server_port, flush=True)
+    server.serve_forever()

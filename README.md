@@ -2,10 +2,32 @@
 
 Ask exact questions about a 60-card list: "going second, how often is Budew in
 play after my first turn, and how much of that is the fourth Lillie's
-Determination?" Written in Racket (tested with v9.3 CS). No network, no keys.
+Determination?" Deck queries run locally using Racket (tested with v9.3 CS).
 
-    make          # build
-    make test     # 166 tests (about two minutes)
+New to Deck Lab? Paste Riley’s list, ask about Budew and try a one-card swap in [Using Deck Lab](ui/direction-b/USING_DECK_LAB.md).
+
+## Start the browser
+
+From the repository root, launch the conversation UI (Direction B).
+
+```sh
+./ui/direction-b/open.sh
+```
+
+The launcher prints the local URL and opens it in your browser. Look for **Chats** and **New chat**. To open the baseline workspace, run `./ui/workspace/open.sh`. Each launcher reuses a server only after verifying its checkout and UI. Direction B prefers port 4733 and the baseline workspace prefers 4720. If another service has the preferred port, Deck Lab starts on an available port and leaves that service running.
+
+You’ll need Racket, Make and Python 3.8 or newer. The launchers look for a working interpreter if the default `python3` cannot run the server. To select an interpreter explicitly, set `PYTHON` to its executable path, for example `PYTHON=/usr/bin/python3 ./ui/direction-b/open.sh` on macOS.
+
+On a fresh checkout, opening-hand odds work immediately and show **Lean check unavailable** until you build the optional checker. With elan installed, run the following from the repository root, then rerun the hand question to see **Checked by Lean**. The first build needs the pinned dependencies. [Lean setup](lean/README.md)
+
+```sh
+(cd lean && lake exe cache get && lake build opening-eval)
+```
+
+## Command line
+
+    make          # build the Racket engine
+    make test     # run the engine tests
     make demo     # the whole tour, ~15 s
     ./bin/pdl repl                        # type queries yourself
     ./bin/pdl run examples/accepted.pdl   # the five accepted examples
