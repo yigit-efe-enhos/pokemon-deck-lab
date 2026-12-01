@@ -1,16 +1,22 @@
 # Pokémon Deck Lab · Pokédex interface (direction B)
 
-From the repository root, start the preview at `http://127.0.0.1:4733/` with
+From the repository root, launch Direction B.
 
 ```sh
-PORT=4733 python3 ui/direction-b/server.py
+./ui/direction-b/open.sh
 ```
 
-Open that address in your browser. Look for **Chats** and **New chat**. If the port is occupied, choose a free port in both the command and the address. The Direction B and workspace `open.sh` scripts share port 4720 and can reopen a different checkout or interface. For a first session, follow [Using Deck Lab](USING_DECK_LAB.md).
+The launcher opens the **Chats** UI from this checkout and prints its URL. It reuses a verified Direction B server for this checkout or starts one on an available port. For a first session, follow [Using Deck Lab](USING_DECK_LAB.md).
 
 `server.py` serves the page and forwards normal queries, term edits, and list checks to `bin/pdl explain`.
 The legacy opening-turn Why? endpoint uses `bin/pdl repl`. The browser renders engine results.
 Prototype 1 is tagged `ui-prototype-1` (5f0fc9e).
+
+For browser tests against this checkout, capture the launch URL once in your test shell.
+
+```sh
+b_url=$(./ui/direction-b/open.sh)
+```
 
 ## Conversations
 
@@ -21,7 +27,7 @@ Returning to a chat restores its draft and reading position. Every run has its o
 session, including follow-ups that use a temporary deck copy.
 
 ```sh
-node ui/direction-b/tests/conversations.test.js http://127.0.0.1:4733/
+node ui/direction-b/tests/conversations.test.js "$b_url"
 ```
 
 ## Turn reports
@@ -33,7 +39,7 @@ deck, including pilot steps, routes or simulation measures, and the seed for sim
 The report reopens from the saved answer. A pre-upgrade report keeps its original engine text.
 
 ```sh
-node ui/direction-b/tests/reports.test.js http://127.0.0.1:4733/
+node ui/direction-b/tests/reports.test.js "$b_url"
 ```
 
 ## Query animation (v5)
@@ -50,10 +56,10 @@ Escape closes. A choice is re-validated by the engine against the alternatives i
 to that occurrence, and evaluated; rapid choices are resent together and only the newest reply is
 shown. Only terms with a real alternative stay outlined; the deck term always has some (see Decks below).
 
-With the Direction B preview running, use a second terminal at the repository root.
+From the same test shell at the repository root, run the engine and browser checks.
 
     raco test tests/explain.rkt
-    node ui/direction-b/tests/stage.test.js http://127.0.0.1:4733/
+    node ui/direction-b/tests/stage.test.js "$b_url"
 
 The baseline workspace recordings show the same query edits. [Budew to Dreepy](../workspace/demo/riley-budew-to-dreepy.webm) · [Seat, pilot target and board condition](../workspace/demo/opening-turn-scenario-pilot-edits.webm)
 
@@ -311,4 +317,4 @@ seed and the interval of each measure. Rows the importer read differently from t
 resolved from its set and number) are marked in the editor and noted with the answer; the text itself is never
 edited. Questions that read HP or the Rule Box list the imported printings they matched.
 
-    node ui/direction-b/tests/identity.test.js http://127.0.0.1:4733/  # needs a running server and Playwright
+    node ui/direction-b/tests/identity.test.js "$b_url"  # needs a running server and Playwright

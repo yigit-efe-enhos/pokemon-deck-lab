@@ -8,15 +8,15 @@ New to Deck Lab? Paste Riley’s list, ask about Budew and try a one-card swap i
 
 ## Start the browser
 
-From the repository root, with Racket, Make and Python 3.8 or newer on your path, start the conversation UI (Direction B).
+From the repository root, launch the conversation UI (Direction B).
 
 ```sh
-PORT=4733 python3 ui/direction-b/server.py
+./ui/direction-b/open.sh
 ```
 
-Leave the server running and open [Deck Lab on port 4733](http://127.0.0.1:4733/). The page has a **Chats** rail and a **New chat** button. If that port is busy, use a free port in both the command and the URL. If `python3` points to an older install on macOS, use the path to a working interpreter, such as `/usr/bin/python3`.
+The launcher prints the local URL and opens it in your browser. Look for **Chats** and **New chat**. To open the baseline workspace, run `./ui/workspace/open.sh`. Each launcher reuses a server only after verifying its checkout and UI. Direction B prefers port 4733 and the baseline workspace prefers 4720. If another service has the preferred port, Deck Lab starts on an available port and leaves that service running.
 
-The older `ui/workspace/open.sh` starts the baseline workspace when port 4720 is free. Both it and `ui/direction-b/open.sh` open whatever already answers on 4720.
+You’ll need Racket, Make and Python 3.8 or newer. The launchers look for a working interpreter if the default `python3` cannot run the server. To select an interpreter explicitly, set `PYTHON` to its executable path, for example `PYTHON=/usr/bin/python3 ./ui/direction-b/open.sh` on macOS.
 
 On a fresh checkout, opening-hand odds work immediately and show **Lean check unavailable** until you build the optional checker. With elan installed, run the following from the repository root, then rerun the hand question to see **Checked by Lean**. The first build needs the pinned dependencies. [Lean setup](lean/README.md)
 
