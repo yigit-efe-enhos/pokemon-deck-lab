@@ -270,7 +270,8 @@
      (node-term! c n id "deck" (if (symbol? t) (deck-np t) (term->string t))
                  #:edits (edits (and (memq t names) (edit c n "Deck"
                                       (for/list ([nm names])
-                                        (let ([why (hash-ref (deck-problems) nm #f)])
+                                        (let* ([reason (hash-ref (deck-problems) nm #f)]
+                                               [why (and reason (short-reason reason))])
                                           (list (symbol->string nm) (deck-np nm)
                                                 (or why (hash-ref (deck-notes) nm
                                                                   (lambda () (let ([d (hash-ref (env c) nm #f)]) (if d (format "~a cards" (deck-size d)) "")))))
@@ -662,24 +663,111 @@
   (define slot (hash-ref ed 'slot 0))
   (define es (hash-ref tm 'edits))
   (unless (and (exact-integer? slot) (< -1 slot (length es)))
-    (pdl-fail "edit refused: `~a` has no edit slot ~a" (hash-ref tm 'text) slot))
+    (pdl-fail/at (list 'range (hash-ref tm 'start) (hash-ref tm 'end))
+                 "edit refused: `~a` has no edit slot ~a" (hash-ref tm 'text) slot))
   (define e (list-ref es slot))
   (define text (hash-ref ed 'text #f))
   (define chosen (for/first ([o (hash-ref e 'options)] #:when (equal? (hash-ref o 'text) text)) o))
   (unless chosen
-    (pdl-fail "edit refused: `~a` is not a legal choice for ~a" text (hash-ref e 'label)))
+    (pdl-fail/at (list 'range (hash-ref e 'start) (hash-ref e 'end))
+                 "edit refused: `~a` is not a legal choice for ~a" text (hash-ref e 'label)))
   (when (hash-ref chosen 'disabled #f)
-    (pdl-fail "edit refused: `~a` cannot be chosen yet: ~a" text (hash-ref chosen 'disabled)))
+    (pdl-fail/at (list 'range (hash-ref e 'start) (hash-ref e 'end))
+                 "edit refused: `~a` cannot be chosen yet: ~a" text (hash-ref chosen 'disabled)))
   (splice src (hash-ref e 'start) (hash-ref e 'end) text))
 
 (define (evaluate sess goals)
   (define out (open-output-string))
-  (with-handlers ([exn:pdl? (lambda (e) (values 'error '() '() (get-output-string out) (exn-message e)))]
-                  [exn:fail? (lambda (e) (values 'error '() '() (get-output-string out) (format "internal error: ~a" (exn-message e))))])
+  (with-handlers ([exn:fail? (lambda (e) (values 'error '() '() (get-output-string out) e))])
     (define-values (vars sols)
       (parameterize ([current-output-port out] [current-input-port (open-input-string "")])
         (solve-goals sess goals)))
     (values (cond [(null? sols) 'false] [(null? vars) 'true] [else 'values]) vars sols (get-output-string out) #f)))
+
+;; Diagnostic spans index the exact submitted string as a browser sees it, including
+;; astral characters in comments or quoted atoms. Racket's parser counts code points.
+(define (diagnostic src message ranges)
+  (define (utf16-offset end)
+    (for/sum ([ch (in-string src 0 end)]) (if (> (char->integer ch) #xffff) 2 1)))
+  (hasheq 'message message
+          'spans (for/list ([r ranges] #:when (< (car r) (cdr r)))
+                   (hasheq 'start (utf16-offset (car r)) 'end (utf16-offset (cdr r))))))
+
+(define (closest-deck-name name d)
+  (define typed (symbol->string name))
+  (define candidates
+    (sort (for/list ([entry (in-list (deck-name-entries d))])
+            (define candidate (symbol->string (car entry)))
+            (cons (levenshtein typed candidate) candidate))
+          < #:key car))
+  (and (pair? candidates)
+       (let ([best (caar candidates)])
+         (and (<= best (max 1 (quotient (string-length typed) 4)))
+              (or (null? (cdr candidates)) (< best (caadr candidates)))
+              (cdar candidates)))))
+
+(define (query-diagnostic src goals sess e message)
+  (define evidence (and (exn:pdl:located? e) (exn:pdl:located-evidence e)))
+  ;; Identity restricts witnesses to this parse, even when evaluating a stored metric.
+  (define (goal-node t) (findf (lambda (n) (eq? (node-term n) t)) goals))
+  (define goal (goal-node (continuation-mark-set-first (exn-continuation-marks e) query-goal-key)))
+  (define (span n) (cons (node-start n) (node-end n)))
+  (define (find-term n t)
+    (and n (if (equal? (node-term n) t) n
+               (for/or ([kid (node-kids n)]) (find-term kid t)))))
+  (define (at n [msg message])
+    (define chosen (or n goal))
+    (diagnostic src msg (if chosen (list (span chosen)) '())))
+  (match evidence
+    [(list 'range start end)
+     ;; A parse performed during evaluation can refer to text outside the submitted query.
+     (if (and (null? goals) (<= 0 start end (string-length src)))
+         (diagnostic src message (list (cons start end)))
+         (at goal))]
+    [(list 'roles name (list g1 arg1 role1) (list g2 arg2 role2))
+     (define left (goal-node g1))
+     (define right (goal-node g2))
+     (define message
+       (if (eq? g1 g2)
+           (format "In ~a, argument ~a expects a ~a and argument ~a expects a ~a. ~a cannot be both."
+                   (cmp-f g1) (add1 arg1) role1 (add1 arg2) role2 name)
+           (format "~a expects ~a to be a ~a. ~a expects the same variable to be a ~a. One value cannot be both."
+                   (term->string g1) name role1 (term->string g2) role2)))
+     (diagnostic src message
+                 (for/list ([n (list left right)] [arg (list arg1 arg2)]
+                            #:when (and n (< arg (length (node-kids n)))))
+                   (span (list-ref (node-kids n) arg))))]
+    [(list 'unknown-name name)
+     (define args (if goal (node-kids goal) '()))
+     (define deck (and (pair? args) (hash-ref (session-env sess) (node-term (car args)) #f)))
+     (define repair (and (deck? deck) (symbol? name) (closest-deck-name name deck)))
+     ;; The deck can itself be named after the misspelling.
+     (define occurrence (for/or ([arg (if (deck? deck) (cdr args) args)]) (find-term arg name)))
+     (at occurrence (if repair (format "I couldn’t find ‘~a’. Did you mean ‘~a’?" name repair)
+                        (format "I couldn’t find ‘~a’ in the catalog. Check the spelling of the card or filter." name)))]
+    [(list 'denominator expr)
+     (define n (find-term goal expr))
+     (at (and n (cadr (node-kids n)))
+         (format "This division is undefined because ~a evaluates to zero." (term->string (cadr (cmp-args expr)))))]
+    [(list 'invalid-filter t)
+     (define usage (and (cmp? t)
+                        (case (cmp-f t)
+                          [(pre) "pre takes one card name."]
+                          [(type) "type takes one Energy type."]
+                          [(hp_at_most) "hp_at_most takes one integer."]
+                          [(not) "not takes one filter."]
+                          [else #f])))
+     (at (find-term goal t) (format "I couldn’t use ‘~a’ as a card filter. ~a" (term->string t)
+                                    (or usage "Use a card name or a filter such as basic.")))]
+    [(list 'term t) (at (find-term goal t))]
+    ['head #:when goal
+     (define start (node-head-start goal))
+     (define end (node-head-end goal))
+     (define n (length (node-kids goal)))
+     (diagnostic src (format "I couldn’t find a goal named ‘~a’ that takes ~a argument~a."
+                             (substring src start end) n (if (= n 1) "" "s"))
+                 (list (cons start end)))]
+    [_ (at goal)]))
 
 ;; Track selectors that consult catalog attributes, including inside a Boolean filter.
 ;; Name-only selectors compare canonical names. The Basic flag added by the keep condition
@@ -721,7 +809,8 @@
     (with-handlers ([exn:pdl? (lambda (e) e)]) (parse-query/nodes src)))
   (cond
     [(exn? goals)
-     (hasheq 'ok #f 'stage "syntax" 'query src 'message (exn-message goals))]
+     (hasheq 'ok #f 'stage "syntax" 'query src 'message (exn-message goals)
+             'diagnostic (query-diagnostic src '() sess goals (exn-message goals)))]
     [else
      ;; legal alternatives come from the session as it was before this query ran
      (define-values (pre-terms _pre) (describe-nodes sess src goals #f #f))
@@ -779,12 +868,15 @@
                                            'printings (for/list ([r (in-list (sort rows symbol<? #:key car))])
                                                         (printing-detail (car r) (cdr r))))))
                      printing-reads))))
-     (define-values (status vars sols output message)
+     (define-values (status vars sols output failure)
        (parameterize ([current-opening-check (and check-opening? record-opening!)]
                       [current-count-read record-count!]
                       [current-turn-report record-turn!]
                       [current-setup-coverage (lambda (coverage) (set! setup-coverage (cons coverage setup-coverage)))])
          (evaluate sess (map node-term goals))))
+     (define message
+       (and failure (if (exn:pdl? failure) (exn-message failure)
+                        (format "internal error: ~a" (exn-message failure)))))
      (define sol (and (eq? status 'values) (= 1 (length sols)) (car sols)))
      (define-values (terms sentence) (describe-nodes sess src goals sol (eq? status 'error)))
      (define result
@@ -807,7 +899,7 @@
      (define with-reads
        (if (null? printing-reads) result
            (hash-set result 'printingReads (remove-duplicates (reverse printing-reads)))))
-     (hasheq 'ok #t 'query src
+     (define reply (hasheq 'ok #t 'query src
              'terms (for/list ([t terms]) (hash-set t 'edits (hash-ref options (hash-ref t 'id) '())))
              'sentence sentence
              'result (if check-opening?
@@ -816,7 +908,8 @@
                                        (list (hasheq 'scope "query" 'status "unsupported"
                                                      'reason "no-checkable-opening-probability"))
                                        (reverse checks)))
-                         with-reads))]))
+                         with-reads)))
+     (if failure (hash-set reply 'diagnostic (query-diagnostic src goals sess failure message)) reply)]))
 
 ;; Request: {query, deck?: {name, text}, edit?: {term, slot, text}, edits?: [{term, slot, text}, ...]}
 ;; What the importer did that the pasted text does not say (a mistyped name read from its set and
@@ -874,7 +967,13 @@
   (define hit (and (string? m) (regexp-match #px"no deck named ([a-z][a-z0-9_]*) in this session" m)))
   (define why (and hit (hash-ref (deck-problems) (string->symbol (cadr hit)) #f)))
   (if why
-      (hash-set r 'result (hash-set res 'message (format "The list ~a could not be used: ~a." (cadr hit) why)))
+      (let* ([msg (format "The list ~a could not be used: ~a." (cadr hit) (short-reason why))]
+             [row (regexp-match #px"(?m:^[^:\n]+:([0-9]+): `([^`\n]*)`: ([^\n]+))" why)]
+             [detail (if row (format "The list ~a could not be used: Row ~a (`~a`): ~a"
+                                     (cadr hit) (cadr row) (caddr row) (cadddr row))
+                         msg)])
+        (hash-set* r 'result (hash-set res 'message msg)
+                   'diagnostic (hash-set (hash-ref r 'diagnostic) 'message detail)))
       r))
 
 ;; every deck name a parsed query mentions, so library decks are imported only when named
@@ -885,7 +984,7 @@
           [(symbol? t) (list t)]
           [else '()])))
 (define (note-problem! name msg)
-  (hash-set! (deck-problems) name (short-reason msg)))
+  (hash-set! (deck-problems) name msg))
 (define (import-into! sess name text)
   (define notes (box '()))
   (define-values (deck err) (import-workspace-deck name text notes))
@@ -944,12 +1043,16 @@
      ;; confirmed query; each is validated against the query the previous one produced)
      (define eds (let ([one (hash-ref req 'edit #f)] [many (hash-ref req 'edits '())])
                    (append (if (hash? one) (list one) '()) (if (list? many) (filter hash? many) '()))))
-     (define q (with-handlers ([exn:pdl? (lambda (e) e)])
-                 (for/fold ([q q0]) ([ed eds]) (ensure-refs! sess q) (apply-edit sess q ed))))
-     (unless (exn? q) (ensure-refs! sess q))
-     (if (exn? q)
-         (hasheq 'ok #f 'stage "edit" 'query q0 'message (exn-message q))
-         (explain-query sess q #:check-opening? (eq? (hash-ref req 'checkOpening #f) #t)))]))
+     (let loop ([q q0] [remaining eds])
+       (ensure-refs! sess q)
+       (cond
+         [(null? remaining) (explain-query sess q #:check-opening? (eq? (hash-ref req 'checkOpening #f) #t))]
+         [else
+          (define next (with-handlers ([exn:pdl? values]) (apply-edit sess q (car remaining))))
+          (if (exn? next)
+              (hasheq 'ok #f 'stage "edit" 'query q 'message (exn-message next)
+                      'diagnostic (query-diagnostic q '() sess next (exn-message next)))
+              (loop next (cdr remaining)))]))]))
 
 ;; `pdl explain`: one JSON request on stdin, one JSON reply on stdout.
 (define (explain-main)

@@ -144,8 +144,11 @@ const editorText = p => p.inputValue('#deck');
     await e.locator('.xq-opt', { hasText: 'my list' }).first().click({ force: true }).catch(() => {});
     check('unfinished draft: choosing it changes nothing', (await read(p)).query === Q && await e.locator('.xq-menu').isVisible());
     await p.mouse.move(5, 5); await p.keyboard.press('Escape');
-    await ask(p, 'prob(mine, kept_seven, in_hand(budew), P).', 4); r = await read(p);
-    check('asking about the unfinished list explains, instead of failing silently', new RegExp(`The list mine could not be used: ${n} cards`).test(r.out), r.out);
+    await ask(p, 'prob(mine, kept_seven, in_hand(budew), P).', 4);
+    const failure = last(p).locator('.err'), diagnostic = await failure.innerText();
+    check('asking about the unfinished list explains the card count and marks the deck in the submitted query',
+      new RegExp(`The list mine could not be used: ${n} cards`).test(diagnostic) &&
+      await last(p).locator('.q .diagnostic-source').textContent() === 'mine', diagnostic);
     await p.reload(); await p.waitForSelector('#deck-pick', { state: 'attached' }); await p.waitForTimeout(800);
     check('reload: the unfinished draft is exactly as typed', (await editorText(p)) === partial && (await p.evaluate(() => window.__lab.view())) === 'mine' && (await p.locator('#deck-name').inputValue()) === 'mine');
     check('reload: the saved answers are back', (await p.locator('.entry:not(.story-card) .xq-out').count()) === 4);

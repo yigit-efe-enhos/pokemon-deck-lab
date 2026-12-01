@@ -326,9 +326,9 @@ def api_explain(body):
     """Annotated description + evaluation from the Racket explainer (`bin/pdl explain`).
     The query, the optional edits and the editor's list go to the engine unchanged; the engine
     validates every edit against the legal alternatives it generated for that query."""
-    name, text, q = body.get("name"), body.get("text", ""), (body.get("query") or "").strip()
+    name, text, q = body.get("name"), body.get("text", ""), body.get("query") or ""
     decks = body.get("decks") if isinstance(body.get("decks"), list) else None
-    if not q:
+    if not q.strip():
         return {"ok": False, "stage": "syntax", "message": "Type a query first."}
     req = {"query": q, "checkOpening": True}
     if decks is not None:

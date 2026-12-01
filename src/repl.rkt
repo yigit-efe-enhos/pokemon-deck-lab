@@ -67,7 +67,7 @@
 
 (define (lookup sess name)
   (hash-ref (session-env sess) name
-            (lambda () (pdl-fail "no deck named ~a in this session" name))))
+            (lambda () (pdl-fail/at (list 'term name) "no deck named ~a in this session" name))))
 
 (define (final-deck sess name what)
   (define d (lookup sess name))
@@ -85,7 +85,7 @@
       (let ([pr (lookup-card id)])
         (if pr
             (pdl-fail "~a is a printing of ~a; name-based queries use the card name ~a" id (card-name-id pr) (card-name-id pr))
-            (pdl-fail "~a is not in the ~a catalog slice (unknown to our catalog)" id catalog-date)))))
+            (pdl-fail/at (list 'unknown-name id) "~a is not in the ~a catalog slice (unknown to our catalog)" id catalog-date)))))
 
 (define (edit-card-ref t s)
   (define w (walk t s))
@@ -118,7 +118,7 @@
 (define (solve sess g s)
   (cond
     [(and (symbol? g) (memq g '(catalog_info))) (solve sess (cmp g '()) s)]
-    [(symbol? g) (pdl-fail "unknown predicate ~a/0" g)]
+    [(symbol? g) (pdl-fail/at 'head "unknown predicate ~a/0" g)]
     [(not (cmp? g)) (pdl-fail "not a goal: ~a" g)]
     [else
      (define f (cmp-f g))
@@ -263,7 +263,7 @@
           [(engine-goal? f n) (solve-engine-goal (session-eng sess) f (map (lambda (a) (resolve a s)) args) s
                                                   (lambda (name) (final-deck sess name "an opening-turn query"))
                                                   (lambda (v) (unify (list-ref args (sub1 n)) v s)))]
-          [else (pdl-fail "unknown predicate ~a/~a" f n)])])]))
+          [else (pdl-fail/at 'head "unknown predicate ~a/~a" f n)])])]))
 
 ;; ---- deck discovery -----------------------------------------------------
 (define (solve-discover sess args s)
@@ -396,7 +396,7 @@
        (pdl-fail "~a is a draft; finalize it before asking probabilities" name))
      (let ([v (first-var ev)])
        (when v
-         (pdl-fail "~a must be bound (events and directives need ground arguments), found variable ~a"
+         (pdl-fail/at (list 'term v) "~a must be bound (events and directives need ground arguments), found variable ~a"
                    (if (and (cmp? ev) (eq? (cmp-f ev) 'in_hand)) "in_hand card" "event argument")
                    (var-name v))))
      (define s1 (unify (cadddr args) (event-pval subject kind ev) s))
@@ -478,10 +478,13 @@
       (for ([other (in-list previous)]
             #:when (and (not (eq? role (car other)))
                         (or (eq? role 'number) (eq? (car other) 'number) (force disjoint-ids?))))
-        (pdl-fail "shared variable ~a has incompatible roles: ~a binds a ~a, while ~a binds a ~a"
-                  name (term->string (cdr other)) (role-label (car other))
-                  (term->string goal) (role-label role)))
-      (hash-set! seen name (cons (cons role goal) previous)))))
+        (pdl-fail/at (list 'roles name
+                           (list (cadr other) (caddr other) (role-label (car other)))
+                           (list goal (car binding) (role-label role)))
+                     "shared variable ~a has incompatible roles: ~a binds a ~a, while ~a binds a ~a"
+                     name (term->string (cadr other)) (role-label (car other))
+                     (term->string goal) (role-label role)))
+      (hash-set! seen name (cons (list role goal (car binding)) previous)))))
 
 ;; Solve a parsed conjunction. -> (values shown-variable-names solutions); each solution is
 ;; a hash from variable name to its value (symbol, exact number, pval, ...).
@@ -490,7 +493,8 @@
   (define all-vars (query-vars goals))
   (define sols
     (for/fold ([ss (list (hash))]) ([g (in-list goals)])
-      (append-map (lambda (s) (solve sess g s)) ss)))
+      (with-continuation-mark query-goal-key g
+        (append-map (lambda (s) (solve sess g s)) ss))))
   ;; show only variables that some goal actually bound (e.g. not a quantifier's X)
   (values (filter (lambda (v) (and (pair? sols) (hash-has-key? (car sols) v))) all-vars) sols))
 

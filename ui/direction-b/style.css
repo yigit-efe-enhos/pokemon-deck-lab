@@ -502,7 +502,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
 .pk-tmp { margin: .3rem 0 .6rem; padding: .5rem .8rem; border-left: 3px solid #8a5a00; background: var(--well); font: 400 14.5px/1.5 var(--prose); }
 .pk-detail h4 { margin: 1rem 0 .3rem; font: 700 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
 .pk-code { --dsl-keyword-color: #a8c2e0; margin: 0; padding: .7rem .9rem; background: #14202a; color: #e6eaed; border-radius: 4px; font: 400 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; }
-.pk-code, .pk-code *, .picker code, .ex-ctx code { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.pk-code, .pk-code *, .picker code { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 .pk-code .v { font-weight: 700; border-radius: 2px; padding: 0 .1em; }
 .pk-code .v0 { color: #8fb4ff; } .pk-code .v1 { color: #ffa7cf; } .pk-code .v2 { color: #7be0c0; } .pk-code .v3 { color: #ffd37a; } .pk-code .v4 { color: #c9a5ff; }
 .pk-code .v.sh { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
@@ -533,24 +533,16 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   .pk-sub { font-size: 14px; }
 }
 
-/* ---------- after an example is inserted: the question, and changes to try ---------- */
-.ex-ctx { margin: 1rem 0 .2rem; padding: .6rem .9rem .7rem; background: var(--sheet); border: 1px solid var(--rule); border-left: 3px solid var(--blue); max-width: 76ch; }
-.ex-ctx[hidden] { display: none; }
-.ex-ctx p { margin: .2rem 0; }
-.ex-ctx-q { font: 500 16px/1.4 var(--prose); display: flex; gap: .7rem; align-items: baseline; }
-.ex-ctx-q #ex-ctx-q { flex: 1; }
+/* ---------- example deck warnings and answer variations ---------- */
 .ex-ctx-k { font: 700 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--blue); flex: none; margin-right: .6rem; }
-.ex-ctx-x { background: none; border: 0; cursor: pointer; font-size: 14px; color: var(--soft); min-width: 32px; min-height: 32px; }
-.ex-ctx-how { font: 400 12.5px var(--mono); color: var(--soft); }
 .ex-ctx-try { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin-top: .4rem; }
 .ex-chip { background: #fff; border: 1px solid var(--ink); border-radius: 999px; padding: .25rem .8rem; cursor: pointer; font: 500 12px var(--mono); min-height: 32px; }
 .ex-chip:hover, .ex-chip:focus-visible { background: var(--well); }
-.ex-ctx-note { font: 400 12.5px/1.4 var(--mono); color: #8a5a00; }
-.ex-ctx-note:empty { display: none; }
+.example-deck-warning { margin: .5rem 0 0; font: 400 12.5px/1.4 var(--mono); color: #8a5a00; }
 #q { max-height: 16.5rem; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 .prompt .exbtn { margin-top: 0; }
 /* the DSL always reads literally: no >= ligature, wherever it is shown (after every `font` shorthand above) */
-.picker code, .picker pre, .ex-ctx code, .xq-code, #q { font-variant-ligatures: none !important; font-feature-settings: "liga" 0, "calt" 0 !important; }
+.picker code, .picker pre, .xq-code, #q { font-variant-ligatures: none !important; font-feature-settings: "liga" 0, "calt" 0 !important; }
 
 /* ---- which deck an answer belongs to, what the importer did, printing-dependent answers ---- */
 .xq-out .onwhich { color: var(--soft); font-size: 12px; }

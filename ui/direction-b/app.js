@@ -361,6 +361,7 @@
   function norm(qs) { return qs.replace(/\s+/g, ""); }
   /* ---------- explained entries (stage.js over the engine's description) ---------- */
   var stages = {};
+  var pendingMotion = new Map();
   function revOf(entry) { return S.revs.filter(function (r) { return r.n === entry.rev; })[0]; }
   function chipFor(entry) {
     var rev = revOf(entry);
@@ -565,7 +566,7 @@
     var b = el("button", "why-btn edit-query", "Edit and rerun"); b.type = "button";
     b.addEventListener("click", function () {
       restoreExampleContext(Examples.withText(entry.exampleContext, entry.query));
-      tab("console"); setQuery(entry.query); histIdx = -1;
+      tab("console"); setQuery(entry.query, isFailure(entry) ? entry.id : null); histIdx = -1;
       q.focus(); q.setSelectionRange(q.value.length, q.value.length);
     });
     return b;
@@ -625,12 +626,6 @@
       out.appendChild(el("div", "verdict", "false: no answer makes every part of this query true."));
     } else if (r.status === "true" && !r.output) {
       out.appendChild(el("div", "verdict", "true."));
-    } else if (r.status === "error") {
-      var bad = (res.deckIssues || []).filter(function (x) { var s = entry.mine || entry.bind; return s && x.name === s.name; })[0];
-      if (bad) {
-        var m = /^[^:]*:(\d+): `(.*?)`: (.*)$/.exec(bad.message || "");
-        out.appendChild(el("div", "diag", (m ? "The list " + bad.name + " could not be used: Row " + m[1] + " (`" + m[2] + "`): " + m[3] : r.message) + " Nothing was run, and your previous answers are unchanged."));
-      } else out.appendChild(el("div", "diag", "Undefined: " + r.message));
     }
     lc.unlinked.forEach(function (it) {
       var line = LeanCheck.innerLine(it, lcx);
@@ -648,8 +643,8 @@
     var pn = printingNotes(entry, res); if (pn) out.appendChild(pn);
     var rn = rowNotesFor(entry); if (rn) out.appendChild(rn);
     var meta = el("div", "line");
-    var decks = r.status === "error" && entry.rev === null ? "" : decksPhrase(entry, res);
-    var kind = r.status === "error" ? "no answer" : isEstimate ? "seeded simulation" : "exact";
+    var decks = decksPhrase(entry, res);
+    var kind = isEstimate ? "seeded simulation" : "exact";
     var secs = res.ms ? " · " + (res.ms / 1000).toFixed(1) + " s" : "";
     // Say which decks produced this result whenever that is not simply the deck open in the editor.
     var editorIds = view === "mine" ? [nameEl.value] : [view], asked = queriedDecks(entry, res).filter(function (n) { return deckInfo(entry, n).kind !== "other"; });
@@ -716,54 +711,155 @@
       else if (!panel.querySelector(".policy-unavailable")) panel.appendChild(el("p", "note policy-unavailable", "The step-by-step count is unavailable."));
     });
   }
+  function applyEditFailure(entry, res, local, edits) {
+    var source = res.query || local.query;
+    if (res.stage === "edit" && edits.length === 1 && res.query === entry.res.query) {
+      // For a single refused choice the engine marks its slot in the previous
+      // query. Replace exactly that span in both the source and the diagnostic.
+      source = local.query;
+      var diagnostic = res.diagnostic;
+      if (diagnostic && diagnostic.spans.length === 1) {
+        var slot = diagnostic.spans[0], choice = edits[0].text;
+        source = res.query.slice(0, slot.start) + choice + res.query.slice(slot.end);
+        res = Object.assign({}, res, { query: source, diagnostic: {
+          message: diagnostic.message, spans: [{ start: slot.start, end: slot.start + choice.length }]
+        } });
+      }
+    }
+    applyFailure(entry, res, source);
+  }
   // Rapid edits are resent together against the last confirmed query; only the newest reply is shown.
   function editEntry(entry, li, id, slot, option) {
     var owner = chat, stage = stages[entry.id]; if (!stage) return;
+    var motion = UX.beginRun();
+    pendingMotion.set(entry.id, motion);
+    if (!q.value) prepareFailureDraft(entry);
     entry.seq = (entry.seq || 0) + 1;
     var seq = entry.seq;
-    entry.pending = (entry.pending || []).concat([{ term: id, slot: slot, text: option.text }]);
+    var edits = (entry.pending || []).concat([{ term: id, slot: slot, text: option.text }]);
+    entry.pending = edits;
     var local = QueryStage.applyEditLocally(stage.desc(), id, slot, option);
-    UX.busy(true);
-    stage.update(local);
+    // Pending edits are static. Animate the handoff only after a successful reply.
+    stage.update(local, { instant: true });
     entry.query = local.query;
     var out = li.querySelector(".xq-out"); out.classList.add("pending");
     out.textContent = "";
     out.appendChild(pendingStatus("Running the edited query…", "lc-wait"));
     entry.edited = true;
     var snap = mineFor(entry, entry.res.query);
-    post("/api/explain", payloadFor(entry, entry.res.query, entry.pending, snap))
-      .then(function (res) { return res; }, function () { return { ok: false, message: "the local engine server did not answer" }; })
+    post("/api/explain", payloadFor(entry, entry.res.query, edits, snap))
+      .catch(function () { return { ok: false, message: "The local engine didn’t answer. Try running this query again." }; })
       .then(function (res) {
-        if (seq !== entry.seq || !owner.entries.includes(entry)) { UX.busy(false); return; } // a newer edit carries this one too
+        if (pendingMotion.get(entry.id) === motion) pendingMotion.delete(entry.id);
+        if (seq !== entry.seq || !owner.entries.includes(entry)) { motion.stop(); return; }
         entry.pending = [];
-        if (res.ok) {
+        var failed = !res.ok || res.result.status === "error";
+        if (failed) {
+          motion.stop();
+          applyEditFailure(entry, res, local, edits);
+          restoreFailureDraft(owner, entry);
+        } else {
           delete entry.policyResult; delete entry.openDetails;
           if (owner.place.disclosures) delete owner.place.disclosures[entry.id];
           savePlace(owner);
-          entry.res = res; entry.editError = null; rememberMine(entry, res, snap); patchMineOptions();
+          entry.res = res; entry.query = res.query; entry.editError = null; rememberMine(entry, res, snap); patchMineOptions();
           if (entry.fallback && !mentions(res.query, "riley")) delete entry.fallback;
           if (entry.exampleContext) entry.exampleContext = Examples.withText(entry.exampleContext, res.query);
-        } else entry.editError = res.message || "refused";
-        entry.query = entry.res.query;
-        if (owner === chat) {
-          var current = turnNode(entry.id);
-          if (li === current) {
-            stage.setAside(isLib(entry) ? null : chipFor(entry));
-            stage.update(entry.res, { result: true });
-            out.classList.remove("pending");
-            paintResult(entry, out);
-            updateTurnLabel(li, entry);
-          } else current.replaceWith(renderTurn(entry, true));
-          paintSelection(); paintCount();
         }
+        var current = owner === chat && turnNode(entry.id);
+        if (current) {
+          var mounted = stages[entry.id];
+          if (failed || !mounted) {
+            if (mounted) { mounted.destroy(); delete stages[entry.id]; }
+            current.replaceWith(renderTurn(entry, true));
+            if (!failed) motion.finish();
+          } else {
+            var visible = owner.place.selected === entry.id && UX.inView(mounted.el);
+            if (visible) motion.show();
+            mounted.setAside(isLib(entry) ? null : chipFor(entry));
+            mounted.update(entry.res, { result: true, instant: !visible, onComplete: motion.finish });
+            var result = current.querySelector(".xq-out");
+            result.classList.remove("pending");
+            paintResult(entry, result);
+            updateTurnLabel(current, entry);
+          }
+          paintSelection(); paintCount();
+        } else if (!failed) motion.finish();
         saveState(entry); paintRail();
-        UX.busy(false);
       });
   }
 
+  function isFailure(entry) {
+    // Older chats saved evaluation errors as successful HTTP replies.
+    return entry.status === "error" || !!(entry.res && entry.res.result && entry.res.result.status === "error");
+  }
+  function diagnosticFor(entry) {
+    var res = entry.res || {};
+    if (res.diagnostic) {
+      // A refused menu edit can quote the last accepted query in its response.
+      return res.query === entry.query ? res.diagnostic : { message: res.diagnostic.message, spans: [] };
+    }
+    return { message: entry.error || res.message || res.result && res.result.message || "The engine could not finish this query.", spans: [] };
+  }
+  function applyFailure(entry, res, source) {
+    entry.status = "error";
+    entry.query = source;
+    entry.res = res;
+    entry.error = res.message || res.error || res.result && res.result.message;
+    var snap = entry.bind || entry.mine;
+    if (res.deckState && snap && snap.name === nameEl.value && snap.text === deckEl.value) {
+      issues = res.deckState.issues || []; paintLines(); paintIssues(res.deckState);
+    }
+  }
+  // Only the submission that left this composer empty may put its failed source back.
+  // Keystrokes, inserted examples and history navigation all relinquish that claim.
+  function prepareFailureDraft(entry) { chat.place.draftTurn = entry.id; }
+  function restoreFailureDraft(owner, entry) {
+    if (owner.place.draftTurn !== entry.id || owner.place.draft) return;
+    owner.place.draft = entry.query;
+    owner.place.selection = [entry.query.length, entry.query.length];
+    owner.place.exampleContext = Examples.withText(entry.exampleContext, entry.query) || null;
+    if (owner === chat) {
+      restoreExampleContext(owner.place.exampleContext);
+      q.value = entry.query;
+      q.setSelectionRange(entry.query.length, entry.query.length);
+      autosize();
+    }
+    savePlace(owner);
+  }
+  function appendDiagnosticSource(code, source, spans) {
+    var syntax = PDLSyntax.ranges(source), cursor = 0;
+    spans.forEach(function (span) {
+      if (span.start < cursor || span.end <= span.start || span.end > source.length) return;
+      PDLSyntax.append(code, source, syntax, cursor, span.start);
+      var mark = el("span", "diagnostic-source");
+      PDLSyntax.append(mark, source, syntax, span.start, span.end);
+      code.appendChild(mark); cursor = span.end;
+    });
+    PDLSyntax.append(code, source, syntax, cursor, source.length);
+  }
+  function renderFailure(entry, li) {
+    var diagnostic = diagnosticFor(entry), head = el("div", "q"), code = el("span", "code");
+    appendDiagnosticSource(code, entry.query, diagnostic.spans);
+    head.append(el("span", "pre", "?-"), code);
+    var out = el("div", "xq-out"), message = el("p", "err", diagnostic.message);
+    message.id = "diagnostic-" + entry.id;
+    message.setAttribute("role", "status");
+    out.appendChild(message);
+    if (entry.res && entry.res.result && entry.res.result.openingChecks && entry.res.result.openingChecks.length) {
+      var ctx = checkContext(entry), checks = LeanCheck.build(entry.res, ctx);
+      checks.unlinked.forEach(function (item) { out.appendChild(LeanCheck.innerLine(item, ctx)); });
+      checks.below.forEach(function (node) { out.appendChild(node); });
+    }
+    out.appendChild(editAndRerun(entry));
+    li.classList.add("failed");
+    li.append(head, out);
+    return li;
+  }
   function render(entry, newest) {
     if (entry.kind === "story") return Stories.card(entry, storyHandlers);
     var li = el("li", "entry"); li.dataset.id = entry.id;
+    if (isFailure(entry)) return renderFailure(entry, li);
     if (entry.status === "ok" && entry.res && entry.res.terms) { renderExplained(entry, li); return li; }
     var head = el("div", "q"); head.appendChild(el("span", "pre", "?-"));
     var code = el("span", "code");
@@ -772,7 +868,7 @@
     else PDLSyntax.append(code, entry.query);
     head.appendChild(code);
     var rev = S.revs.filter(function (r) { return r.n === entry.rev; })[0];
-    if (entry.status !== "error" && entry.rev != null) {
+    if (entry.rev != null) {
       var chip = el("button", "chip", "r" + entry.rev); chip.type = "button"; chip.dataset.rev = entry.rev;
       chip.title = "The list this ran against (" + (rev ? rev.count + " cards" : "") + "). Click to put it back in the editor.";
       head.appendChild(chip);
@@ -795,18 +891,6 @@
     } else if (entry.status === "ok") {
       var ro = el("pre", "rawout"); ro.textContent = (res.raw || []).join("\n"); li.appendChild(ro);
       var rn2 = revNote(entry); if (rn2) li.appendChild(rn2);
-    } else if (entry.status === "error") {
-      var er = el("div", "err"); er.appendChild(document.createTextNode(entry.error));
-      if (entry.issues && entry.issues.length) {
-        var ul = el("ul");
-        entry.issues.forEach(function (it) {
-          var l = el("li"), b = el("button", null, (it.line ? "Row " + it.line : "List") + ": " + it.message + (it.fix ? ". Fix: " + it.fix : "")); b.type = "button";
-          b.addEventListener("click", function () { tab("list"); if (it.line) jumpTo(it.line); });
-          l.appendChild(b); ul.appendChild(l);
-        });
-        er.appendChild(ul);
-      }
-      li.appendChild(er);
     } else {
       li.appendChild(pendingStatus("Running on the engine…"));
     }
@@ -918,16 +1002,16 @@
   function history() { return S.entries.filter(function (e) { return e.query; }).map(function (e) { return e.query; }); }
   function run(text, opts) {
     opts = opts || {};
-    text = (text || "").trim();
-    if (!text) {
+    text = text || "";
+    if (!text.trim()) {
       var h = history(); if (!h.length) { q.focus(); return; }
       text = h[h.length - 1];
     }
     if (!historyReady || runBtn.disabled) return;
-    var owner = chat;
-    UX.busy(true);
+    var owner = chat, motion = UX.beginRun();
     var snap = opts.story ? opts.mine || null : currentMineSnap();
     var entry = { id: S.nextId++, query: text, rev: null, status: "pending" };
+    pendingMotion.set(entry.id, motion);
     if (snap && mentions(text, snap.name)) entry.bind = snap;
     if (opts.composer && pendingFallback && mentions(text, "riley")) entry.fallback = pendingFallback.reason;
     if (opts.story) { entry.story = opts.story; entry.step = opts.step; }
@@ -944,74 +1028,82 @@
       restoreExampleContext(null);
       setQuery(""); histIdx = -1;
     }
+    if (!q.value) prepareFailureDraft(entry);
     var li = renderTurn(entry, true); transcript.appendChild(li);
     paintSelection(); paintRail(); paintChips();
     savePlace(owner); saveState(entry);
     UX.runStart(li, opts);
-    post("/api/explain", payloadFor(entry, text, null, snap)).then(function (res) {
-      if (!owner.entries.includes(entry)) return;
-      if (res.ok) {
+    post("/api/explain", payloadFor(entry, text, null, snap)).catch(function () {
+      return { ok: false, message: "The local engine didn’t answer. Try running this query again." };
+    }).then(function (res) {
+      pendingMotion.delete(entry.id);
+      if (!owner.entries.includes(entry)) { motion.stop(); return; }
+      var failed = !res.ok || res.result.status === "error";
+      if (failed) {
+        motion.stop();
+        applyFailure(entry, res, res.query || text);
+        restoreFailureDraft(owner, entry);
+      } else {
         entry.status = "ok"; entry.res = res; entry.query = res.query; rememberMine(entry, res, snap); patchMineOptions();
       }
-      else {
-        entry.status = "error";
-        entry.error = (res.stage === "syntax" ? "The engine could not read this query: " : "") + (res.message || res.error);
-        entry.issues = res.deckState && res.deckState.issues;
-        if (res.deckState && snap && snap.name === nameEl.value && snap.text === deckEl.value) {
-          issues = res.deckState.issues || []; paintLines(); paintIssues(res.deckState);
-        }
-      }
-    }).catch(function () {
-      entry.status = "error"; entry.error = "The local engine server did not answer. Reopen it with ui/workspace/open.sh.";
-    }).then(function () {
-      if (!owner.entries.includes(entry)) return;
       if (entry.story) recordTrail(entry);
-      return saveState(entry);
-    }).then(function () {
-      UX.busy(false);
-      if (!owner.entries.includes(entry)) return;
+      saveState(entry);
       if (owner === chat) {
         var pendingRow = turnNode(entry.id);
         var follow = owner.place.selected === entry.id && UX.inView(pendingRow.querySelector(".query-pending"));
         var li2 = renderTurn(entry, true);
         pendingRow.replaceWith(li2);
         updateComposer(); paintChips(); paintCount(); paintSelection();
-        var key = norm(text), first = (opts.story || !S.animated[key]) && entry.status === "ok";
-        if (follow && first && !reduced() && stages[entry.id]) {
-          S.animated[key] = true; stages[entry.id].playIntro(); saveState();
-        }
+        var key = norm(text), first = opts.story || !S.animated[key];
+        if (follow && first && !failed && !reduced() && stages[entry.id]) {
+          S.animated[key] = true;
+          motion.show();
+          stages[entry.id].playIntro(motion.finish);
+          saveState();
+        } else if (!failed) motion.finish();
         var answer = answerOf(li2);
         if (follow) UX.reveal(answer);
         if (!UX.inView(answer)) notifyAnswer(owner, entry);
         if (document.activeElement === runBtn || document.activeElement === document.body) q.focus({ preventScroll: true });
-      } else notifyAnswer(owner, entry);
+      } else {
+        if (!failed) motion.finish();
+        notifyAnswer(owner, entry);
+      }
       paintRail();
     });
   }
   function runComposer(kbd) { run(q.value, { composer: true, kbd: !!kbd }); }
-  function setQuery(text) { q.value = text; saveDraft(); autosize(); }
+  function setQuery(text, draftTurn) { chat.place.draftTurn = draftTurn; q.value = text; saveDraft(); autosize(); }
   form.addEventListener("submit", function (e) { e.preventDefault(); runComposer(); });
   q.addEventListener("keydown", function (e) {
     if (e.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); runComposer(true); return; }
     var h = history();
     if (e.key === "ArrowUp" && q.selectionStart === 0 && (!q.value.includes("\n") || q.selectionEnd === 0) && h.length) {
-      e.preventDefault(); if (histIdx === -1) histDraft = q.value; histIdx = Math.min(h.length - 1, histIdx + 1); dismissExampleContext(); setQuery(h[h.length - 1 - histIdx]);
+      e.preventDefault(); if (histIdx === -1) histDraft = q.value; histIdx = Math.min(h.length - 1, histIdx + 1); restoreExampleContext(null); setQuery(h[h.length - 1 - histIdx]);
     } else if (e.key === "ArrowDown" && histIdx >= 0 && q.selectionStart === q.value.length) {
       e.preventDefault(); histIdx--; setQuery(histIdx === -1 ? histDraft : h[h.length - 1 - histIdx]);
     }
   });
   // The textarea remains the editor. The mirror only paints its current text.
-  var qEditor = q.parentElement, qHighlight = $("q-highlight"), paintedQuery = null;
+  var qEditor = q.parentElement, qHighlight = $("q-highlight"), paintedQuery = null, paintedFailure = null;
   function syncQueryScroll() {
     qHighlight.scrollTop = q.scrollTop;
     qHighlight.scrollLeft = q.scrollLeft;
   }
   function autosize() {
-    if (paintedQuery !== q.value) {
+    var failure = chat.place.draftTurn && chat.entries.find(function (entry) {
+      return entry.id === chat.place.draftTurn && entry.query === q.value && isFailure(entry);
+    });
+    if (paintedQuery !== q.value || paintedFailure !== failure) {
       paintedQuery = q.value;
+      paintedFailure = failure;
       qHighlight.textContent = "";
-      PDLSyntax.append(qHighlight, paintedQuery);
+      var spans = failure ? diagnosticFor(failure).spans : [];
+      appendDiagnosticSource(qHighlight, paintedQuery, spans);
+      q.setAttribute("aria-describedby", "keys example-deck-warning" + (failure ? " diagnostic-" + failure.id : ""));
+      if (spans.length) q.setAttribute("aria-invalid", "true");
+      else q.removeAttribute("aria-invalid");
     }
     if (!q.clientWidth) return;
     var top = q.scrollTop, left = q.scrollLeft;
@@ -1025,7 +1117,7 @@
     syncQueryScroll();
   }
   qEditor.classList.add("has-highlighting");
-  q.addEventListener("input", function () { updateExampleContext(q.value); saveDraft(); autosize(); });
+  q.addEventListener("input", function () { delete chat.place.draftTurn; updateExampleContext(q.value); saveDraft(); autosize(); });
   q.addEventListener("scroll", syncQueryScroll);
   q.addEventListener("compositionstart", function () { qEditor.classList.add("composing"); });
   q.addEventListener("compositionend", function () { qEditor.classList.remove("composing"); autosize(); });
@@ -1384,18 +1476,18 @@
     return out;
   }
   function exampleCurrent() { return view === "mine" ? (mineStatus().ok && !nameProblem() ? "mine" : "riley") : view; }
-  var exCtx = null, exBar = $("ex-ctx");
+  var exCtx = null, exampleWarning = $("example-deck-warning");
   function restoreExampleContext(ctx) {
     exCtx = ctx || null;
     pendingFallback = null;
-    var info = exCtx && exCtx.info, original = info && info.text === exCtx.text;
+    var info = exCtx && exCtx.info;
     if (info && info.fallback && mentions(exCtx.text, "riley")) pendingFallback = { reason: info.fallback };
-    $("ex-ctx-q").textContent = original ? info.question : "";
     var notes = [];
-    if (original && info.parameterized) notes.push("Asking about " + info.deckLabel + (info.fallback ? ", used because " + info.fallback : "") + ".");
-    if (original && info.deckChanging) notes.push("This edits a temporary copy (" + info.temporary.join(", ") + ") inside one run.");
-    $("ex-ctx-note").textContent = notes.join(" ");
-    exBar.hidden = !original;
+    if (pendingFallback) notes.push("This query uses Riley’s deck because " + pendingFallback.reason + ".");
+    var copies = info && info.deckChanging ? Examples.temporaryNames(exCtx.text) : [];
+    if (copies.length) notes.push("This edits a temporary copy (" + copies.join(", ") + ") inside one run.");
+    exampleWarning.textContent = notes.join(" ");
+    exampleWarning.hidden = !notes.length;
   }
 
   function updateExampleContext(text) {
@@ -1419,8 +1511,6 @@
     out.appendChild(row);
   }
 
-  function dismissExampleContext() { restoreExampleContext(null); }
-  $("ex-ctx-x").addEventListener("click", function () { dismissExampleContext(); saveDraft(); q.focus(); });
   Examples.init({
     decks: exampleDecks, current: exampleCurrent,
     fallback: function () { return view === "mine" && !mineStatus().ok ? "your own list isn’t ready (" + mineStatus().note + ")" : ""; },
@@ -1428,7 +1518,7 @@
     insert: function (info) {
       restoreExampleContext(Examples.draft(info));
       tab("console"); setQuery(info.text);
-      exBar.scrollIntoView({ block: "nearest" }); q.focus();
+      q.focus();
       q.setSelectionRange(q.value.length, q.value.length);
     }
   });
@@ -1452,8 +1542,7 @@
     var label = questionLabel(entry);
     row.querySelector(".rs-q").textContent = label;
     row.title = label;
-    var failed = entry.status === "error" || entry.res && entry.res.result && entry.res.result.status === "error";
-    row.querySelector(".rs-v").textContent = failed ? "Error" : entry.status === "pending" ? "Running…" : "Open answer";
+    row.querySelector(".rs-v").textContent = isFailure(entry) ? "Error" : entry.status === "pending" ? "Running…" : "Open answer";
   }
   function renderTurn(entry, newest) {
     var li = render(entry, newest);
@@ -1468,8 +1557,11 @@
     return li;
   }
   function paintSelection() {
+    var waiting = pendingMotion.get(chat.place.selected);
+    if (waiting) waiting.show();
     transcript.querySelectorAll(":scope > .entry:not(.story-card)").forEach(function (li) {
       var current = Number(li.dataset.id) === chat.place.selected;
+      if (!current && stages[li.dataset.id]) stages[li.dataset.id].settle();
       li.classList.toggle("current", current);
       li.classList.toggle("compact", !current);
       li.querySelector(".row-sum").setAttribute("aria-expanded", String(current));

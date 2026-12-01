@@ -39,6 +39,78 @@ async function gateNextAnswer(page) {
 }
 
 const cases = [
+  ['a follow-up that fails can be corrected directly in the empty composer', async page => {
+    await visit(page);
+    await page.locator('#ex-open').click();
+    await page.locator('.pk-item[data-id="odds-02"]').click();
+    await page.locator('.pk-insert').click();
+    await page.locator('#run').click();
+    const variation = turns(page).last().locator('.ex-chip').first();
+    await variation.waitFor();
+    // Drop the follow-up request after the real engine has supplied the original answer.
+    await page.route('**/api/explain', route => route.abort(), {times:1});
+    const next = page.waitForRequest(req => req.url().endsWith('/api/explain'));
+    await variation.click();
+    const submitted = (await next).postDataJSON().query;
+    await turns(page).last().locator('.err').waitFor();
+    assert.equal(await page.locator('#q').inputValue(), submitted);
+    assert.equal(await turns(page).last().locator('.q .code').textContent(), submitted);
+  }],
+  ['a failed query keeps its source, even when a new draft is typed before the reply', async page => {
+    await visit(page);
+    const submitted = '  in_deck(riley, Card),\n  card(Card).';
+    const gate = await gateNextAnswer(page);
+    await submit(page, submitted);
+    await gate.ready;
+    await page.locator('#q').fill(draft);
+    gate.release();
+    const failed = turns(page).last();
+    await failed.locator('.err').waitFor();
+    assert.match(await failed.locator('.err').innerText(), /card name/i);
+    assert.match(await failed.locator('.err').innerText(), /printing ID/i);
+    assert.equal(await failed.locator('.q .code').textContent(), submitted);
+    assert.deepEqual(await failed.locator('.diagnostic-source').allTextContents(), ['Card', 'Card']);
+    assert.equal(await failed.locator('.xq, .xq-en').count(), 0);
+    assert.equal(await page.locator('#q').inputValue(), draft);
+    assert.equal(await page.locator('#q-highlight .diagnostic-source').count(), 0);
+    await page.reload();
+    await failed.locator('.err').waitFor();
+    assert.equal(await page.locator('#q').inputValue(), draft);
+    assert.deepEqual(await failed.locator('.diagnostic-source').allTextContents(), ['Card', 'Card']);
+    await failed.getByRole('button', {name:'Edit and rerun'}).click();
+    assert.equal(await page.locator('#q').inputValue(), submitted);
+    assert.deepEqual(await page.locator('#q-highlight .diagnostic-source').allTextContents(), ['Card', 'Card']);
+    await page.locator('#q').fill('in_deck(riley, Card).');
+    assert.equal(await page.locator('#q-highlight .diagnostic-source').count(), 0);
+  }],
+  ['a failed query returns to an untouched composer, including after leaving its chat', async page => {
+    await visit(page);
+    const submitted = 'prob(riley, raw_seven, in_hand(budeq), P).';
+    const gate = await gateNextAnswer(page);
+    await submit(page, submitted);
+    await gate.ready;
+    await page.getByRole('button', {name:'New chat', exact:true}).click();
+    await page.locator('#q').fill(draft);
+    gate.release();
+    await page.getByRole('button', {name:'New answer', exact:true}).waitFor();
+    assert.equal(await page.locator('#q').inputValue(), draft);
+    await otherChat(page).click();
+    assert.equal(await page.locator('#q').inputValue(), submitted);
+    assert.equal(await page.locator('#q-highlight .diagnostic-source').innerText(), 'budeq');
+    assert.match(await turns(page).last().locator('.err').innerText(), /budeq.*budew/i);
+  }],
+  ['clearing a new draft while a query runs leaves the composer empty on failure', async page => {
+    await visit(page);
+    const gate = await gateNextAnswer(page);
+    await submit(page, 'in_deck(riley, Card), card(Card).');
+    await gate.ready;
+    await page.locator('#q').fill('count(');
+    await page.locator('#q').fill('');
+    gate.release();
+    await turns(page).last().locator('.err').waitFor();
+    assert.equal(await page.locator('#q').inputValue(), '');
+    assert.equal(await page.locator('#q-highlight .diagnostic-source').count(), 0);
+  }],
   ['a delayed restore protects the saved draft before enabling the composer and examples', async page => {
     await page.addInitScript(value => localStorage.setItem('dl.query', value), draft);
     let release;

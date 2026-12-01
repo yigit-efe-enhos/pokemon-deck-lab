@@ -28,8 +28,9 @@
       [else
        (define m (regexp-match tok-rx s pos))
        (unless m
-         (pdl-fail "syntax error at column ~a: unexpected `~a`"
-                   (add1 pos) (substring s pos (min (string-length s) (+ pos 8)))))
+         (define start (cdar (regexp-match-positions #px"^(?:\\s|%[^\n]*)*" s pos)))
+         (pdl-fail/at (list 'range start (add1 start)) "syntax error at column ~a: unexpected `~a`"
+                      (add1 start) (substring s start (min (string-length s) (+ start 8)))))
        (define tok
          (cond [(list-ref m 1) (cons 'qmark "?-")]
                [(list-ref m 2) (cons 'num (string->number (list-ref m 2)))]
@@ -69,9 +70,12 @@
   (define (next!) (begin0 (car (car toks)) (set! last-end (caddr (car toks))) (set! toks (cdr toks))))
   (define (punct? t p) (and t (eq? (car t) 'punct) (eq? (cdr t) p)))
   (define (second-kind) (and (pair? toks) (pair? (cdr toks)) (car (car (cadr toks)))))
+  (define (at-token)
+    (if (pair? toks) (list 'range (cadar toks) (caddar toks))
+        (list 'range (max 0 (sub1 last-end)) last-end)))
   (define (expect! p)
     (unless (punct? (peek) p)
-      (pdl-fail "syntax error: expected `~a` but found ~a" p
+      (pdl-fail/at (at-token) "syntax error: expected `~a` but found ~a" p
                 (if (peek) (format "`~a`" (cdr (peek))) "end of input")))
     (next!))
   (define (binary op hs he l r)
@@ -104,7 +108,7 @@
   (define (leaf v st) (node v st last-end st last-end '()))
   (define (primary)
     (define t (peek))
-    (unless t (pdl-fail "syntax error: unexpected end of input"))
+    (unless t (pdl-fail/at (at-token) "syntax error: unexpected end of input"))
     (define st (peek-start))
     (next!)
     (define he last-end)
@@ -115,7 +119,7 @@
        (cond [(and (punct? (peek) '/) (eq? (second-kind) 'num))
               (next!)
               (define d (next!))
-              (when (zero? (cdr d)) (pdl-fail "syntax error: zero denominator in fraction"))
+              (when (zero? (cdr d)) (pdl-fail/at (list 'range st last-end) "syntax error: zero denominator in fraction"))
               (leaf (/ (cdr t) (cdr d)) st)]
              [else (leaf (cdr t) st)])]
       [(atom)
@@ -134,22 +138,22 @@
               (cond [(and (punct? (peek) '/) (eq? (second-kind) 'num))
                      (next!)
                      (define d (next!))
-                     (when (zero? (cdr d)) (pdl-fail "syntax error: zero denominator in fraction"))
+                     (when (zero? (cdr d)) (pdl-fail/at (list 'range st last-end) "syntax error: zero denominator in fraction"))
                      (leaf (- (/ n (cdr d))) st)]
                     [else (leaf (- n) st)])]
              [(eq? (cdr t) '|(|)
               (define e (expr))
               (expect! '|)|)
               e]
-             [else (pdl-fail "syntax error: unexpected `~a`" (cdr t))])]
-      [else (pdl-fail "syntax error: unexpected `~a`" (cdr t))]))
+             [else (pdl-fail/at (list 'range st he) "syntax error: unexpected `~a`" (cdr t))])]
+      [else (pdl-fail/at (list 'range st he) "syntax error: unexpected `~a`" (cdr t))]))
   (when (and (peek) (eq? (car (peek)) 'qmark)) (next!))
   (define goals
     (let loop ([acc (list (expr))])
       (cond [(punct? (peek) '|,|) (next!) (loop (cons (expr) acc))]
             [else (reverse acc)])))
   (expect! '|.|)
-  (when (peek) (pdl-fail "syntax error: unexpected text after the final `.`"))
+  (when (peek) (pdl-fail/at (at-token) "syntax error: unexpected text after the final `.`"))
   goals)
 
 ;; Render a term back to text (for reports).

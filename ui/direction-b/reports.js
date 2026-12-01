@@ -240,7 +240,7 @@ window.TurnReports = (function () {
       }
       table.append(tr);
     };
-    routeLabels.forEach(lbl => addRow(lbl, per.map(p => (p.r.routes.find(x => x.label === lbl) || {}).fraction), per.map(p => p.raw.get(lbl)), false));
+    routeLabels.forEach(lbl => addRow(lbl, per.map(p => (p.r.routes || []).find(x => x.label === lbl)?.fraction), per.map(p => p.raw.get(lbl)), false));
     const resultRaw = p => { const f = p.fields.find(x => x.name === "Result"); const m = f && /\(([\d.]+%)\)/.exec(f.text); return m ? m[1] : ""; };
     addRow(routeLabels.length ? "Total" : "Chance", per.map(p => p.r.fraction), per.map(resultRaw), true);
     cmp.append(table);

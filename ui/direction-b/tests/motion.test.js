@@ -19,7 +19,7 @@ async function server() {
 // Records every motion artifact the page ever produces, and what was on screen the instant the
 // Lean check first appeared (that is "as soon as the engine responds").
 const WATCH = () => {
-  window.__saw = { intro: 0, flipping: 0, actors: 0, atCheck: [] };
+  window.__saw = { intro: 0, flipping: 0, actors: 0, atCheck: [], owl: [], earlyStops: 0 };
   const note = n => {
     if (n.nodeType !== 1) return;
     if (n.matches('.xq-actors .g')) window.__saw.actors++;
@@ -32,9 +32,14 @@ const WATCH = () => {
   addEventListener('DOMContentLoaded', () => new MutationObserver(ms => {
     for (const m of ms) {
       if (m.type === 'attributes' && m.target.classList.contains('xq')) { if (m.target.classList.contains('intro')) window.__saw.intro++; if (m.target.classList.contains('flipping')) window.__saw.flipping++; }
+      if (m.type === 'attributes' && m.target.id === 'runner') {
+        window.__saw.owl.push({ state: m.target.dataset.s, time: performance.now() });
+      }
       m.addedNodes.forEach(note);
     }
-  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }));
+    const active = document.querySelector('.entry.current :is(.xq.intro, .xq.flipping, .xq-collapsing)');
+    if (active && document.getElementById('runner').dataset.s !== 'run') window.__saw.earlyStops++;
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-s'] }));
 };
 async function page(b, url, { reduced = false, touch = false, viewport, init } = {}) {
   const ctx = await b.newContext({ viewport: viewport || { width: 1280, height: 900 }, reducedMotion: reduced ? 'reduce' : 'no-preference', hasTouch: touch });
@@ -129,10 +134,58 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
 
     // ---- on: the introduction plays; turning it off mid-way settles at once
     p = await page(b, srv.url);
+    const firstReply = p.waitForResponse(r => r.url().endsWith('/api/explain'));
     await ask(p, Q, 1);
+    const fastReply = await (await firstReply).json();
     check('on: the introduction plays', (await saw(p)).intro >= 1);
     await done(p);
     v = await view(p); check('on: ends in the same final state, and the sentence follows the query (no reserved intro row left)', v.english.endsWith('28.48%.') && v.lean[0] === 'Checked by Lean' && v.gap <= 40, v);
+    const owlIdle = () => p.waitForSelector('#runner[data-s="idle"]', { state: 'attached' });
+    await owlIdle();
+    s = await saw(p);
+    check('keyboard submit: owl runs throughout intro, sentence cleanup and row collapse', s.earlyStops === 0 && s.owl.some(o => o.state === 'settle'), s.owl);
+
+    // A repeat already shown in this chat skips v5. Replay the successful engine
+    // reply instantly to exercise the minimum independently of engine speed.
+    const beforeFast = await motion(p);
+    await p.route('**/api/explain', route => route.fulfill({ json: fastReply }), { times: 1 });
+    await p.fill('#q', Q);
+    await p.click('#run');
+    await p.waitForSelector('.entry.current .exact');
+    check('Run button: a fast answer is displayed while its owl is still running', await p.locator('#runner').getAttribute('data-s') === 'run' && !(await p.locator('#run').isDisabled()));
+    await owlIdle();
+    const cycle = (await saw(p)).owl.slice(-3);
+    check('fast success skips v5 and gives the owl at least 1.2 seconds before settling',
+      await motion(p) === beforeFast && cycle.length === 3 && cycle[0].state === 'run' && cycle[1].state === 'settle' && cycle[1].time - cycle[0].time >= 1150, cycle);
+
+    const choice = p.locator('.entry.current .t.r-event.edt');
+    await choice.hover();
+    await p.locator('.entry.current .xq-opt', { hasText: 'Dreepy' }).first().click();
+    await p.waitForSelector('.entry.current .xq.flipping');
+    check('edited query: owl runs through the answer handoff', await p.locator('#runner').getAttribute('data-s') === 'run');
+    await done(p); await owlIdle();
+    check('edited query: answer is updated and the owl settles after the last frame',
+      (await view(p)).exact === '292215/568762' && (await saw(p)).earlyStops === 0);
+    const beforeRefusedEdit = await motion(p);
+    let refuse;
+    const refusal = new Promise(resolve => { refuse = resolve; });
+    await p.route('**/api/explain', async route => {
+      await refusal;
+      const { query } = route.request().postDataJSON(), start = query.indexOf('dreepy');
+      const message = 'Budew is no longer available for this edit.';
+      await route.fulfill({ json: { ok: false, stage: 'edit', query, message,
+        diagnostic: { message, spans: [{ start, end: start + 'dreepy'.length }] } } });
+    }, { times: 1 });
+    await choice.hover();
+    await p.locator('.entry.current .xq-opt', { hasText: 'Budew' }).first().click();
+    await p.waitForSelector('.entry.current .query-pending');
+    await p.fill('#q', 'new draft');
+    refuse();
+    await p.waitForSelector('.entry.current.failed .err');
+    check('failed edit: the attempted query never animates and the owl stops on error',
+      await motion(p) === beforeRefusedEdit && await p.locator('#runner').getAttribute('data-s') === 'idle' &&
+      (await p.locator('.entry.current .q .diagnostic-source').allTextContents()).join('') === 'budew');
+    check('failed edit: a newer draft survives', await p.inputValue('#q') === 'new draft');
     let release;
     const hold = new Promise(resolve => { release = resolve; });
     await p.route('**/api/explain', async route => {
@@ -155,6 +208,7 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
     await sw(p).uncheck();
     await p.waitForFunction(() => !document.querySelector('.xq.intro'), null, { timeout: 500 });
     v = await view(p);
+    check('turning motion off also releases the owl immediately', await p.locator('#runner').getAttribute('data-s') === 'idle');
     check('turning it off mid-introduction settles at once', !v.introNow && v.actors === 0 && v.english === 'With Riley’s deck, the probability that my first seven cards contain Budew is 22.15%.' && v.exact === '196/885' && v.lean[0] === 'Checked by Lean' && v.outOpacity === '1' && v.midDisplay === 'none', v);
     check('and the terms are interactive straight away', await (async () => { await p.locator('.entry:not(.story-card)').last().locator('.t.r-event.edt').hover(); await p.waitForTimeout(420); return p.locator('.xq-menu').last().isVisible(); })());
     await p.reload(); await p.waitForSelector('.entry:last-child .xq-out');
@@ -167,9 +221,20 @@ const stored = p => p.evaluate(() => localStorage.getItem('dl.animate'));
     // back on: the next query animates, even one that was animated before
     const before = (await saw(p)).intro;
     await sw(p).check(); check('turning it on stores the choice', (await stored(p)) === '1');
-    await ask(p, Q, 3); await p.waitForTimeout(300);
+    await ask(p, Q, 4); await p.waitForTimeout(300);
     check('turned back on: the next query animates (a repeat too)', (await saw(p)).intro > before && await p.evaluate(() => !!document.querySelector('.xq.intro')));
     await done(p); v = await view(p); check('and still ends final and checked', v.exact === '80997/284381' && v.lean[0] === 'Checked by Lean' && v.gap <= 40, v);   // B: the settled sentence follows the query (the old check wanted the reserved intro row, the bug this round fixed)
+    // Submit an engine error while the owl is still settling. An error never
+    // gets the successful minimum or creates a stage, even with motion enabled.
+    const priorMotion = await motion(p);
+    const bad = 'prob(riley, raw_seven, in_hand(duraldon), P).';
+    await p.fill('#q', bad);
+    await p.press('#q', 'Enter');
+    await p.waitForSelector('.entry.current.failed .err');
+    check('failed query: immediate idle, with no intro, arrows, glyphs or English row',
+      await p.locator('#runner').getAttribute('data-s') === 'idle' && await motion(p) === priorMotion &&
+      await p.locator('.entry.current .xq').count() === 0 && await p.locator('.entry.current .diagnostic-source').count() > 0);
+    check('failed query: edit and retry from the composer', await p.inputValue('#q') === bad && !(await p.locator('#q').isDisabled()));
     await p.context().close();
 
     // ---- persistence across reloads, both ways, overriding the device

@@ -54,8 +54,15 @@ main { padding: 0 10px 10px; gap: 0; background: var(--shell); grid-template-col
 .chat-list { display: flex; flex-direction: column; gap: .35rem; }
 .rail-i { min-width: 0; }
 .entry.current { border-bottom: 0; animation: b-stage .28s cubic-bezier(.2, .8, .2, 1); }
+.entry.current.failed { animation: none; }
+.entry.failed .q .code { white-space: pre-wrap; }
+.entry.failed .edit-query { margin-top: .6rem; }
+.diagnostic-source {
+  text-decoration: underline wavy var(--err);
+  text-underline-offset: .18em;
+  text-decoration-skip-ink: none;
+}
 @keyframes b-stage { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
-.ex-ctx { order: 8; }
 .welcome { display: none !important; }
 .start { order: 2; }
 .andrew { border-left-color: var(--shell); }

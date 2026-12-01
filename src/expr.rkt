@@ -32,13 +32,14 @@
 (define stage-filters '(basic stage1 stage2))
 (define trainer-filters '(supporter item stadium))
 
-(define (bad-filter t)
-  (pdl-fail "unknown card name or filter `~a`; use a card name, pokemon/trainer/energy, basic/stage1/stage2, supporter/item/stadium, basic_energy, special_energy, rulebox, type(T), hp_at_most(N), pre(Card), or and/or/not of those"
-            (term->string t)))
+(define (bad-filter t [evidence (list (if (symbol? t) 'unknown-name 'invalid-filter) t)])
+  (pdl-fail/at evidence
+               "unknown card name or filter `~a`; use a card name, pokemon/trainer/energy, basic/stage1/stage2, supporter/item/stadium, basic_energy, special_energy, rulebox, type(T), hp_at_most(N), pre(Card), or and/or/not of those"
+               (term->string t)))
 
 (define (filter->pred t)
   (cond
-    [(var? t) (pdl-fail "filter has an unbound variable ~a" (var-name t))]
+    [(var? t) (pdl-fail/at (list 'term t) "filter has an unbound variable ~a" (var-name t))]
     [(symbol? t)
      (cond
        [(memq t category-filters) (lambda (c) (eq? (card-category c) t))]
@@ -66,7 +67,8 @@
                          (when (and (eq? (card-category c) 'pokemon) (not (card-hp c)))
                            (pdl-fail "coverage error: ~a ~a has no HP recorded in the catalog, so hp_at_most(~a) cannot be decided" (card-name c) (or (card-printing c) (card-id c)) n))
                          (and (card-hp c) (<= (card-hp c) n))))]
-       [(pre) (unless (and (= 1 (length a)) (symbol? (car a)) (lookup-name (car a))) (bad-filter t))
+       [(pre) (unless (and (= 1 (length a)) (symbol? (car a))) (bad-filter t))
+              (unless (lookup-name (car a)) (bad-filter t (list 'unknown-name (car a))))
               (let* ([x (lookup-name (car a))] [prev (card-evolves-from x)])
                 (when (eq? (evolution-status x) 'unresolved)
                   (pdl-fail "coverage error: the evolution predecessor of ~a is unresolved in the catalog (~a), so pre(~a) cannot be computed; refusing to report 0 (see data/catalog/COVERAGE.md)"
@@ -93,9 +95,9 @@
         [(and (cmp? obs) (eq? (cmp-f obs) 'draw) (= 1 (length (cmp-args obs))))
          (define k (car (cmp-args obs)))
          (unless (and (exact-integer? k) (<= 0 k N))
-           (pdl-fail "draw(~a) rejected: the draw count must be an integer from 0 through the deck size ~a" k N))
+           (pdl-fail/at (list 'term obs) "draw(~a) rejected: the draw count must be an integer from 0 through the deck size ~a" k N))
          k]
-        [else (pdl-fail "unknown observation `~a`; supported: raw_seven, kept_seven, draw(K), prizes, prizes(HandEvent)" (term->string obs))]))
+        [else (pdl-fail/at (list 'term obs) "unknown observation `~a`; supported: raw_seven, kept_seven, draw(K), prizes, prizes(HandEvent)" (term->string obs))]))
 
 (define (prize-observation? obs)
   (or (eq? obs 'prizes)
@@ -325,7 +327,7 @@
 ;; ---- attack / Energy primitives ------------------------------------------
 (define (find-attack cname aname)
   (define c (lookup-name cname))
-  (unless c (pdl-fail "unknown card `~a`" cname))
+  (unless c (pdl-fail/at (list 'unknown-name cname) "unknown card `~a`" cname))
   (define a (assq aname (card-attacks c)))
   (unless a (pdl-fail "~a has no attack `~a` in the catalog slice (known: ~a)" (card-name c) aname
                       (string-join (map (lambda (x) (symbol->string (car x))) (card-attacks c)) ", ")))
@@ -386,7 +388,7 @@
        [(/) (arity 2)
         (let ([x (num-of (ev (car a)) (car a))] [y (num-of (ev (cadr a)) (cadr a))])
           (when (zero? y)
-            (pdl-fail "division by zero in `~a` for deck ~a (denominator `~a` is 0)"
+            (pdl-fail/at (list 'denominator t) "division by zero in `~a` for deck ~a (denominator `~a` is 0)"
                       (term->string t) (deck-name d) (term->string (cadr a))))
           (/ x y))]
        [(> >= < =< =:=) (arity 2)

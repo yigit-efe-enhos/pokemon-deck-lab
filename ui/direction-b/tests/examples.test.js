@@ -114,10 +114,10 @@ async function runDraft(p) {
     check('arrow keys move through the examples and show each', (await p.locator('.pk-item:focus').getAttribute('data-id')) === 'riley-no-three-of-basic' && /exactly three times/.test(await p.locator('.pk-q').innerText()));
     await p.keyboard.press('Enter');
     check('Enter inserts it, closes the picker and lands in the query box', !(await p.locator('#picker').evaluate(x => x.open)) && (await p.inputValue('#q')) === 'basic(Card), in_deck(riley, Card, Copies), Copies =:= 3.' && await p.evaluate(() => document.activeElement.id === 'q'));
-    check('before Run the composer shows the example question alone', /exactly three times/.test(await p.locator('#ex-ctx-q').innerText()) && await p.locator('.ex-chip').count() === 0);
+    check('inserting the first example leaves the composer clear of cards and variations', !await p.locator('#ex-ctx, .ex-chip').count() && !await p.locator('#example-deck-warning').isVisible());
     await openPicker(p); await pick(p, 'poffin-pad-destination'); await p.locator('.pk-insert').click();
     const poffin = await p.inputValue('#q');
-    check('the one-Item example shows its Budew question and waits for Run', /at most one search Item for Budew/.test(await p.locator('#ex-ctx-q').innerText()) && poffin.includes('in_hand(budew)') && await p.locator('.ex-chip').count() === 0);
+    check('the one-Item example inserts editable Budew DSL and waits for Run', poffin.includes('in_hand(budew)') && await p.locator('#q').evaluate(q => q === document.activeElement && !q.readOnly) && !await p.locator('.entry, .ex-chip').count());
     const budewAnswer = await runDraft(p);
     const budewEntry = lastEntry(p), aim = budewEntry.getByRole('button', { name: 'Run variation: aim for Dreepy', exact: true });
     check('the real Budew answer contains the suggested follow-up, labelled as an action', budewAnswer.result.status === 'values' && await aim.isVisible() && (await budewEntry.locator('.xq-out').innerText()).includes('PoffinPlay'));
@@ -126,6 +126,26 @@ async function runDraft(p) {
     await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 2, null, { timeout: 90000 }); await settle(p);
     const dreepy = await lastEntry(p).locator('.xq-code').innerText();
     check('Run variation runs the Dreepy variation as a new turn in the same chat and leaves the draft alone', flat(dreepy) === flat(poffin.replaceAll('budew', 'dreepy')) && await p.locator('.entry:not(.story-card)').count() === 2 && await p.locator('.rail-i').count() === 1 && (await p.inputValue('#q')) === draftBefore, { dreepy, draft: await p.inputValue('#q') });
+    await p.context().close();
+
+    // A seven-card answer alongside a ten-card draft must still describe the seven-card run.
+    p = await page(b, srv.url);
+    await openPicker(p); await pick(p, 'odds-02'); await p.locator('.pk-insert').click();
+    const ten = await p.inputValue('#q'), seven = ten.replace('draw(10)', 'draw(7)');
+    await p.fill('#q', seven); await runDraft(p);
+    const sevenAnswer = () => lastEntry(p).locator('.xq-en').innerText();
+    check('the edited draw(7) example reports first 7 cards and retains its relevant variation',
+      /first 7 cards.*3.68%/.test(await sevenAnswer()) && await lastEntry(p).getByRole('button', { name: 'Run variation: restore draw(10)' }).isVisible());
+    await openPicker(p); await pick(p, 'odds-02');
+    check('the ten-card question is still in the picker', /In ten cards/.test(await p.locator('.pk-q').innerText()));
+    await p.locator('.pk-insert').click();
+    async function independentDraftAndAnswer() {
+      return await p.inputValue('#q') === ten && /first 7 cards/.test(await sevenAnswer()) &&
+        !await p.locator('#ex-ctx').count() && !/From an example|Asking about Riley’s deck|In ten cards/i.test(await p.locator('#console-pane').innerText());
+    }
+    check('a later ten-card draft leaves the seven-card answer free of stale example text', await independentDraftAndAnswer());
+    await p.reload(); await p.waitForSelector('.entry.current .xq-out');
+    check('restoring the chat retains the independent answer and draft', await independentDraftAndAnswer());
     await p.context().close();
 
     // ============================================================ the deck an example uses
@@ -156,7 +176,15 @@ async function runDraft(p) {
     await openPicker(p); await pick(p, 'second-ace-spec'); d = await detailText(p);
     check('a deck-changing example says it edits a temporary copy for one run', /Edits a temporary copy/.test(d) && /ace_probe/.test(d) && /inside this one run/.test(d) && (await codeText(p)).startsWith('copy(mine, ace_probe)'));
     await p.locator('.pk-insert').click();
-    check('the note stays with it after inserting', /temporary copy \(ace_probe\)/.test(await p.locator('#ex-ctx-note').innerText()));
+    check('the note stays with it after inserting', /temporary copy \(ace_probe\)/.test(await p.locator('#example-deck-warning').innerText()));
+    const copyQuery = await p.inputValue('#q'), warning = p.locator('#example-deck-warning');
+    await p.fill('#q', copyQuery.replaceAll('ace_probe', 'playtest_copy'));
+    check('renaming a temporary copy updates the warning', /temporary copy \(playtest_copy\)/.test(await warning.innerText()));
+    await p.reload(); await p.waitForSelector('#example-deck-warning:not([hidden])');
+    check('the saved draft restores the renamed copy warning', /temporary copy \(playtest_copy\)/.test(await warning.innerText()));
+    await p.fill('#q', "% copy(mine, commented).\ncard('copy(mine, quoted)').");
+    check('a comment or quoted fragment cannot keep the warning after the declaration is removed', !await warning.isVisible());
+    await p.fill('#q', copyQuery);
     check('inserting an example leaves my draft alone', (await p.inputValue('#deck')) === before && (await p.evaluate(() => localStorage.getItem('dl.deck'))) === savedBefore);
     await p.click('#run'); await p.waitForFunction(() => document.querySelectorAll('.entry:not(.story-card) .xq-out').length >= 1, null, { timeout: 60000 }); await settle(p);
     let out = await lastEntry(p).locator('.xq-out').innerText();
@@ -218,22 +246,23 @@ async function runDraft(p) {
       const variants = body.ok && body.result.status !== 'error' ? e.variations : [];
       if ((await answerChips.count()) !== variants.length) badChips.push(e.id + ' variation count');
       const origId = await lastEntry(p).getAttribute('data-id'), ent = () => p.locator('.entry[data-id="' + origId + '"]');   // B shows one answer at a time: the example's own answer is picked by id
+      const summary = ent().locator(':scope > .row-sum');
       for (const v of variants) {
         const from = v.from.replace(/\{deck\}/g, 'riley'), to = v.to.replace(/\{deck\}/g, 'riley');
         const before = await p.locator('.entry:not(.story-card)').count();
-        await p.locator('.entry[data-id="' + origId + '"] > .row-sum').click().catch(() => {});
+        if (await summary.isVisible()) await summary.click();
         await p.locator('.entry[data-id="' + origId + '"] .ex-chip', { hasText: v.label }).click();     // one click runs the variation as a new turn
         await p.waitForFunction(n => document.querySelectorAll('.entry:not(.story-card) .xq-out').length > n, before, { timeout: 90000 }); await settle(p);
         if (flat(await lastEntry(p).locator('.xq-code').innerText()) !== flat(e.dsl.split(from).join(to))) badChips.push(e.id + ' ' + v.label);
       }
-      await p.locator('.entry[data-id="' + origId + '"] > .row-sum').click().catch(() => {});
+      if (await summary.isVisible()) await summary.click();
       const diffs = body.ok ? compare(e.observed, body.result) : ['reply not ok: ' + (body.message || body.stage)];
       if (diffs.length) bad.push(e.id + ': ' + diffs.join('; '));
       for (const c of (body.result && body.result.openingChecks) || []) if (c.status === 'disagreement') disagree.push(e.id);
       const txt = await ent().locator('.xq-out').innerText();
       shown[e.id] = txt;
       if (e.observed.status === 'false' && !/false/.test(txt)) bad.push(e.id + ': a false result is not shown as false');
-      if (e.observed.status === 'error' && !/Undefined|ACE SPEC/.test(txt)) bad.push(e.id + ': the diagnostic is not shown');
+      if (e.observed.status === 'error' && !/undefined|ACE SPEC/i.test(txt)) bad.push(e.id + ': the diagnostic is not shown');
       if (e.observed.status === 'values' && e.observed.rows.length > 1 && (await ent().locator('.xq-out tr').count()) !== e.observed.rows.length + 1) bad.push(e.id + ': several answers are not shown as rows');
       if (e.id === 'andrew-budew-ultra-ball') {
         const entry = ent(), estimates = entry.locator('.estimate-report');
@@ -305,7 +334,7 @@ async function runDraft(p) {
     await p.selectOption('#pk-deck', 'mine'); await p.locator('.pk-insert').click();
     const original = await p.inputValue('#q'), authored = original.slice(0,-1) + ', Copies >= 2.';
     await p.fill('#q', authored);
-    check('a free edit clears the example’s stale English', (await p.textContent('#ex-ctx-q')) === '');
+    check('editing an example keeps the composer focused on the authored query', await p.inputValue('#q') === authored && !await p.locator('#ex-ctx').count());
     check('editing the example draft offers no changes before its answer', await p.locator('.ex-chip').count() === 0);
     await runDraft(p);
     const v1 = await runVariation(p, lastEntry(p), 'Three or more copies');
@@ -318,6 +347,12 @@ async function runDraft(p) {
     await runDraft(p);
     const v3 = await runVariation(p, lastEntry(p), 'Three or more copies');
     check('a variation targets the entire edited operand without changing an added occurrence', flat(v3) === flat(authored.replace('Copies >= 2', 'Copies >= 3')), v3);
+    await openPicker(p); await p.locator('.pk-insert').click();
+    const pasted = authored.replace('Copies >= 2', 'Copies >= 20');
+    await p.fill('#q', pasted); await runDraft(p);
+    const pastedVariation = await runVariation(p, lastEntry(p), 'Three or more copies');
+    check('a single paste can extend an example operand and add a separate condition',
+      flat(pastedVariation) === flat(pasted.replace('Copies >= 20', 'Copies >= 3')), pastedVariation);
     await p.context().close();
 
     // ============================================================ phone

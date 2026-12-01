@@ -15,6 +15,50 @@
   (file->string (if (equal? (hash-ref d 'dir #f) "data") (build-path root "data" (hash-ref d 'file)) (build-path root "data" "decks" (hash-ref d 'file)))))
 (define (by-id id) (findf (lambda (d) (equal? (hash-ref d 'id) id)) decks))
 
+(test-case "only a nearby name in the queried deck supports a spelling repair"
+  (define d (string-replace (deck-text (by-id "riley")) "2 Budew ASC 16" "2 Duraludon PFL 74"))
+  (define (ask q)
+    (explain-request (hasheq 'query q 'decks (list (hasheq 'name "duraldon" 'text d)))))
+  (define r (ask " % 🦉 duraldon\n count(duraldon, duraldon, N). "))
+  (define diagnostic (hash-ref r 'diagnostic))
+  (check-equal? (hash-ref diagnostic 'message) "I couldn’t find ‘duraldon’. Did you mean ‘duraludon’?")
+  (define predecessor (ask "count(duraldon, pre(duraldon), N)."))
+  (check-equal? (hash-ref (hash-ref predecessor 'diagnostic) 'message) (hash-ref diagnostic 'message))
+  ;; The comment and deck name are not the failed selector. The owl is two UTF-16 units.
+  (check-equal? (hash-ref diagnostic 'spans) (list (hasheq 'start 32 'end 40)))
+  (define absent (ask "count(riley, duraldon, N)."))
+  (check-false (string-contains? (hash-ref (hash-ref absent 'diagnostic) 'message) "Did you mean"))
+  (for ([q '("in_deck(riley, duraludon)." "prob(riley, raw_seven, in_hand(duraludon), P).")]
+        [status '("false" "values")])
+    (define answer (ask q))
+    (check-equal? (hash-ref (hash-ref answer 'result) 'status) status)
+    (check-false (hash-has-key? answer 'diagnostic))))
+
+(test-case "role failures point at the conflicting arguments even inside the same goal"
+  (for ([q '("card(C), % C in a comment\n in_deck(riley, C, N)."
+             "in_deck(riley, C, N), card(C)." "in_deck(riley, C, C).")])
+    (define diagnostic (hash-ref (explain-request (hasheq 'query q)) 'diagnostic))
+    (define spans (hash-ref diagnostic 'spans))
+    (check-equal? (map (lambda (s) (substring q (hash-ref s 'start) (hash-ref s 'end))) spans) '("C" "C"))
+    (check-equal? (hash-ref (cadr spans) 'start) (caar (reverse (regexp-match-positions* #rx"C" q))))
+    (check-true (string-contains? (hash-ref diagnostic 'message) "card name"))
+    (check-regexp-match #rx"printing ID|number" (hash-ref diagnostic 'message))))
+
+(test-case "syntax, runtime and invalid-list diagnostics preserve the source of the failure"
+  (for ([q '("count(riley, budew, N)   @." "count(riley, budew N)."
+             "legal(riley), eval(riley, 1 / count(type(water)), N)."
+             "legal(riley), frobnicate(riley)." "prob(mine, raw_seven, in_hand(budew), P)."
+             "count(riley, hp_at_most(water), N).")]
+        [fragment '("@" "N" "count(type(water))" "frobnicate" "mine" "hp_at_most(water)")])
+    (define r (explain-request (hasheq 'query q 'decks (list (hasheq 'name "mine" 'text "recheck damage" 'lazy #t)))))
+    (define diagnostic (hash-ref r 'diagnostic))
+    (define span (car (hash-ref diagnostic 'spans)))
+    (check-equal? (substring q (hash-ref span 'start) (hash-ref span 'end)) fragment)
+    (when (equal? fragment "hp_at_most(water)")
+      (check-regexp-match #rx"takes one integer" (hash-ref diagnostic 'message)))
+    (when (equal? fragment "mine")
+      (check-regexp-match #rx"Row 1 .*recheck damage.*cannot read this row" (hash-ref diagnostic 'message)))))
+
 (test-case "the collection is big and varied enough"
   (check-true (<= 10 (length decks) 12) (format "~a decks" (length decks)))
   (check-true (>= (length (remove-duplicates (map (lambda (d) (hash-ref d 'archetype)) decks))) 6))

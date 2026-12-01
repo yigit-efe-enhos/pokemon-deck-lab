@@ -62,6 +62,7 @@ async function idle(p) { await p.waitForFunction(() => !document.querySelector('
   check('description keeps numeric spans after the full intro', await p.evaluate(() => Object.values(window.__lab.stages()).every(st => st.desc().terms.every(t => typeof t.start === 'number' && typeof t.end === 'number'))), null);
   await dreepy.click();
   // regression: after a played intro the first frames of an edit must keep the query row in order
+  await p.waitForSelector('.entry.current .xq.flipping');
   await p.waitForTimeout(45);
   const rowOrder = await e.evaluate(li => [...li.querySelectorAll('.xq-actors .g.code')].filter(g => +g.style.opacity > .9 && !g.className.includes('r-glue')).map(g => ({ ch: g.textContent, x: +/translate\(([-\d.]+)px/.exec(g.style.transform)[1] })).sort((a, b) => a.x - b.x).map(g => g.ch).join(''));
   check('edit after intro: query row stays in order while it moves', rowOrder.startsWith('prob(riley,kept_seven,in_hand('), rowOrder);
@@ -108,9 +109,9 @@ async function idle(p) { await p.waitForFunction(() => !document.querySelector('
   check('multiple results kept as rows', (await e.locator('.xq-out tr').count()) === 25, await e.locator('.xq-out tr').count());
   e = await ask(p, 'eval(riley, count(dreepy) / count(type(water)), V).');
   await idle(p); s = await S(e);
-  check('diagnostic: undefined result', s.sentence.includes('comes to undefined') && s.out.includes('division by zero'), s);
+  check('division by zero: static diagnostic on the failed query', !s.sentence && /zero/i.test(s.out) && (await e.locator('.diagnostic-source').allTextContents()).join('') === 'count(type(water))', s);
   e = await ask(p, 'prob(riley, kept_seven, in_hand(budew, P).');
-  s = await S(e); check('syntax diagnostic', s.query.includes('could not read') || (await e.textContent()).includes('could not read'), await e.textContent());
+  s = await S(e); check('syntax diagnostic', !s.sentence && await e.locator('.err').isVisible() && await e.locator('.diagnostic-source').count() > 0, await e.textContent());
   await p.close();
 
   // 5. narrow viewport, long name; reduced motion

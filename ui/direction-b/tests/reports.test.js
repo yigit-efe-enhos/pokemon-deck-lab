@@ -29,6 +29,49 @@ async function capture(page, state) {
   await page.screenshot({path:path.join(dir, 'riley-' + state + '.png'), animations:'disabled'});
 }
 
+// Exact comparisons share their assumptions and put routes side by side. Compare
+// each deck's view with its own byte-delimited report, including the printed precision.
+async function checkExactComparison(page, result) {
+  const report = detail(page);
+  const shared = await report.locator('.report-shared .report-original').allTextContents();
+  const decks = report.locator('.report-deck');
+  const titles = await decks.locator('h3').allTextContents();
+  assert.equal(titles.length, result.turnReports.length);
+  assert.match(titles[0], /Riley/);
+  assert.match(titles[1], /Riley.*−1 Lillie, \+1 Boss/);
+  const table = report.locator('.route-t');
+  assert.equal(await table.isVisible(), true);
+  assert.deepEqual(await table.locator('tr').first().locator('th').allTextContents(), ['Route', ...titles, 'Change']);
+  const rows = table.locator('tr').filter({ has: page.locator('td') });
+  const names = await rows.locator('th').allTextContents();
+  const printed = Buffer.from(result.output);
+  const chances = [];
+  for (const [i, r] of result.turnReports.entries()) {
+    const fields = printed.subarray(r.startByte, r.endByte).toString().trimEnd().split(/\n(?=\S)/);
+    assert.deepEqual(shared.map(s => s.replaceAll('each deck', r.deck)),
+      fields.filter(s => /^(Question|Hand|Opponent|Scenario|Pilot)/.test(s)));
+    assert.deepEqual(await decks.nth(i).locator('.report-original').allTextContents(),
+      fields.filter(s => /^(Excluded|Result|Engine)/.test(s)));
+    const routes = [...r.routes, { label: 'Total', fraction: r.fraction }];
+    assert.deepEqual(names, routes.map(route => route.label));
+    const rates = routes.map(route => {
+      const [n, d = 1] = route.fraction.split('/').map(Number);
+      return 100 * n / d;
+    });
+    chances.push(rates);
+    const cells = rows.locator('td:nth-child(' + (i + 2) + ')');
+    assert.deepEqual(await cells.locator('b').allTextContents(), rates.map(p => p.toFixed(2) + '%'));
+    const routeBlock = fields.find(s => s.startsWith('Disjoint first-success routes'));
+    const raw = [...routeBlock.matchAll(/^\s+(\S+)\s+([\d.]+%)/gm)];
+    assert.deepEqual(raw.map(m => m[1]), names.map(name => name === 'Total' ? 'total' : name));
+    assert.deepEqual(await cells.locator('small').allTextContents(), raw.map(m => m[2]));
+  }
+  assert.deepEqual(await rows.locator('td.chg').allTextContents(), chances[1].map((p, i) => {
+    const change = p - chances[0][i];
+    return (change < 0 ? '−' : change > 0 ? '+' : '') + Math.abs(change).toFixed(2) + ' pts';
+  }));
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -48,13 +91,10 @@ async function capture(page, state) {
     const disclosure = detail(page).locator('summary');
     await disclosure.focus(); await disclosure.press('Enter');
     assert.equal(await detail(page).evaluate(el => el.open), true);
-    const sections = await detail(page).locator('.report-original').allTextContents();
-    const original = Buffer.from(res.result.output);
-    assert.deepEqual(sections,res.result.turnReports.map(r => original.subarray(r.startByte,r.endByte).toString().trimEnd()));
-    for (const s of sections) assert.match(s, /Hand:.*Opponent:.*Pilot .*Excluded .*Result: P = \d+\/\d+.*Disjoint first-success routes.*Engine:.*states explored/s);
+    await checkExactComparison(page, res.result);
     assert.equal(await detail(page).locator('details').count(),0);
     await capture(page,'expanded');
-    console.log('PASS Riley exact delta, route explanation, keyboard and complete per-deck originals');
+    console.log('PASS Riley exact delta, keyboard disclosure, shared assumptions, deck fields and every route');
 
     await disclosure.press('Space');
     await ask(page, 'count(riley, basic, N).');
@@ -69,7 +109,7 @@ async function capture(page, state) {
     await detail(page).locator('summary').click();
     await page.reload(); await page.locator('.full-report[open]').waitFor();
     assert.equal(await turn(page).locator('.turn-headline').innerText(), headline);
-    assert.deepEqual(await detail(page).locator('.report-original').allTextContents(),sections);
+    await checkExactComparison(page, res.result);
     assert.equal(postCount,0);
     console.log('PASS first of three questions reopens after switching chats and refreshing without a run');
 
@@ -80,8 +120,12 @@ async function capture(page, state) {
     assert.match(await turn(page).locator('.turn-headline').innerText(), /unchanged/);
     console.log('PASS another deck and target, and an exact tie');
 
-    for (const differentCondition of [dreepy.replace('on_the_draw','on_the_play'), dreepy.replace('in_play(dreepy)','in_hand(dreepy)'), dreepy.replace('reach_basic(dreepy)','reach_basic(budew)')]) {
-      await ask(page, dreepy + ', ' + differentCondition + '.');
+    const inHand = dreepy.replace('in_play(dreepy)', 'in_hand(dreepy)');
+    for (const [first, second] of [
+      [dreepy, dreepy.replace('on_the_draw','on_the_play')], [dreepy, inHand], [inHand, dreepy],
+      [dreepy, dreepy.replace('reach_basic(dreepy)','reach_basic(budew)')]
+    ]) {
+      await ask(page, first + ', ' + second + '.');
       const lines = await turn(page).locator('.turn-headline').allInnerTexts();
       assert.equal(lines.length,2);
       assert.ok(lines.every(s => !/from .*% to |unchanged|percentage points/.test(s)));

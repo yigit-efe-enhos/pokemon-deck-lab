@@ -128,7 +128,12 @@
     host.appendChild(root);
 
     var D = null, terms = [], byId = {}, glue = [], arrows = {}, raf = 0, phase = "rest", geo = null, plan = null, t0 = 0;
-    var flip = null;
+    var onComplete = null;
+    function complete() {
+      var done = onComplete;
+      onComplete = null;
+      if (done) done();
+    }
     var uid = "xq" + Math.random().toString(36).slice(2, 8);
 
     /* ----- DOM for a description ----- */
@@ -359,13 +364,14 @@
 
     function loop(now) {
       var t = (now - t0) / 1000;
-      if (t >= plan.total) { rest(); return; }
+      if (t >= plan.total) { rest(true); return; }
       frame(t);
       raf = requestAnimationFrame(loop);
     }
 
-    function playIntro() {
-      cancelAnimationFrame(raf);
+    function playIntro(done) {
+      settle();
+      onComplete = done;
       if (reduced()) { rest(); if (opts.onSentenceReady) opts.onSentenceReady(); return; }
       phase = "intro"; root.classList.add("intro"); delete root.dataset.ready;
       // The intermediate row is only in the layout while it is being played through.
@@ -401,15 +407,15 @@
       mid.style.transition = "height .32s cubic-bezier(.2,.8,.2,1), margin-top .32s cubic-bezier(.2,.8,.2,1)";
       void mid.offsetHeight; mid.style.height = "0px"; mid.style.marginTop = "0px";
       clearTimeout(collapseT);
-      collapseT = setTimeout(function () { mid.style.cssText = ""; root.classList.add("xq-static"); root.classList.remove("xq-collapsing"); relayout(); }, 360);
+      collapseT = setTimeout(function () { mid.style.cssText = ""; root.classList.add("xq-static"); root.classList.remove("xq-collapsing"); relayout(); complete(); }, 360);
     }
-    function rest() {
+    function rest(animateCollapse) {
       cancelAnimationFrame(raf); phase = "rest";
       // At rest the intermediate row is never in the layout: it only exists to play the intro through. Leaving it
       // reserved made a settled answer keep a hidden row (335 px for a long query) between the code and the sentence.
       var wasIntro = root.classList.contains("intro");
       root.classList.remove("intro", "flipping"); en.classList.remove("hide-ph");
-      collapseMid(wasIntro && !reduced());
+      collapseMid(animateCollapse && wasIntro && !reduced());
       actors.textContent = ""; actors.style.visibility = "";
       glue.forEach(function (s) { s.style.clipPath = ""; s.style.opacity = ""; });
       terms.forEach(function (T) {
@@ -420,6 +426,7 @@
       root.dataset.ready = "1";
       placeMiddle();
       restArrows();
+      if (!root.classList.contains("xq-collapsing")) complete();
       // A story can finish animating under a stationary pointer. Its earlier hover
       // happened during the intro, when the menu could not yet open.
       if (wasIntro && window.matchMedia("(hover: hover)").matches) {
@@ -468,18 +475,17 @@
     }
     function update(d, info) {
       info = info || {};
-      cancelAnimationFrame(raf);
-      if (flip) { flip = null; }
       var hadIntro = phase === "intro";
-      if (hadIntro) rest();
-      var instant = reduced() || hadIntro;
+      settle();
+      var instant = reduced() || hadIntro || info.instant;
       var before = instant ? null : snapshot();
       closeMenu(true);
       var fid = focusedTermId();          // an edit rebuilds every term: keep the keyboard on the one it was on
       build(d);
       rest();
       refocus(fid);
-      if (instant) return;
+      onComplete = info.onComplete;
+      if (instant) { complete(); return; }
       var after = snapshot(), list = [], washes = [], arrowPairs = [];
       actors.textContent = "";
       Object.keys(after.terms).forEach(function (id) {
@@ -519,7 +525,7 @@
           arrows[p.id].setAttribute("d", arrowD(ax, ay, bx, by));
         });
         if (t < .75) raf = requestAnimationFrame(step);
-        else { actors.textContent = ""; root.classList.remove("flipping"); restArrows(); }
+        else { actors.textContent = ""; root.classList.remove("flipping"); restArrows(); complete(); }
       }
       raf = requestAnimationFrame(step);
     }
@@ -715,6 +721,13 @@
     if (ro) ro.observe(root);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
 
+    function settle() {
+      if (phase === "intro" || root.classList.contains("flipping") || root.classList.contains("xq-collapsing")) {
+        var wasIntro = phase === "intro";
+        rest();
+        if (wasIntro && opts.onSentenceReady) opts.onSentenceReady();
+      }
+    }
     build(desc);
     rest();
     return {
@@ -725,19 +738,13 @@
         if (aside) src.appendChild(aside);
       },
       desc: function () { return D; }, closeMenu: closeMenu,
-      // Animation was turned off: finish an introduction or an edit transition at once.
-      settle: function () {
-        if (phase === "intro" || root.classList.contains("flipping")) {
-          var was = phase === "intro";
-          rest();
-          if (was && opts.onSentenceReady) opts.onSentenceReady();
-        }
-      },
+      settle: settle,
       destroy: function () {
         cancelAnimationFrame(raf); clearTimeout(collapseT); closeMenu(true);
         document.removeEventListener("pointerdown", outsideMenu);
         if (ro) ro.disconnect();
         root.remove();
+        complete();
       }
     };
   }

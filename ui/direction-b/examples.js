@@ -21,11 +21,26 @@
 
   /* ---------- an example for a chosen deck ---------- */
   var CHANGING = /\b(copy|draft|add|remove|finalize|import|paste)\(/;
-  var DEFINES = /\b(?:copy\([^,()]+,|draft\(|import\(|paste\(|partial\(|discover\()\s*([a-z][a-z0-9_]*)/g;
+  var TOKENS = /%[^\n]*|'[^']*(?:'|$)|\?-|[a-zA-Z_][a-zA-Z0-9_]*|\d+|\S/g;
+  var DECK_DECLARATIONS = { copy: 4, draft: 2, import: 2, paste: 2, partial: 2, discover: 2 };
   // Written for Riley's deck by name; the picker asks the same question about the deck the player chose.
   function parameterized(e) { var d = e.workspaceDecks || []; return e.mode === "workspace" && d.length === 1 && d[0] === "riley"; }
   function deckChanging(e) { return CHANGING.test(e.dsl); }
-  function temporaryNames(dsl) { var out = [], m; DEFINES.lastIndex = 0; while ((m = DEFINES.exec(dsl))) out.push(m[1]); return out; }
+  function temporaryNames(dsl) {
+    var tokens = (dsl.match(TOKENS) || []).filter(function (t) { return t[0] !== "%"; });
+    var names = new Set(), depth = 0;
+    tokens.forEach(function (t, i) {
+      if (depth === 0 && (!i || [",", ".", "?-"].includes(tokens[i - 1])) &&
+          tokens[i + 1] === "(" && Object.hasOwn(DECK_DECLARATIONS, t)) {
+        var arg = i + DECK_DECLARATIONS[t], name = tokens[arg];
+        if ((t !== "copy" || tokens[i + 3] === ",") && /^(?:[a-z]\w*|'[^']*')$/.test(name || "") &&
+            [",", ")"].includes(tokens[arg + 1])) names.add(name);
+      }
+      if (t === "(") depth++;
+      if (t === ")") depth = Math.max(0, depth - 1);
+    });
+    return Array.from(names);
+  }
   // deck: {name (as the engine knows it), label (as a sentence says it)}
   function rewrite(e, deck) {
     var param = parameterized(e), dsl = e.dsl, vars = e.variations || [], name = param ? deck.name : "riley";
@@ -287,9 +302,15 @@
       !(word.test(text.charAt(end - 1)) && word.test(text.charAt(end)));
   }
 
-  function spliceRange(range, start, end, size) {
+  function spliceRange(range, start, end, replacementEnd, text) {
     if (!range) return null;
-    var delta = size - (end - start);
+    // A paste can extend the last token of an operand and append another goal.
+    // Keep the added part of that token, stopping at the next token boundary.
+    if (start === end && range[0] < start && range[1] === start && /\w/.test(text.charAt(start - 1))) {
+      var extension = /^\w+/.exec(text.slice(start, replacementEnd));
+      if (extension) return [range[0], start + extension[0].length];
+    }
+    var delta = replacementEnd - end;
     if (range[1] <= start) return range;
     if (range[0] >= end) return [range[0] + delta, range[1] + delta];
     if (range[0] <= start && range[1] >= end) return [range[0], range[1] + delta];
@@ -299,8 +320,7 @@
   // A term edit can replace several non-adjacent occurrences in one response.
   // When the token structure still matches, map their boundaries individually.
   function tokenBoundaries(old, text) {
-    var pattern = /%[^\n]*|'[^']*(?:'|$)|[a-zA-Z_][a-zA-Z0-9_]*|\d+|\S/g;
-    var before = Array.from(old.matchAll(pattern)), after = Array.from(text.matchAll(pattern));
+    var before = Array.from(old.matchAll(TOKENS)), after = Array.from(text.matchAll(TOKENS));
     if (before.length !== after.length) return null;
     var starts = new Map(), ends = new Map();
     for (var i = 0; i < before.length; i++) {
@@ -322,7 +342,7 @@
     var ranges = ctx.ranges.map(function (spans) {
       return spans.map(function (r) {
         if (r && bounds && bounds.starts.has(r[0]) && bounds.ends.has(r[1])) return [bounds.starts.get(r[0]), bounds.ends.get(r[1])];
-        return spliceRange(r, start, end, last - start);
+        return spliceRange(r, start, end, last, text);
       });
     });
     return { info: ctx.info, text: text, ranges: ranges };
@@ -389,5 +409,5 @@
     E.deck.addEventListener("change", function () { st.deck = E.deck.value; st.explicit = true; paintList(); paintDetail(); });
   }
 
-  window.Examples = { draft: draft, withText: withText, suggestions: suggestions, load: load, init: init, open: open, rewrite: rewrite, command: command, variables: variables, ready: function () { return !!data; }, data: function () { return data; }, byId: byId, parameterized: parameterized };
+  window.Examples = { temporaryNames: temporaryNames, draft: draft, withText: withText, suggestions: suggestions, load: load, init: init, open: open, rewrite: rewrite, command: command, variables: variables, ready: function () { return !!data; }, data: function () { return data; }, byId: byId, parameterized: parameterized };
 })();

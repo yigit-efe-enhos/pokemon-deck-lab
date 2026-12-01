@@ -6,7 +6,7 @@
 .console { position: relative; }
 
 /* ---------- text that documentation can carry ---------- */
-.keys, .hint, .empty, .ex-ctx-how, .mo-s, #welcome > p, .example, .xq-out > .note + .note, .story-hint { display: none !important; }
+.keys, .hint, .empty, .mo-s, #welcome > p, .example, .xq-out > .note + .note, .story-hint { display: none !important; }
 .xq-static .xq-en, .xq-en { margin-top: 22px; }
 .xq-mid { margin-top: 34px; }
 

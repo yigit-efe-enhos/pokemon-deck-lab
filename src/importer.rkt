@@ -5,7 +5,7 @@
 ;; they are unambiguous; every failure names the row and says how to fix it.
 (require racket/list racket/string racket/file
          "errors.rkt" "catalog.rkt" "deck.rkt")
-(provide import-deck-file import-deck-text normalize-name name-lookup)
+(provide import-deck-file import-deck-text normalize-name name-lookup levenshtein)
 
 (define (normalize-name s)
   (define nfd (string-normalize-nfd s))

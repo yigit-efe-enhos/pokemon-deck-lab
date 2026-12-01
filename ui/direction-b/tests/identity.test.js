@@ -61,12 +61,12 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   const before = await p.locator('.entry').count();
   await p.click('#run'); await waitIdle(p, before + 1);
   s = await info(p.locator('.entry').last());
-  check('1c Run no longer returns the old answer', !s.exact.length && s.chip === null && /Nothing was run/.test(s.diag) && /Row \d+ \(`recheck damage`\)/.test(s.diag) && /could not be used/.test(s.diag), s);
+  check('1c Run no longer returns the old answer', !s.exact.length && s.chip === null && await p.locator('.entry').last().locator('.xq-out .err').count() === 1 && /Row \d+ \(`recheck damage`\)/.test(s.diag) && /could not be used/.test(s.diag), s);
   const b2 = await entryBind(p, -1);
   check('1d the run was sent the current raw text', b2 && b2.text.endsWith('recheck damage') && b2.name === 'mine', b2 && b2.text.slice(-30));
   await p.click('#q'); await p.keyboard.press('Control+Enter'); await waitIdle(p, before + 2);
   s = await info(p.locator('.entry').last());
-  check('1e Ctrl+Enter no longer returns the old answer', !s.exact.length && /Nothing was run/.test(s.diag), s);
+  check('1e Ctrl+Enter no longer returns the old answer', !s.exact.length && /Row \d+ .*recheck damage.*cannot read/i.test(s.diag), s);
   s = await info(p.locator('.entry').nth(0));
   check('1f the earlier answer is untouched and still bound to r1', s.exact[0] === '17710/35879' && /list r1/.test(s.tags.join(' ')), s);
 
@@ -141,8 +141,8 @@ const entryBind = (p, i) => p.evaluate(i => { const es = window.__lab.state().en
   await p.click('#ex-open'); await p.waitForSelector('.pk-insert', { state: 'visible', timeout: 10000 });
   const note = await p.textContent('.pk-note, #pk-note, [class*=note]');
   await p.click('.pk-insert');
-  const ctxNote = await p.textContent('#ex-ctx-note');
-  check('5a the insert bar says Riley stands in, and why', /Riley/.test(ctxNote) && /isn.t ready|not ready|read|rows|fix/i.test(ctxNote), ctxNote);
+  const ctxNote = await p.textContent('#example-deck-warning');
+  check('5a the composer warning says why Riley stands in', /Riley/.test(ctxNote) && /isn.t ready|not ready|read|rows|fix/i.test(ctxNote), ctxNote);
   const nf = await p.locator('.entry').count();
   await p.press('#q', 'Enter'); await waitIdle(p, nf + 1);
   s = await info(p.locator('.entry').last());

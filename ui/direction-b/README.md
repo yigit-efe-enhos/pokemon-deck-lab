@@ -257,10 +257,10 @@ shared ones named), **what it needs**, **what you get**, and how it is labelled 
 estimate, slow).
 
 - **Insert into the query box** puts exactly that DSL in the box (Enter, or double-click, from the list too).
-  The composer shows the plain-English question until you edit or run it. Successful answers
-  have **Try a change** buttons underneath when a variation applies. Each button loads a
-  follow-up based on the query that produced that answer, including your edits. Press **Run**
-  to ask it in the same chat.
+  Focus moves to the editable query, ready to run. The English description stays in the picker.
+  A warning by the composer identifies a fallback deck or temporary copy when applicable.
+  Successful answers offer **Run variation** buttons for changes that still apply to the query
+  you ran. Each button runs its follow-up in the same chat and preserves your current draft.
 - **Your deck.** *Ask about* in the picker starts on the deck you have selected in the deck dropdown. The
   examples were written for Riley's list; the picker rewrites the query *and the question* for the chosen
   deck (`riley` to `mine` or `diego_worlds`). The recorded result is only true for Riley's deck, so for

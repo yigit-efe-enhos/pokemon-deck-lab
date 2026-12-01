@@ -68,7 +68,7 @@ window.UX = (function () {
   }
 
   /* ---------- the busy mascot: an original little Prolog owl (no Pokémon art is licensed for reuse) ---------- */
-  var busyN = 0, startedAt = 0, settleT = 0, idleT = 0;
+  var activeRun = null, settleT = 0, idleT = 0;
   function ensureRunner() {
     var r = $("runner"); if (r) return r;
     r = el("span", "runner"); r.id = "runner"; r.dataset.s = "idle"; r.setAttribute("role", "status");
@@ -93,39 +93,36 @@ window.UX = (function () {
   }
   ensureRunner();
   function toIdle(r) { r.dataset.s = "idle"; r.querySelector(".sr").textContent = ""; }
-  // Starts at once (no delay) so the click visibly registered. It keeps running while the engine thinks AND while the
-  // sentence is being formed on the stage, then finishes its stride and settles.
-  var releaseTok = 0;
-  function stageBusy() { return !!document.querySelector(".xq.intro, .xq.flipping, .xq-collapsing"); }
-  function busy(on) {
-    var r = ensureRunner();
-    if (on) {
-      busyN++; releaseTok++;
-      if (busyN === 1 || r.dataset.s !== "run") {
-        clearTimeout(settleT); clearTimeout(idleT);
-        r.dataset.s = "run"; startedAt = performance.now(); r.querySelector(".sr").textContent = "Running the query";
-      }
-      return;
+  // Each submission owns its completion signal. A late engine reply or a skipped
+  // animation from an older turn cannot settle the owl for the current submission.
+  function beginRun() {
+    var runner = ensureRunner(), startedAt = performance.now();
+    var run = { show: show, finish: finish, stop: stop };
+    function show() {
+      if (activeRun === run) return;
+      clearTimeout(settleT); clearTimeout(idleT);
+      activeRun = run;
+      runner.dataset.s = "run";
+      runner.querySelector(".sr").textContent = "Running the query";
     }
-    busyN = Math.max(0, busyN - 1);
-    if (busyN > 0) return;
-    var tok = ++releaseTok, t0 = performance.now();
-    (function waitForStage() {
-      if (tok !== releaseTok) return;                                           // a new run started: keep going
-      if (stageBusy() && performance.now() - t0 < 45000) { settleT = setTimeout(waitForStage, 120); return; }
-      finish();
-    })();
+    function stop() {
+      if (activeRun !== run) return;
+      clearTimeout(settleT); clearTimeout(idleT);
+      activeRun = null;
+      toIdle(runner);
+    }
     function finish() {
-      if (reduced()) { settleT = setTimeout(function () { if (tok === releaseTok) toIdle(r); }, Math.max(0, 500 - (performance.now() - startedAt))); return; }
-      var bob = r.querySelector(".rn-bob"), done = false;
-      function settle(ev) {
-        if (ev && ev.target !== bob) return;      // the wing and feet iterate faster and bubble up
-        if (done) return; done = true; bob.removeEventListener("animationiteration", settle);
-        clearTimeout(settleT); if (tok !== releaseTok) return; r.dataset.s = "settle"; idleT = setTimeout(function () { toIdle(r); }, 700);
-      }
-      bob.addEventListener("animationiteration", settle);
-      settleT = setTimeout(settle, 700);
+      if (activeRun !== run) return;
+      if (reduced()) { stop(); return; }
+      // The stage calls finish after its final frame (or when skipped). Only the
+      // minimum run cycle and the owl's own settling pose use timers.
+      settleT = setTimeout(function () {
+        runner.dataset.s = "settle";
+        idleT = setTimeout(stop, 700);
+      }, Math.max(0, startedAt + 1200 - performance.now()));
     }
+    show();
+    return run;
   }
 
   /* ---------- a story card is one thing in the stage: it steps aside when you ask something else ---------- */
@@ -385,14 +382,15 @@ window.UX = (function () {
     btns.forEach(function (b) { b.addEventListener("click", function () { choose(b.dataset.pick); }); });
     function choose(pick) {
       btns.forEach(function (b) { b.disabled = true; b.setAttribute("aria-pressed", String(b.dataset.pick === pick)); });
-      out.textContent = ""; out.appendChild(el("p", "an-wait", "Comparing both lists on the engine…")); busy(true);
+      out.textContent = ""; out.appendChild(el("p", "an-wait", "Comparing both lists on the engine…")); var motion = beginRun();
       loadDecision().then(function (d) {
         return fetch("/api/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: DECISION_DSL, decks: [{ name: "andrew_worlds", text: d.deck.text, label: d.deck.label, note: d.deck.note }], deckChoices: ["andrew_worlds"] }) })
           .then(function (r) { return r.json(); }).then(function (res) { return { res: res, d: d }; });
       }).then(function (x) {
-        busy(false); btns.forEach(function (b) { b.disabled = false; });
+        btns.forEach(function (b) { b.disabled = false; });
         var res = x.res;
-        if (!res.ok) { out.textContent = ""; out.appendChild(el("p", "an-wait bad", "The engine said: " + (res.message || res.error))); return; }
+        if (!res.ok || res.result.status === "error") { motion.stop(); out.textContent = ""; out.appendChild(el("p", "an-wait bad", "The engine said: " + (res.message || res.error || res.result.message))); return; }
+        motion.finish();
         var by = {}; ((res.result.rows || [[]])[0]).forEach(function (c) { by[c.var] = c; });
         var est = parseEstimates(res.result.output || ""), eCut = est[0] || {}, eKeep = est[1] || {};
         var rows = [
@@ -419,11 +417,11 @@ window.UX = (function () {
           if (!ok && window.__lab && window.__lab.setQuery) window.__lab.setQuery(DECISION_DSL);
           q.dispatchEvent(new Event("input", { bubbles: true })); q.setSelectionRange(q.value.length, q.value.length);
         });
-      }).catch(function () { busy(false); btns.forEach(function (b) { b.disabled = false; }); out.textContent = ""; out.appendChild(el("p", "an-wait bad", "The local engine did not answer.")); });
+      }).catch(function () { motion.stop(); btns.forEach(function (b) { b.disabled = false; }); out.textContent = ""; out.appendChild(el("p", "an-wait bad", "The local engine did not answer.")); });
     }
     return sec;
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
-  return { decisionInto: decisionInto, closeStart: closeStart, arrive: arrive, busy: busy, runStart: runStart, roomChanged: roomChanged, inView: inView, reveal: reveal, hold: hold, deckMarks: deckMarks, dir: DIR };
+  return { decisionInto: decisionInto, closeStart: closeStart, arrive: arrive, beginRun: beginRun, runStart: runStart, roomChanged: roomChanged, inView: inView, reveal: reveal, hold: hold, deckMarks: deckMarks, dir: DIR };
 })();

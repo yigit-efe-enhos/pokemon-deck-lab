@@ -85,18 +85,14 @@
       </details>
       <p class="empty" id="empty">Or type a question below. Change the deck or the card inside the answer to see what that one change does.</p>
         <ol class="transcript" id="transcript" aria-label="Transcript"></ol>
-      <div class="ex-ctx" id="ex-ctx" hidden>
-        <p class="ex-ctx-q"><span class="ex-ctx-k">From an example</span><span id="ex-ctx-q"></span><button type="button" class="ex-ctx-x" id="ex-ctx-x" aria-label="Dismiss the example note">✕</button></p>
-        <p class="ex-ctx-how">The query below is yours now. Change anything in it, then Run. Shift+Enter starts a new line.</p>
-        <p class="ex-ctx-note" id="ex-ctx-note"></p>
-      </div>
     </div>
     <div class="composer" id="composer">
+      <p class="example-deck-warning" id="example-deck-warning" hidden></p>
       <form class="prompt" id="prompt-form" autocomplete="off">
         <label for="q" class="pre">?-</label>
         <div class="q-editor">
           <div id="q-highlight" aria-hidden="true"></div>
-          <textarea id="q" rows="1" spellcheck="false" autocapitalize="off" aria-label="Query" aria-describedby="keys"></textarea>
+          <textarea id="q" rows="1" spellcheck="false" autocapitalize="off" aria-label="Query" aria-describedby="keys example-deck-warning"></textarea>
         </div>
         <button type="button" class="exbtn" id="ex-open" hidden>Examples</button>
         <button type="submit" class="run" id="run" disabled>Run <kbd>⏎</kbd></button>
