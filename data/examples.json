@@ -7,7 +7,7 @@
  "verifiedWith": {
   "catalog": "English international Standard snapshot, 2026-11-28, except the explicitly labeled slice recipe.",
   "racket": "9.3 CS",
-  "workspaceRoute": "Called ui/workspace/server.py api_explain for each workspace entry, which invokes bin/pdl explain, the browser endpoint’s evaluation path.",
+  "workspaceRoute": "Ran each workspace entry through the browser server’s api_explain handler, which invokes bin/pdl explain.",
   "terminalRoute": "Fed each CLI recipe on stdin to bin/pdl repl with its declared catalog.",
   "notes": "Lean comparison was disabled for the handoff replay. The Racket evaluator supplied the exact values and simulation output.",
   "references": [

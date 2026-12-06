@@ -8,15 +8,15 @@ For the browser controls, runnable examples and a table of every DSL keyword, se
 
 ## Start the browser
 
-From the repository root, launch the conversation UI (Direction B).
+From the repository root, launch the workspace.
 
 ```sh
 ./ui/direction-b/open.sh
 ```
 
-The launcher prints the local URL and opens it in your browser. Look for **Chats** and **New chat**. To open the baseline workspace, run `./ui/workspace/open.sh`. Each launcher reuses a server only after verifying its checkout and UI. Direction B prefers port 4733 and the baseline workspace prefers 4720. If another service has the preferred port, Deck Lab starts on an available port and leaves that service running.
+The launcher opens the workspace and prints its local URL. It prefers port 4733 and checks the server’s checkout and UI before reusing it. If another service occupies that port, the workspace starts on an available port.
 
-You’ll need Racket, Make and Python 3.8 or newer. The launchers look for a working interpreter if the default `python3` cannot run the server. To select an interpreter explicitly, set `PYTHON` to its executable path, for example `PYTHON=/usr/bin/python3 ./ui/direction-b/open.sh` on macOS.
+You’ll need Racket, Make and Python 3.8 or newer. The launcher looks for a working interpreter. To select one explicitly, set `PYTHON` to its executable path, for example `PYTHON=/usr/bin/python3 ./ui/direction-b/open.sh` on macOS.
 
 On a fresh checkout, opening-hand and Prize odds work immediately and show **Lean check unavailable** until you build the optional checker. With elan installed, run the following from the repository root, then rerun the question to see **Checked by Lean** when the checker agrees. The first build needs the pinned dependencies. [Lean setup](lean/README.md)
 
@@ -36,7 +36,7 @@ For the test suites, put Python 3.9 or newer on your `PATH` as `python3`. The
 launcher can fall back to a different interpreter, but `make test` and several
 browser suites invoke `python3` directly. On macOS, if `/usr/bin/python3 --version`
 shows 3.9 or newer, `export PATH="/usr/bin:$PATH"` selects it for your test shell.
-The [Direction B test commands](ui/direction-b/README.md#run-the-test-suites) cover HTTP and the browser.
+The [workspace test commands](ui/direction-b/README.md#run-the-test-suites) cover HTTP and the browser.
 
 ## Your own Standard deck
 

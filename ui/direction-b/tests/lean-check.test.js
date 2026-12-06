@@ -1,6 +1,6 @@
 // Browser checks for the Lean check presentation, against real workspace servers.
 // Starts its own servers: the real checker, two deliberately wrong checkers, and a missing one.
-// Usage: node ui/workspace/tests/lean-check.test.js   (PLAYWRIGHT=/path/to/playwright if not installed locally)
+// Usage: node ui/direction-b/tests/lean-check.test.js   (PLAYWRIGHT=/path/to/playwright if not installed locally)
 // Needs: `make` and `cd lean && lake build opening-eval`.
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const { spawn, execSync } = require('child_process');

@@ -1,4 +1,4 @@
-"""Open the Deck Lab server for this UI and checkout. Called by the two open.sh scripts."""
+"""Open the Deck Lab server for this checkout."""
 import fcntl
 import http.client
 import json
@@ -53,7 +53,7 @@ def start(ui_dir, preferred, log_path):
 
 
 def launch(ui_dir):
-    setting = os.environ.get("PORT", "4733" if ui_dir.name == "direction-b" else "4720")
+    setting = os.environ.get("PORT", "4733")
     try:
         preferred = int(setting)
     except ValueError:

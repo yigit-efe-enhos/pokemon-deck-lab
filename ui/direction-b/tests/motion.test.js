@@ -1,6 +1,6 @@
 // Browser checks for the "Animate explanations" switch: device default, persistence, both modes,
 // turning it off mid-introduction and back on. Starts its own server (real Lean checker).
-// Usage: node ui/workspace/tests/motion.test.js   (PLAYWRIGHT=/path/to/playwright if not installed locally)
+// Usage: node ui/direction-b/tests/motion.test.js   (PLAYWRIGHT=/path/to/playwright if not installed locally)
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const { spawn } = require('child_process');
 const net = require('net'), path = require('path');

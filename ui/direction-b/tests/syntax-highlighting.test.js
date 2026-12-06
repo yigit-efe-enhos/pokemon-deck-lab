@@ -1,4 +1,4 @@
-// Run with `node ui/workspace/tests/syntax-highlighting.test.js [baseURL]`.
+// Run with `node ui/direction-b/tests/syntax-highlighting.test.js [baseURL]`.
 // PLAYWRIGHT and PYTHON can point to local executables or installations.
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');

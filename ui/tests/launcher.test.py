@@ -52,14 +52,11 @@ class LauncherTest(unittest.TestCase):
     def checkout(self, name):
         root = self.tmp / name
         (root / "src" / "compiled").mkdir(parents=True)  # Only serving HTTP is under test.
-        (root / "ui").mkdir()
-        for file in ("open-ui.sh", "launch.py"):
-            shutil.copy2(UI / file, root / "ui" / file)
-        for ui in ("direction-b", "workspace"):
-            dest = root / "ui" / ui
-            dest.mkdir()
-            for file in ("open.sh", "server.py", "index.html"):
-                shutil.copy2(UI / ui / file, dest)
+        dest = root / "ui" / "direction-b"
+        dest.mkdir(parents=True)
+        shutil.copy2(UI / "launch.py", dest.parent)
+        for file in ("open.sh", "server.py", "index.html"):
+            shutil.copy2(UI / "direction-b" / file, dest)
         return root
 
     def launch(self, root, ui, port):
@@ -86,6 +83,10 @@ class LauncherTest(unittest.TestCase):
         with socket.socket() as socket_for_port:
             socket_for_port.bind(("127.0.0.1", 0))
             port = socket_for_port.getsockname()[1]
+        # Simulate another UI running in this checkout without keeping a second frontend.
+        foreign = first / "ui" / "foreign-fixture"
+        shutil.copytree(first / "ui" / "direction-b", foreign)
+        (foreign / "index.html").write_text("<title>Foreign UI</title>")
         original = self.launch(first, "direction-b", port)
         self.assertEqual(original, f"http://127.0.0.1:{port}/")
         self.assertEqual(self.launch(first, "direction-b", port), original)
@@ -93,11 +94,11 @@ class LauncherTest(unittest.TestCase):
         other = self.launch(second, "direction-b", port)
         self.assertNotEqual(other, original)
         self.assertEqual(self.launch(second, "direction-b", port), other)
-        baseline = self.launch(first, "workspace", port)
-        self.assertEqual(len({original, other, baseline}), 3)
+        different_ui = self.launch(first, foreign.name, port)
+        self.assertEqual(len({original, other, different_ui}), 3)
         self.assert_serves(original, first, "direction-b")
         self.assert_serves(other, second, "direction-b")
-        self.assert_serves(baseline, first, "workspace")
+        self.assert_serves(different_ui, first, foreign.name)
         self.assertEqual(len(self.pids.read_text().splitlines()), 3)
 
     def test_broken_default_python_falls_back_quietly(self):
