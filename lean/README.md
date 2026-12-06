@@ -158,7 +158,7 @@ The proofs use Lean's standard `propext`, `Classical.choice`, and `Quot.sound`.
 
 ### Andrew's Worlds list
 
-These results exercise one real deck. Its 60 physical cards include 11 Basics and two Budew, both Basic. Import the list with `bin/pdl repl` from the repository root. The workspace regression compares its live resolved request with a captured fixture. A closed theorem, `Pokemon.Prize.Examples.andrewWorlds_bothBudew`, kernel-checks the exact answer for that fixture's typed printing rows. The fixture's JSON parsing and echo equality are build-time checks. [Deck list](../data/decks/andrew-hedrick-worlds-2026.txt) · [Closed example](Pokemon/PrizeExamples.lean) · [Workspace regression](../ui/workspace/tests/opening-check.test.py)
+These results exercise one real deck. Its 60 physical cards include 11 Basics and two Budew, both Basic. Import the list with `bin/pdl repl` from the repository root. The workspace regression compares its live resolved request with a captured fixture. A closed theorem, `Pokemon.Prize.Examples.andrewWorlds_bothBudew`, kernel-checks the exact answer for that fixture's typed printing rows. The fixture's JSON parsing and echo equality are build-time checks. [Deck list](../data/decks/andrew-hedrick-worlds-2026.txt) · [Closed example](Pokemon/PrizeExamples.lean) · [Workspace regression](../ui/direction-b/tests/opening-check.test.py)
 
 ```text
 import(andrew_worlds, 'data/decks/andrew-hedrick-worlds-2026.txt').

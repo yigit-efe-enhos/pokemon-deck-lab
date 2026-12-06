@@ -1,6 +1,6 @@
 // Browser journey for the two ways in and the deck dropdown: someone who brought their own deck, and
 // someone exploring the example decks. Starts its own server (real Lean checker).
-// Usage: node ui/workspace/tests/decks.test.js   (PLAYWRIGHT=/path/to/playwright if not installed locally)
+// Usage: node ui/direction-b/tests/decks.test.js   (PLAYWRIGHT=/path/to/playwright if not installed locally)
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const { spawn, execFileSync } = require('child_process');
 const net = require('net'), fs = require('fs'), os = require('os'), path = require('path');

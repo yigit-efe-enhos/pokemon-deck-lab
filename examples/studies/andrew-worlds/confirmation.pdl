@@ -3,7 +3,7 @@
 % racket examples/studies/andrew-worlds/summary.rkt 100000 76285 74412 71986
 % The counts are for 2, 3 and 4 Dragapult ex, in that order.
 % Inputs are Andrew's published Worlds deck and two one-card swaps.
-import(worlds, 'examples/studies/andrew-worlds/andrew-hedrick-worlds-2026.txt').
+import(worlds, 'data/decks/andrew-hedrick-worlds-2026.txt').
 finalize(worlds).
 copy(worlds, two_four).
 remove(two_four, 1, dragapult_ex).

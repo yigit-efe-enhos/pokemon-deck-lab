@@ -216,7 +216,7 @@
       checked = st; checkedFor = sent; issues = st.issues || []; rowNotes = st.notes || []; paintLines(); paintIssues(st); paintMine();
     }).catch(function () {
       if (!current()) return;
-      issuesEl.textContent = "The local engine server is not answering. Reopen it with ui/workspace/open.sh.";
+      issuesEl.textContent = "The local engine server is not answering. Reopen it with ui/direction-b/open.sh.";
     });
   }
   function nameProblem() {

@@ -1,9 +1,9 @@
 // Deck identity and result labels, through the running browser (needs a running server and Playwright).
-// Usage: node ui/workspace/tests/identity.test.js [baseURL]
+// Usage: node ui/direction-b/tests/identity.test.js [baseURL]
 //   PLAYWRIGHT=/path/to/playwright-core  CHROME=/path/to/chrome  if Playwright's own browser is not installed.
 // The Lean comparison is optional here: nothing below depends on a Lean binary being present.
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
-const URL = process.argv[2] || 'http://127.0.0.1:4720/';
+const URL = process.argv[2] || 'http://127.0.0.1:4733/';
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  -> ' + JSON.stringify(info))); if (!ok) fails++; }
 const gcd = (a, b) => (b === 0n ? a : gcd(b, a % b));

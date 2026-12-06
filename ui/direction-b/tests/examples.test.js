@@ -1,7 +1,7 @@
 // Browser checks for the Insert example picker: what it shows, what it inserts, the deck it uses, the
 // recipes it copies, and a rerun of all 24 workspace examples through the real UI against the results
 // recorded when they were first executed. Starts its own server (real Lean checker).
-// Usage: node ui/workspace/tests/examples.test.js   (PLAYWRIGHT=/path/to/playwright if not installed locally)
+// Usage: node ui/direction-b/tests/examples.test.js   (PLAYWRIGHT=/path/to/playwright if not installed locally)
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const { spawn, execFileSync } = require('child_process');
 const net = require('net'), fs = require('fs'), os = require('os'), path = require('path');

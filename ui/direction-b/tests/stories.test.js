@@ -1,6 +1,6 @@
 // Browser journey for the first-run experience: pick a moment, run its question, browse and select
 // alternatives, then try it on the player's own list and confirm that list survives.
-// Starts its own server (real Lean checker).  Usage: node ui/workspace/tests/stories.test.js
+// Starts its own server (real Lean checker).  Usage: node ui/direction-b/tests/stories.test.js
 // (PLAYWRIGHT=/path/to/playwright if not installed locally). Needs `make` and the built checker.
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const { spawn, execFileSync } = require('child_process');

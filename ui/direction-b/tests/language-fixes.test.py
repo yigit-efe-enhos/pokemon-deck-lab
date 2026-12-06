@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CLI and workspace regressions for exact numeric joins and partial constraints.
 
-Run from the repository root with `python3 ui/workspace/tests/language-fixes.test.py`.
+Run from the repository root with `python3 ui/direction-b/tests/language-fixes.test.py`.
 PDL_LANGUAGE_FIX_ARTIFACTS optionally saves public CLI and HTTP replies.
 """
 
