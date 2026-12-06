@@ -14,12 +14,6 @@ I play Pokémon TCG obsessively and attend World Championship almost every year 
 
 [Watch the narrated demo (7:46)](docs/media/deck-lab-demo.mp4)
 
-## Why would I cut the Pokémon I’m trying to play?
-
-Andrew Hedrick played three Dragapult ex and three Ultra Ball at Worlds. I took out one Dragapult for a fourth Ultra Ball. With the same policy, going first against a quiet opponent, that **raised** the chance of having Dragapult ex in play at the end of turn three from **74.412% to 76.285%** over 100,000 games per list. [Andrew’s list](https://limitlesstcg.com/tournaments/515/decklists) · [My experiment](examples/studies/andrew-worlds/confirmation.pdl) · [Results](examples/studies/andrew-worlds/confirmation-output.txt)
-
-Why might that happen? If I have Dreepy on the board and Dragapult in my hand, the card I need is Drakloak, the evolution in between. Ultra Ball can find it. Would I still want four Ultra Ball if your Budew stops me from playing Items? I can still draw Drakloak. I can also draw Ultra Ball and be stuck holding it. That’s the part I haven’t measured.
-
 ## Run it!
 
 ```sh
