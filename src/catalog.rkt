@@ -1,8 +1,6 @@
 #lang racket/base
 ;; Dated catalog slice: only the cards in the Riley Louisville list.
-;; Hand-transcribed from MASTER_PROPOSAL.md section 3. Printings are pinned only
-;; where the proposal's source links name one; the rest are #f (unpinned).
-;; Printings are the ones in Riley's winning list (Limitless, Louisville). HP,
+;; The list and exported printing codes are in data/riley.txt (Limitless, Louisville). HP,
 ;; attack and evolution data were first typed from memory and then checked against
 ;; the pinned PokemonTCG/pokemon-tcg-data snapshot (2026-11-29); the one correction
 ;; was Dunsparce HP 70 -> 60, which does not change any result (it stays
@@ -39,7 +37,7 @@
   #:transparent)
 
 (define catalog-date "2026-11-28")
-(define catalog-source "MASTER_PROPOSAL.md section 3 (Riley McKay, Louisville, October 2026)")
+(define catalog-source "Riley McKay, Louisville, October 2026 (data/riley.txt; https://limitlesstcg.com/tournaments/581/decklists)")
 
 (define (mk id name cat stage sub [printing #f]
             #:hp [hp #f] #:rulebox [rb #f] #:from [from #f] #:attacks [atk '()]
@@ -50,7 +48,7 @@
         (values #f #f)))
   (card id id name cat stage sub printing catalog-source 'unmodeled
         hp rb from atk et #f tags code num #f 'legal '() #f #f
-        "Riley slice printing (every slice card is treated as eligible)" #f "MASTER_PROPOSAL.md section 3"
+        "Riley slice printing (every slice card is treated as eligible)" #f catalog-source
         "not recorded in the slice" "2026-11-28"))
 
 (define base-cards

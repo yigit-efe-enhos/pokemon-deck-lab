@@ -4,7 +4,7 @@ Ask exact questions about a 60-card list: "going second, how often is Budew in
 play after my first turn, and how much of that is the fourth Lillie's
 Determination?" Deck queries run locally using Racket (tested with v9.3 CS).
 
-New to Deck Lab? Paste Riley’s list, ask about Budew and try a one-card swap in [Using Deck Lab](ui/direction-b/USING_DECK_LAB.md).
+For the browser controls, runnable examples and a table of every DSL keyword, see [Using Deck Lab](ui/direction-b/USING_DECK_LAB.md).
 
 ## Start the browser
 

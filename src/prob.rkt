@@ -1,5 +1,5 @@
 #lang racket/base
-;; Exact opening-hand probabilities (sections 4-5 of the proposal), as rationals.
+;; Exact opening-hand probabilities, as rationals.
 ;; Hand size is a parameter only so tests can compare against a brute-force
 ;; labeled-card oracle on toy sizes; the REPL never changes it.
 (require "errors.rkt")

@@ -57,7 +57,7 @@
   (check-equal? (deck-count (deck-add (empty-draft 'd) 7 'fire_energy) 'fire_energy) 7))
 
 ;; ---- exact fractions ----------------------------------------------------
-(test-case "raw and kept seven for two Budew match the proposal"
+(test-case "raw and kept seven for two Budew on Riley’s list"
   (check-equal? (raw-seven-prob 60 2) 196/885)
   (check-equal? (kept-seven-prob 60 2 11 #t) 80997/284381)
   (check-equal? (format-percent 196/885) "22.146893%")

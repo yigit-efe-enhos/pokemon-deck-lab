@@ -56,7 +56,7 @@
   (check-equal? (length (regexp-match* #rx"28.481861%" out)) 2)
   (check-equal? (length (regexp-match* #rx"60.764848%" out)) 2))
 
-(test-case "disjoint first-success routes sum to the total and match the proposal"
+(test-case "disjoint first-success routes sum to the total and isolate the effect of the fourth Lillie"
   (define r (exact (final-deck 'riley) 'on_the_draw "in_play(budew)" "reach_basic(budew)"))
   (define routes (xres-routes r))
   (check-equal? (apply + (map cdr routes)) (xres-prob r))
@@ -80,7 +80,7 @@
   (has #rx"P = [0-9]+/[0-9]+  \\(92.547369%\\)" out))
 
 ;; ---- independent counting argument for the full-size benchmark -------------------
-;; Proposal section 6: group the first seven and the turn draw as an unordered eight.
+;; Group the first seven and the turn draw as an unordered eight.
 (define (counting-going-second L #:seat [seat 'second])
   (define R (- 60 2 4 L 9))
   (define keep (- 1 (/ (c 49 7) (c 60 7))))
