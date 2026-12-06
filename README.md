@@ -1,8 +1,8 @@
 # Pokémon Deck Lab
 
-I qualified for Worlds and I still sit there thinking, “Please, anything except another Energy.” Easy to call that bad luck. But I picked the sixty cards I brought, and I picked what to search for last turn. How much of what I’m calling luck did I actually choose?
+I qualify for Pokemon TCG Worlds frequently and I like complaining about my card draws. Easy to call that bad luck. But I picked the sixty cards I brought + I picked how my deck thins through the game. How much of what I’m calling luck did I actually choose?
 
-Deck Lab is a domain-specific language for asking that question. Give it a deck, a strategy, and something you want to happen. Then change one of them and see what it costs you. My favorite result so far? **I took a Dragapult ex out of a deck and got Dragapult ex into play more often.**
+Deck Lab is a domain-specific language for asking that question. Give it a deck, a strategy and something you want to happen. Then change one of them and see what it costs you. 
 
 <video controls src="docs/media/deck-lab-demo.mp4"></video>
 
@@ -10,7 +10,7 @@ Deck Lab is a domain-specific language for asking that question. Give it a deck,
 
 ## Why a language? Why would I want an agent writing it?
 
-I’ll be honest, the syntax is heavy. I meant for a player to tell an agent what they want and have the agent write the query. You can write it yourself, of course. What I care about is what happens *after* the agent hands you the code.
+The syntax is heavy. I meant for a player to tell an agent what they want and have the agent write the query. You can write it yourself, of course. What I care about is what happens *after* the agent hands you the code.
 
 **(1) I can tell what question actually ran.** Say I ask, “What are the odds both my Budew are stuck in my Prize cards?” Six cards get set aside as Prizes at the start of the game. Here’s the whole query for Andrew’s Worlds list:
 
