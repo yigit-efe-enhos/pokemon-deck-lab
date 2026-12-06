@@ -1,56 +1,36 @@
 # Pokémon Deck Lab
 
-I qualify for Pokemon TCG Worlds frequently and I like complaining about my card draws. Easy to call that bad luck. But I picked the sixty cards I brought + I picked how my deck thins through the game. How much of what I’m calling luck did I actually choose?
+I play Pokémon TCG obsessively and attend World Championship almost every year and my competitive edge has always been math. How likely am I to draw Dragapult ex? Given a deck list that’s a counting question. How likely am I to *get Dragapult ex into play by turn three*? Now it matters (1) what I search for (2) which cards I’m willing to discard (3) in what order I play them (4) what my opponent does (5) what I prized (6) other factors. Its unimaginable (for now) to calculate all but **Deck Lab** serves as a heathy simplification. It is a domain specific language (DSL) where one can (1) write down their deck (2) their strategy (referred to as policy througout), change one and ask what happens to the odds of achieving a certain game state.
 
-Deck Lab is a domain-specific language for asking that question. Give it a deck, a strategy and something you want to happen. Then change one of them and see what it costs you. 
+**The syntax is heavy. I expect a Pokémon TCG player to describe their strategy + deck to an agent and have the agent write the program.** Of course they can choose to write their own code if they so please. There are three reasons I still want a language in the middle:
 
-<video controls src="docs/media/deck-lab-demo.mp4"></video>
+**(1) I can see what the agent asked:** Take `prob(andrew_worlds, prizes, exactly(2, budew), P).` The UI connects each term to the English question it produces. Did I mean *exactly two* Budew in my six Prize cards? Click the `2`, change it to `1`, and watch the sentence and the answer change together.
 
-[Watch the narrated demo (7 min 46 s)](docs/media/deck-lab-demo.mp4)
+**(2) The engine has a lot of math baked in:** The agent (assisted by the human) specifies (in code) when to play a certain item card, the order of discards, which Pokémon to search for and more. Deck Lab executes that policy. The agent never has to invent a probability or write its own simulator.
 
-## Why a language? Why would I want an agent writing it?
+**(3) I can promise certain gurantees:** The deck checker catches errors like a fifth Ultra Ball. For supported draw queries I proved in Lean that the checker returns the fraction of physical hands satisfying the decoded query. A second theorem covers named-card Prize counts after keeping an opening hand with a Basic Pokémon. Both assume accurate card data. Multi-turn results are simulation estimates and the deck checks cover only the tournament rules in the catalog. [Hand theorem](lean/Pokemon/HandSourceSound.lean#L67) · [Prize theorem](lean/Pokemon/PrizeName.lean#L30)
 
-The syntax is heavy. I meant for a player to tell an agent what they want and have the agent write the query. You can write it yourself, of course. What I care about is what happens *after* the agent hands you the code.
+[![Deck Lab turns a Budew query into English, then reruns it when the count changes](docs/media/deck-lab-preview.gif)](docs/media/deck-lab-demo.mp4)
 
-**(1) I can tell what question actually ran.** Say I ask, “What are the odds both my Budew are stuck in my Prize cards?” Six cards get set aside as Prizes at the start of the game. Here’s the whole query for Andrew’s Worlds list:
+[Watch the narrated demo (7:46)](docs/media/deck-lab-demo.mp4)
 
-```prolog
-prob(andrew_worlds, prizes, exactly(2, budew), P).
-```
+## Why would I cut the Pokémon I’m trying to play?
 
-Deck Lab draws arrows from the terms to the English sentence it constructed from them. I can see the deck, the six Prizes, and the word *exactly*. Click the 2 and change it to 1. The question still makes sense, the English changes, and I get a different answer. A perfectly valid program can answer the wrong question. Reading it back is how I catch that.
+Andrew Hedrick played three Dragapult ex and three Ultra Ball at Worlds. I took out one Dragapult for a fourth Ultra Ball. With the same policy, going first against a quiet opponent, that **raised** the chance of having Dragapult ex in play at the end of turn three from **74.412% to 76.285%** over 100,000 games per list. [Andrew’s list](https://limitlesstcg.com/tournaments/515/decklists) · [My experiment](examples/studies/andrew-worlds/confirmation.pdl) · [Results](examples/studies/andrew-worlds/confirmation-output.txt)
 
-**(2) The agent writes down my strategy. Deck Lab does the math.** Drawing a Dragapult is a counting question. Getting one *into play* is more interesting. Say I already have Dragapult ex and Dreepy, but I’m missing Drakloak, the evolution in between. An Ultra Ball can find Drakloak. Which two cards am I willing to discard to pay for it? What should I try first? Those are decisions I put in the pilot. The engine follows the policy, counts supported events exactly or runs a seeded simulation, and reports the result. The agent never needs to calculate a probability or write a one-off simulator.
+Why might that happen? If I have Dreepy on the board and Dragapult in my hand, the card I need is Drakloak, the evolution in between. Ultra Ball can find it. Would I still want four Ultra Ball if your Budew stops me from playing Items? I can still draw Drakloak. I can also draw Ultra Ball and be stuck holding it. That’s the part I haven’t measured.
 
-**(3) I can ask what justifies the answer.** Try adding two Ultra Ball to a list that already has three. The deck still has sixty cards if I cut two others, but five Ultra Ball breaks the copy limit. The importer checks rules like deck size, Basic Pokémon, copy limits and supported printing eligibility. The pinned catalog leaves some bans and tournament eligibility dates unresolved, so passing these checks alone cannot certify a deck for a particular tournament.
-
-There’s a separate guarantee for the math. For supported draw conditions on a resolved deck, I proved in Lean that the checker’s exact fraction counts the physical hands satisfying the condition under a uniform draw without replacement. A Crushing Hammer can count as both the named card and one of the Items in that same hand. A second theorem handles named-card Prize counts after a kept seven containing a Basic. That first Budew query gives **1525380/195938509**, about **0.78%**. The live badge checks agreement on the request and the exact answer. The proofs assume the supplied card data is accurate. Multi-turn simulations report estimates and uncertainty. [Hand theorem](lean/Pokemon/HandSourceSound.lean#L67) · [Prize theorem](lean/Pokemon/PrizeName.lean#L30)
-
-## So why did cutting a Dragapult help?
-
-Andrew Hedrick played three Dragapult ex and three Ultra Ball. I tried all three splits below, going first against an opponent who lets my cards work. I kept the pilot fixed and asked one question. Is a Dragapult ex in the Active Spot or on the Bench **at the end of my third turn**? Each row is 100,000 simulated games. These swaps are my experiment. [Andrew’s Worlds list](https://limitlesstcg.com/tournaments/515/decklists) · [His discussion of the list](https://www.youtube.com/watch?v=eeHvbC8bpXQ&t=673s)
-
-| Dragapult ex | Ultra Ball | Turn-three success |
-| ---: | ---: | ---: |
-| 3 | 3 | 74.412% |
-| 4 | 2 | 71.986% |
-| 2 | 4 | **76.285%** |
-
-The fourth Ultra Ball gained **1.873 percentage points** over Andrew’s list. The simultaneous 95% interval for that difference was **+1.22 to +2.53 points**. Open the [full report](examples/studies/andrew-worlds/confirmation-output.txt) to see what the pilot could do. Ultra Ball could fetch whichever evolution stage was missing. How much of the gain came specifically from finding Drakloak? That would take another experiment.
-
-You can [read and rerun the actual comparison](examples/studies/andrew-worlds/confirmation.pdl). From the repository root, run `./bin/pdl run examples/studies/andrew-worlds/confirmation.pdl`. The deck edits, pilot, turn limit, trials and seeds are all there.
-
-Would I register four Ultra Ball after seeing this? What if you hit me with Budew and I can’t play Items from my hand next turn? I can still draw Drakloak naturally. I can draw Ultra Ball too. I just can’t play it. That’s a different experiment, and it’s exactly the assumption I want a player to be able to spot.
-
-## Try it
-
-From the repository root, build Deck Lab and open its browser workspace.
+## Run it!
 
 ```sh
 make
 ./ui/direction-b/open.sh
 ```
 
-Select Andrew’s Worlds deck and paste the Budew query above. Or open **Examples** and switch to Riley’s deck. You can ask for every Basic Pokémon that appears in more than a quarter of kept opening hands, or for ten-card hands satisfying several conditions at once. A variable can stand for the card you’re looking for.
+To rerun all three Dragapult / Ultra Ball splits from the repository root:
 
-[Player guide](ui/direction-b/USING_DECK_LAB.md) · [Setup, CLI and language reference](README-technical.md)
+```sh
+./bin/pdl run examples/studies/andrew-worlds/confirmation.pdl
+```
+
+[Player guide](ui/direction-b/USING_DECK_LAB.md) · [Setup and language reference](README-technical.md)
