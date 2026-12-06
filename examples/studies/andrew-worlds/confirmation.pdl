@@ -1,0 +1,66 @@
+% From the repository root, run ./bin/pdl run examples/studies/andrew-worlds/confirmation.pdl
+% The archived run is in confirmation-output.txt. To reproduce its simultaneous 95% difference intervals, run
+% racket examples/studies/andrew-worlds/summary.rkt 100000 76285 74412 71986
+% The counts are for 2, 3 and 4 Dragapult ex, in that order.
+% Inputs are Andrew's published Worlds deck and two one-card swaps.
+import(worlds, 'examples/studies/andrew-worlds/andrew-hedrick-worlds-2026.txt').
+finalize(worlds).
+copy(worlds, two_four).
+remove(two_four, 1, dragapult_ex).
+add(two_four, 1, ultra_ball).
+finalize(two_four).
+copy(worlds, four_two).
+remove(four_two, 1, ultra_ball).
+add(four_two, 1, dragapult_ex).
+finalize(four_two).
+
+scenario(worlds_first, seat(first), opponent(quiet), bonus_draws(0), through(own_turn(3)),
+  effects(bench_from_hand, poffin, pad, ultra_ball, evolve, recon, lillie)).
+
+% Pay the two discards from hand before searching. Prefer Energy, then cards
+% this setup pilot does not play, then spent or progressively more valuable outs.
+procedure(ball_for(T),
+  try(ultra_ball(discard(prefer(basic_energy,
+    not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)),
+    buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)),
+    search(prefer(T))))).
+
+procedure(start_line,
+  try(bench_from_hand(dreepy)), try(bench_from_hand(dreepy)),
+  try(poffin(prefer(dreepy), limit(2))),
+  unless(in_play(dreepy), try(pad(prefer(dreepy))), try(bench_from_hand(dreepy))),
+  unless(in_play(dreepy), ball_for(dreepy), try(bench_from_hand(dreepy)))).
+
+procedure(use_recon, try(recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad)))).
+
+% Use held Drakloak and Pad to build a second line when possible. Reserve a
+% paid Ball for the first Drakloak or the final Dragapult. No later Dreepy
+% is needed since it could not reach Stage 2 by the deadline.
+procedure(build_middle,
+  try(evolve(drakloak)), try(evolve(drakloak)),
+  when(in_play(dreepy), try(pad(prefer(drakloak))), try(evolve(drakloak))),
+  unless(in_play(drakloak), ball_for(drakloak), try(evolve(drakloak))),
+  use_recon, try(evolve(drakloak)), use_recon).
+
+procedure(finish_line,
+  try(evolve(dragapult_ex)),
+  unless(in_play(dragapult_ex),
+    use_recon, try(evolve(dragapult_ex))),
+  unless(in_play(dragapult_ex),
+    when(in_play(dreepy), try(evolve(drakloak)),
+      when(in_play(dreepy), try(pad(prefer(drakloak))), try(evolve(drakloak)))),
+    use_recon, try(evolve(dragapult_ex))),
+  unless(in_play(dragapult_ex), ball_for(dragapult_ex), try(evolve(dragapult_ex)))).
+
+pilot(worlds_line,
+  setup(active(prefer(dreepy), otherwise(first_basic)), bench(none)),
+  turn(1, start_line),
+  turn(2, when(in_play(dreepy), build_middle,
+    unless(in_play(drakloak), try(lillie), build_middle))),
+  turn(3, when(in_play(drakloak), finish_line,
+    unless(in_play(dragapult_ex), try(lillie), finish_line)))).
+
+% Change the trial counts for a faster or more precise live demonstration.
+simulate(two_four, worlds_first, in_play(dragapult_ex), worlds_line, 100000, 201).
+simulate(worlds, worlds_first, in_play(dragapult_ex), worlds_line, 100000, 202).
+simulate(four_two, worlds_first, in_play(dragapult_ex), worlds_line, 100000, 203).

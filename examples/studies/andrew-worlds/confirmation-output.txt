@@ -1,0 +1,322 @@
+?- import(worlds, 'data/decks/andrew-hedrick-worlds-2026.txt').
+true.
+?- finalize(worlds).
+true.
+?- copy(worlds, two_four).
+true.
+?- remove(two_four, 1, dragapult_ex).
+true.
+?- add(two_four, 1, ultra_ball).
+true.
+?- finalize(two_four).
+true.
+?- copy(worlds, four_two).
+true.
+?- remove(four_two, 1, ultra_ball).
+true.
+?- add(four_two, 1, dragapult_ex).
+true.
+?- finalize(four_two).
+true.
+?- scenario(worlds_first, seat(first), opponent(quiet), bonus_draws(0), through(own_turn(3)),
+     effects(bench_from_hand, poffin, pad, ultra_ball, evolve, recon, lillie)).
+true.
+?- procedure(ball_for(T),
+     try(ultra_ball(discard(prefer(basic_energy,
+       not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)),
+       buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)),
+       search(prefer(T))))).
+true.
+?- procedure(start_line,
+     try(bench_from_hand(dreepy)), try(bench_from_hand(dreepy)),
+     try(poffin(prefer(dreepy), limit(2))),
+     unless(in_play(dreepy), try(pad(prefer(dreepy))), try(bench_from_hand(dreepy))),
+     unless(in_play(dreepy), ball_for(dreepy), try(bench_from_hand(dreepy)))).
+true.
+?- procedure(use_recon, try(recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad)))).
+true.
+?- procedure(build_middle,
+     try(evolve(drakloak)), try(evolve(drakloak)),
+     when(in_play(dreepy), try(pad(prefer(drakloak))), try(evolve(drakloak))),
+     unless(in_play(drakloak), ball_for(drakloak), try(evolve(drakloak))),
+     use_recon, try(evolve(drakloak)), use_recon).
+true.
+?- procedure(finish_line,
+     try(evolve(dragapult_ex)),
+     unless(in_play(dragapult_ex),
+       use_recon, try(evolve(dragapult_ex))),
+     unless(in_play(dragapult_ex),
+       when(in_play(dreepy), try(evolve(drakloak)),
+         when(in_play(dreepy), try(pad(prefer(drakloak))), try(evolve(drakloak)))),
+       use_recon, try(evolve(dragapult_ex))),
+     unless(in_play(dragapult_ex), ball_for(dragapult_ex), try(evolve(dragapult_ex)))).
+true.
+?- pilot(worlds_line,
+     setup(active(prefer(dreepy), otherwise(first_basic)), bench(none)),
+     turn(1, start_line),
+     turn(2, when(in_play(dreepy), build_middle,
+       unless(in_play(drakloak), try(lillie), build_middle))),
+     turn(3, when(in_play(drakloak), finish_line,
+       unless(in_play(dragapult_ex), try(lillie), finish_line)))).
+true.
+?- simulate(two_four, worlds_first, in_play(dragapult_ex), worlds_line, 100000, 201).
+ESTIMATE (seeded simulation on labeled cards; not an exact value)
+Question: P(in_play(dragapult_ex)) for each own turn 1..3, going first (on the play)
+Deck two_four (60 cards), kept seven, six hidden prizes, opponent quiet (no state-changing play)
+Scenario worlds_first: enabled actions: bench_from_hand, poffin, pad, ultra_ball, evolve, recon, lillie
+Pilot worlds_line (expanded; it reads only the hand and the board):
+    setup: Active = first of [dreepy] held, otherwise first_basic; Bench: nothing
+    own turn 1:
+        try bench_from_hand(dreepy)
+        try bench_from_hand(dreepy)
+        try poffin(prefer(dreepy), limit(2))
+        if not(in_play(dreepy)):
+            try pad(prefer(dreepy))
+            try bench_from_hand(dreepy)
+        if not(in_play(dreepy)):
+            try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(dreepy)))
+            try bench_from_hand(dreepy)
+    own turn 2:
+        if in_play(dreepy):
+            try evolve(drakloak)
+            try evolve(drakloak)
+            if in_play(dreepy):
+                try pad(prefer(drakloak))
+                try evolve(drakloak)
+            if not(in_play(drakloak)):
+                try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(drakloak)))
+                try evolve(drakloak)
+            try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+            try evolve(drakloak)
+            try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+            if not(in_play(drakloak)):
+                try lillie
+                try evolve(drakloak)
+                try evolve(drakloak)
+                if in_play(dreepy):
+                    try pad(prefer(drakloak))
+                    try evolve(drakloak)
+                if not(in_play(drakloak)):
+                    try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(drakloak)))
+                    try evolve(drakloak)
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                try evolve(drakloak)
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+    own turn 3:
+        if in_play(drakloak):
+            try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                if in_play(dreepy):
+                    try evolve(drakloak)
+                    if in_play(dreepy):
+                        try pad(prefer(drakloak))
+                        try evolve(drakloak)
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(dragapult_ex)))
+                try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                try lillie
+                try evolve(dragapult_ex)
+                if not(in_play(dragapult_ex)):
+                    try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                    try evolve(dragapult_ex)
+                if not(in_play(dragapult_ex)):
+                    if in_play(dreepy):
+                        try evolve(drakloak)
+                        if in_play(dreepy):
+                            try pad(prefer(drakloak))
+                            try evolve(drakloak)
+                    try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                    try evolve(dragapult_ex)
+                if not(in_play(dragapult_ex)):
+                    try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(dragapult_ex)))
+                    try evolve(dragapult_ex)
+Trials: 100000   seed: 201   interval: 95% Wilson
+Two measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some observed moment up to then. Observed moments: after setup, after each own-turn draw, after each completed action, after each individual Recon activation, and at turn end.
+    at end of turn 1: 0.0%   [0.0%, 0.004%]
+    ever reached by turn 1: 0.0%   [0.0%, 0.004%]
+    at end of turn 2: 0.0%   [0.0%, 0.004%]
+    ever reached by turn 2: 0.0%   [0.0%, 0.004%]
+    at end of turn 3: 76.285%   [76.02%, 76.548%]
+    ever reached by turn 3: 76.285%   [76.02%, 76.548%]
+Excluded effects that could matter (counted, drawn, prized, shuffled, never played): Crispin x2, Dudunsparce x1, Fezandipiti ex x1, Special Red Card x1, Unfair Stamp x1
+true.
+?- simulate(worlds, worlds_first, in_play(dragapult_ex), worlds_line, 100000, 202).
+ESTIMATE (seeded simulation on labeled cards; not an exact value)
+Question: P(in_play(dragapult_ex)) for each own turn 1..3, going first (on the play)
+Deck worlds (60 cards), kept seven, six hidden prizes, opponent quiet (no state-changing play)
+Scenario worlds_first: enabled actions: bench_from_hand, poffin, pad, ultra_ball, evolve, recon, lillie
+Pilot worlds_line (expanded; it reads only the hand and the board):
+    setup: Active = first of [dreepy] held, otherwise first_basic; Bench: nothing
+    own turn 1:
+        try bench_from_hand(dreepy)
+        try bench_from_hand(dreepy)
+        try poffin(prefer(dreepy), limit(2))
+        if not(in_play(dreepy)):
+            try pad(prefer(dreepy))
+            try bench_from_hand(dreepy)
+        if not(in_play(dreepy)):
+            try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(dreepy)))
+            try bench_from_hand(dreepy)
+    own turn 2:
+        if in_play(dreepy):
+            try evolve(drakloak)
+            try evolve(drakloak)
+            if in_play(dreepy):
+                try pad(prefer(drakloak))
+                try evolve(drakloak)
+            if not(in_play(drakloak)):
+                try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(drakloak)))
+                try evolve(drakloak)
+            try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+            try evolve(drakloak)
+            try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+            if not(in_play(drakloak)):
+                try lillie
+                try evolve(drakloak)
+                try evolve(drakloak)
+                if in_play(dreepy):
+                    try pad(prefer(drakloak))
+                    try evolve(drakloak)
+                if not(in_play(drakloak)):
+                    try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(drakloak)))
+                    try evolve(drakloak)
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                try evolve(drakloak)
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+    own turn 3:
+        if in_play(drakloak):
+            try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                if in_play(dreepy):
+                    try evolve(drakloak)
+                    if in_play(dreepy):
+                        try pad(prefer(drakloak))
+                        try evolve(drakloak)
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(dragapult_ex)))
+                try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                try lillie
+                try evolve(dragapult_ex)
+                if not(in_play(dragapult_ex)):
+                    try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                    try evolve(dragapult_ex)
+                if not(in_play(dragapult_ex)):
+                    if in_play(dreepy):
+                        try evolve(drakloak)
+                        if in_play(dreepy):
+                            try pad(prefer(drakloak))
+                            try evolve(drakloak)
+                    try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                    try evolve(dragapult_ex)
+                if not(in_play(dragapult_ex)):
+                    try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(dragapult_ex)))
+                    try evolve(dragapult_ex)
+Trials: 100000   seed: 202   interval: 95% Wilson
+Two measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some observed moment up to then. Observed moments: after setup, after each own-turn draw, after each completed action, after each individual Recon activation, and at turn end.
+    at end of turn 1: 0.0%   [0.0%, 0.004%]
+    ever reached by turn 1: 0.0%   [0.0%, 0.004%]
+    at end of turn 2: 0.0%   [0.0%, 0.004%]
+    ever reached by turn 2: 0.0%   [0.0%, 0.004%]
+    at end of turn 3: 74.412%   [74.141%, 74.682%]
+    ever reached by turn 3: 74.412%   [74.141%, 74.682%]
+Excluded effects that could matter (counted, drawn, prized, shuffled, never played): Crispin x2, Dudunsparce x1, Fezandipiti ex x1, Special Red Card x1, Unfair Stamp x1
+true.
+?- simulate(four_two, worlds_first, in_play(dragapult_ex), worlds_line, 100000, 203).
+ESTIMATE (seeded simulation on labeled cards; not an exact value)
+Question: P(in_play(dragapult_ex)) for each own turn 1..3, going first (on the play)
+Deck four_two (60 cards), kept seven, six hidden prizes, opponent quiet (no state-changing play)
+Scenario worlds_first: enabled actions: bench_from_hand, poffin, pad, ultra_ball, evolve, recon, lillie
+Pilot worlds_line (expanded; it reads only the hand and the board):
+    setup: Active = first of [dreepy] held, otherwise first_basic; Bench: nothing
+    own turn 1:
+        try bench_from_hand(dreepy)
+        try bench_from_hand(dreepy)
+        try poffin(prefer(dreepy), limit(2))
+        if not(in_play(dreepy)):
+            try pad(prefer(dreepy))
+            try bench_from_hand(dreepy)
+        if not(in_play(dreepy)):
+            try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(dreepy)))
+            try bench_from_hand(dreepy)
+    own turn 2:
+        if in_play(dreepy):
+            try evolve(drakloak)
+            try evolve(drakloak)
+            if in_play(dreepy):
+                try pad(prefer(drakloak))
+                try evolve(drakloak)
+            if not(in_play(drakloak)):
+                try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(drakloak)))
+                try evolve(drakloak)
+            try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+            try evolve(drakloak)
+            try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+            if not(in_play(drakloak)):
+                try lillie
+                try evolve(drakloak)
+                try evolve(drakloak)
+                if in_play(dreepy):
+                    try pad(prefer(drakloak))
+                    try evolve(drakloak)
+                if not(in_play(drakloak)):
+                    try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(drakloak)))
+                    try evolve(drakloak)
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                try evolve(drakloak)
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+    own turn 3:
+        if in_play(drakloak):
+            try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                if in_play(dreepy):
+                    try evolve(drakloak)
+                    if in_play(dreepy):
+                        try pad(prefer(drakloak))
+                        try evolve(drakloak)
+                try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(dragapult_ex)))
+                try evolve(dragapult_ex)
+            if not(in_play(dragapult_ex)):
+                try lillie
+                try evolve(dragapult_ex)
+                if not(in_play(dragapult_ex)):
+                    try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                    try evolve(dragapult_ex)
+                if not(in_play(dragapult_ex)):
+                    if in_play(dreepy):
+                        try evolve(drakloak)
+                        if in_play(dreepy):
+                            try pad(prefer(drakloak))
+                            try evolve(drakloak)
+                    try recon(prefer(dragapult_ex, ultra_ball, lillies_determination, drakloak, poke_pad))
+                    try evolve(dragapult_ex)
+                if not(in_play(dragapult_ex)):
+                    try ultra_ball(discard(prefer(basic_energy, not(or(dreepy, drakloak, dragapult_ex, buddy_buddy_poffin, poke_pad, ultra_ball, lillies_determination)), buddy_buddy_poffin, dreepy, poke_pad, drakloak, ultra_ball, lillies_determination, dragapult_ex)), search(prefer(dragapult_ex)))
+                    try evolve(dragapult_ex)
+Trials: 100000   seed: 203   interval: 95% Wilson
+Two measures per turn: `at end of turn n` = the event holds when turn n ends; `ever reached by turn n` = it held at some observed moment up to then. Observed moments: after setup, after each own-turn draw, after each completed action, after each individual Recon activation, and at turn end.
+    at end of turn 1: 0.0%   [0.0%, 0.004%]
+    ever reached by turn 1: 0.0%   [0.0%, 0.004%]
+    at end of turn 2: 0.0%   [0.0%, 0.004%]
+    ever reached by turn 2: 0.0%   [0.0%, 0.004%]
+    at end of turn 3: 71.986%   [71.707%, 72.263%]
+    ever reached by turn 3: 71.986%   [71.707%, 72.263%]
+Excluded effects that could matter (counted, drawn, prized, shuffled, never played): Crispin x2, Dudunsparce x1, Fezandipiti ex x1, Special Red Card x1, Unfair Stamp x1
+true.
