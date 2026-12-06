@@ -14,7 +14,7 @@ Paste one block at a time into the query box and press **Run**. Both named decks
 prob(andrew_worlds, prizes, exactly(2, budew), P).
 ```
 
-**0.78%** (`1525380/195938509`). First keep seven cards with at least one Basic Pokémon, then deal six Prizes from the remaining 53. Click the `2` and change it to `1`. The chance of exactly one Budew in the Prizes is **17.69%**. The highlighted words show which part of the English question changed.
+**0.78%** (`1525380/195938509`). First keep seven cards with at least one Basic Pokémon, then deal six Prizes from the remaining 53. Click the outlined `exactly(2, budew)` and choose `1` under **How many**. The chance of exactly one Budew in the Prizes is **17.69%**. The highlighted words show which part of the English question changed.
 
 **2. Which Basics in Riley’s deck appear in more than a quarter of kept hands?**
 
